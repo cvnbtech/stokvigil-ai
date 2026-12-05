@@ -466,8 +466,8 @@ ADMIN_SECRET_KEY=stokvigil-admin-super-secret-key-2026
 BROKER_POSTBACK_SECRET=your-broker-postback-hmac-secret
 ALLOWED_ORIGINS=http://localhost:3000
 
-# Market Data Routing (auto | broker | truedata | yahoo)
-MARKET_DATA_PROVIDER=auto
+# Market Data Routing (broker | truedata | yahoo; "auto" aliases "broker")
+MARKET_DATA_PROVIDER=broker
 TRUEDATA_API_KEY=
 
 # Broker Master Credentials (Publisher Model)

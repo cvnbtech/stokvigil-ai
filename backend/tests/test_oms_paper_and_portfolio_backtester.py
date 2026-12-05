@@ -248,6 +248,30 @@ def test_market_data_router_broker_priority_and_fallback():
     assert out is not None
     assert out["price"] == 3910.0
 
+    # MARKET_DATA_PROVIDER="auto" aliases "broker" (prioritizes broker before fallback)
+    with patch("app.engine.market_data_provider.settings.MARKET_DATA_PROVIDER", "auto"), patch.object(
+        router.broker_provider,
+        "fetch_quote_with_depth",
+        return_value={"symbol": "RELIANCE", "exchange": "NSE", "price": 2955.0, "source": "dhan_hq"},
+    ) as mock_broker:
+        auto_out = router.fetch_quote_with_depth("RELIANCE", exchange="NSE")
+    assert mock_broker.called
+    assert auto_out is not None
+    assert auto_out["source"] == "dhan_hq"
+
+    # MARKET_DATA_PROVIDER="yahoo" skips broker and goes straight to fallback
+    with patch("app.engine.market_data_provider.settings.MARKET_DATA_PROVIDER", "yahoo"), patch.object(
+        router.broker_provider, "fetch_quote_with_depth"
+    ) as mock_broker_skip, patch.object(
+        router.fallback_provider,
+        "fetch_quote_with_depth",
+        return_value={"symbol": "INFY", "exchange": "NSE", "price": 1810.0, "source": "yahoo"},
+    ):
+        yahoo_only_out = router.fetch_quote_with_depth("INFY", exchange="NSE")
+    assert not mock_broker_skip.called
+    assert yahoo_only_out is not None
+    assert yahoo_only_out["price"] == 1810.0
+
 
 # ─────────────────────────────────────────────────────────────
 # 3. Trailing SL-L Ratchet Engine

@@ -218,7 +218,7 @@ def _fetch_single_stock_quote(sym: str) -> Optional[Dict[str, Any]]:
     # Step 1.5: Authorized Broker L1/L2 Market Data Provider (ICICI Breeze / Dhan HQ) when session is active
     try:
         from app.config import settings
-        if str(getattr(settings, "MARKET_DATA_PROVIDER", "broker")).lower() in ("broker", "truedata") and settings.ENVIRONMENT != "test":
+        if str(getattr(settings, "MARKET_DATA_PROVIDER", "broker") or "broker").strip().lower() in ("broker", "auto", "truedata") and settings.ENVIRONMENT != "test":
             from app.engine.market_data_provider import market_data_provider
             exch_pref = "BSE" if is_explicit_bse else "NSE"
             broker_depth = market_data_provider.broker_provider.fetch_quote_with_depth(clean_sym, exchange=exch_pref)

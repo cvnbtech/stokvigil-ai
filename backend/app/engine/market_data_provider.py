@@ -143,7 +143,9 @@ class MarketDataRouter:
         exchange: str = "NSE",
         decrypted_creds: Optional[Dict[str, str]] = None,
     ) -> Optional[Dict[str, Any]]:
-        mode = str(getattr(settings, "MARKET_DATA_PROVIDER", "broker") or "broker").lower()
+        mode = str(getattr(settings, "MARKET_DATA_PROVIDER", "broker") or "broker").strip().lower()
+        if mode == "auto":
+            mode = "broker"
 
         if mode == "truedata":
             td_res = self.truedata_provider.fetch_quote_with_depth(symbol, exchange=exchange)
