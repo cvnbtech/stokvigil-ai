@@ -16,6 +16,7 @@ interface OptionLeg {
 interface OptionsPayoffViewProps {
   onBack: () => void;
   userId?: string;
+  connectedBroker?: string;
   getAuthHeaders?: () => Promise<Record<string, string>>;
   onBasketPlaced?: () => void;
 }
@@ -23,6 +24,7 @@ interface OptionsPayoffViewProps {
 export default function OptionsPayoffView({
   onBack,
   userId,
+  connectedBroker = "icici",
   getAuthHeaders,
   onBasketPlaced,
 }: OptionsPayoffViewProps) {
@@ -38,6 +40,8 @@ export default function OptionsPayoffView({
     { option_type: "CE", action: "SELL", strike: 24800, lots: 1, lot_size: 75, iv_pct: 14 },
   ]);
   const [loading, setLoading] = useState(false);
+  const [marginLoading, setMarginLoading] = useState(false);
+  const [marginPreview, setMarginPreview] = useState<any | null>(null);
   const [basketBusy, setBasketBusy] = useState(false);
   const [basketIsPaper, setBasketIsPaper] = useState(true);
   const [basketMsg, setBasketMsg] = useState<string | null>(null);
@@ -115,6 +119,42 @@ export default function OptionsPayoffView({
     ]);
   };
 
+  const previewMargin = async (legsSnapshot: OptionLeg[] = legs, isPaperOverride?: boolean) => {
+    if (!userId || legsSnapshot.length === 0) return;
+    setMarginLoading(true);
+    try {
+      const headers = await resolveHeaders();
+      const usePaper = isPaperOverride ?? basketIsPaper;
+      const targetBroker = usePaper ? "paper" : (connectedBroker || "icici");
+      const res = await fetch(`${BACKEND_URL}/api/brokers/${encodeURIComponent(targetBroker)}/margin-preview`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          user_id: userId,
+          is_paper: usePaper,
+          legs: legsSnapshot.map((l) => ({
+            symbol: underlying.trim().toUpperCase() || "NIFTY",
+            exchange: "NFO",
+            action: l.action,
+            order_type: "LIMIT",
+            quantity: Math.max(1, l.lots * l.lot_size),
+            price: l.premium && l.premium > 0 ? l.premium : 100.0,
+            product: "margin",
+            expiry: l.expiry || selectedExpiry || undefined,
+            strike: l.strike,
+            option_type: l.option_type,
+          })),
+        }),
+      });
+      if (res.ok) {
+        setMarginPreview(await res.json());
+      }
+    } catch (_) {
+    } finally {
+      setMarginLoading(false);
+    }
+  };
+
   const evaluatePayoff = async () => {
     setLoading(true);
     setError(null);
@@ -136,6 +176,7 @@ export default function OptionsPayoffView({
         throw new Error(err?.detail || `Payoff calculation failed (${res.status})`);
       }
       setResult(await res.json());
+      previewMargin(legs);
     } catch (e: any) {
       setError(e.message || "Failed to evaluate F&O payoff.");
     } finally {
@@ -347,17 +388,56 @@ export default function OptionsPayoffView({
         ))}
 
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-          <button onClick={evaluatePayoff} disabled={loading} style={{ flex: 1, minWidth: 160, background: C.cyan, color: "#000", border: "none", borderRadius: 10, padding: "9px 0", fontSize: 12, fontWeight: 900, cursor: "pointer" }}>
+          <button onClick={evaluatePayoff} disabled={loading} style={{ flex: 1, minWidth: 140, background: C.cyan, color: "#000", border: "none", borderRadius: 10, padding: "9px 0", fontSize: 12, fontWeight: 900, cursor: "pointer" }}>
             {loading ? "Computing Greeks..." : "⚡ Calculate Payoff & Margin"}
           </button>
-          <button type="button" onClick={() => setBasketIsPaper(!basketIsPaper)} style={{ background: C.bgCard2, border: `1px solid ${C.border}`, color: basketIsPaper ? "#C4B5FD" : C.emerald, borderRadius: 10, padding: "9px 10px", fontSize: 11, fontWeight: 800, cursor: "pointer" }}>
+          <button type="button" onClick={() => previewMargin(legs)} disabled={marginLoading || legs.length === 0} style={{ background: "rgba(245,158,11,0.14)", border: `1px solid rgba(245,158,11,0.45)`, color: C.amber, borderRadius: 10, padding: "9px 10px", fontSize: 11, fontWeight: 800, cursor: "pointer" }}>
+            {marginLoading ? "Checking..." : "💰 Margin Preview"}
+          </button>
+          <button type="button" onClick={() => { const next = !basketIsPaper; setBasketIsPaper(next); previewMargin(legs, next); }} style={{ background: C.bgCard2, border: `1px solid ${C.border}`, color: basketIsPaper ? "#C4B5FD" : C.emerald, borderRadius: 10, padding: "9px 10px", fontSize: 11, fontWeight: 800, cursor: "pointer" }}>
             {basketIsPaper ? "🧪 Paper" : "⚡ Live"}
           </button>
-          <button type="button" onClick={executeStrategyBasket} disabled={basketBusy || legs.length === 0} style={{ flex: 1, minWidth: 160, background: "rgba(16,185,129,0.18)", border: `1px solid ${C.emerald}`, color: C.emerald, borderRadius: 10, padding: "9px 0", fontSize: 12, fontWeight: 900, cursor: "pointer" }}>
+          <button type="button" onClick={executeStrategyBasket} disabled={basketBusy || legs.length === 0} style={{ flex: 1, minWidth: 140, background: "rgba(16,185,129,0.18)", border: `1px solid ${C.emerald}`, color: C.emerald, borderRadius: 10, padding: "9px 0", fontSize: 12, fontWeight: 900, cursor: "pointer" }}>
             {basketBusy ? "Sending Basket..." : `🧺 Execute ${legs.length}-Leg Basket`}
           </button>
         </div>
       </div>
+
+      {marginPreview && marginPreview.status === "success" && (
+        <div style={{
+          background: C.bgCard,
+          border: `1px solid ${marginPreview.sufficient_funds === false ? "rgba(239,68,68,0.5)" : "rgba(245,158,11,0.4)"}`,
+          borderRadius: 14, padding: 12, display: "flex", flexDirection: "column", gap: 6,
+        }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 6 }}>
+            <span style={{ fontSize: 10, fontWeight: 900, color: C.amber, textTransform: "uppercase" }}>
+              💰 Broker Margin Preview ({String(marginPreview.broker_id || "").toUpperCase()} • Buy-Hedge-First)
+            </span>
+            {marginPreview.utilization_pct != null && (
+              <span style={{ fontSize: 10.5, fontWeight: 900, color: marginPreview.sufficient_funds === false ? C.rose : C.emerald }}>
+                Capital Util: {marginPreview.utilization_pct}% {marginPreview.sufficient_funds === false ? "⚠ Insufficient" : "✓ Ready"}
+              </span>
+            )}
+          </div>
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 8 }}>
+            <div>
+              <div style={{ fontSize: 9, color: C.gray2, fontWeight: 700 }}>FINAL MARGIN</div>
+              <div style={{ fontSize: 13, fontWeight: 900, color: C.white }}>₹{Number(marginPreview.final_margin_inr || 0).toLocaleString("en-IN")}</div>
+            </div>
+            <div>
+              <div style={{ fontSize: 9, color: C.gray2, fontWeight: 700 }}>HEDGE BENEFIT</div>
+              <div style={{ fontSize: 13, fontWeight: 900, color: C.emerald }}>-₹{Number(marginPreview.hedge_benefit_inr || 0).toLocaleString("en-IN")}</div>
+            </div>
+            <div>
+              <div style={{ fontSize: 9, color: C.gray2, fontWeight: 700 }}>UNHEDGED / AVAIL</div>
+              <div style={{ fontSize: 11.5, fontWeight: 800, color: C.gray1 }}>
+                ₹{Number(marginPreview.initial_margin_inr || 0).toLocaleString("en-IN")}
+                {marginPreview.available_cash_inr != null ? ` / ₹${Number(marginPreview.available_cash_inr).toLocaleString("en-IN")}` : ""}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {basketMsg && (
         <div style={{ background: "rgba(16,185,129,0.12)", border: `1px solid ${C.emerald}`, borderRadius: 10, padding: 10, fontSize: 11, color: C.emerald, fontWeight: 700 }}>

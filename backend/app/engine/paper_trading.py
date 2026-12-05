@@ -158,6 +158,10 @@ def execute_paper_order(
 
     order_id = str(uuid4())
     status_val = "FILLED" if is_immediate_fill else "TRIGGER_PENDING"
+    intended_px = float(trigger_price or price or fill_price)
+    from app.engine.oms_trailing_engine import compute_order_slippage
+    _, slip_bps = compute_order_slippage(act, intended_px, fill_price) if is_immediate_fill else (None, None)
+
     order_row = {
         "id": order_id,
         "user_id": user_id,
@@ -172,8 +176,10 @@ def execute_paper_order(
         "quantity": quantity,
         "filled_quantity": quantity if is_immediate_fill else 0,
         "price": fill_price,
+        "intended_price": round(intended_px, 2) if intended_px > 0 else None,
         "trigger_price": trigger_price,
         "average_fill_price": fill_price if is_immediate_fill else None,
+        "slippage_bps": slip_bps,
         "status": status_val,
         "is_paper": True,
         "auto_trail_sl": auto_trail_sl,

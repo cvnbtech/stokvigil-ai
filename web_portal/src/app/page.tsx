@@ -502,6 +502,9 @@ export default function App() {
           }}
           onOpenOptionsPayoff={() => setTab("options")}
           connectedBroker={portfolio.connectedBroker}
+          maxDailyLossInr={portfolio.maxDailyLossInr}
+          maxPortfolioHeatPct={portfolio.maxPortfolioHeatPct}
+          tradingCapitalInr={portfolio.tradingCapitalInr}
         />
       )}
 
@@ -510,6 +513,7 @@ export default function App() {
         <OptionsPayoffView
           onBack={() => setTab("settings")}
           userId={auth.user?.id}
+          connectedBroker={portfolio.connectedBroker}
           getAuthHeaders={auth.getAuthHeaders}
           onBasketPlaced={() => {
             if (auth.user?.id) portfolio.loadTradeOrders(auth.user.id);
@@ -522,6 +526,8 @@ export default function App() {
         <OrdersLedgerView
           orders={portfolio.tradeOrders}
           paperPortfolio={portfolio.paperPortfolio}
+          slippageSummary={portfolio.slippageSummary}
+          portfolioHeat={portfolio.portfolioHeat}
           onBack={() => setTab("settings")}
           onRefresh={() => {
             if (auth.user?.id) {
@@ -945,6 +951,8 @@ export default function App() {
             setIsPaperMode={setIsPaperMode}
             autoTrailSl={autoTrailSl}
             setAutoTrailSl={setAutoTrailSl}
+            connectedBroker={portfolio.connectedBroker}
+            portfolioHeat={portfolio.portfolioHeat}
             onClose={() => { setShowTradeModal(false); setOrderSent(false); }}
             onExecute={executeTrade}
           />

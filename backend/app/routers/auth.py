@@ -277,6 +277,7 @@ def _async_pre_warm_holding_fundamentals(symbols: List[str], user_id: Optional[s
 _PROFILE_COLUMNS = (
     "id, email, fcm_device_token, fcm_enabled, telegram_chat_id, telegram_enabled, "
     "alert_sensitivity, execution_mode, tnc_accepted, tnc_accepted_at, demat_auto_sync, "
+    "max_daily_loss_inr, max_portfolio_heat_pct, trading_capital_inr, paper_cash_balance, "
     "created_at, updated_at"
 )
 
@@ -339,6 +340,10 @@ def register_device(
         update_data["tnc_accepted_at"] = "now()"
     if req.max_daily_loss_inr is not None and req.max_daily_loss_inr >= 0:
         update_data["max_daily_loss_inr"] = round(float(req.max_daily_loss_inr), 2)
+    if req.max_portfolio_heat_pct is not None and req.max_portfolio_heat_pct >= 0:
+        update_data["max_portfolio_heat_pct"] = round(float(req.max_portfolio_heat_pct), 2)
+    if req.trading_capital_inr is not None and req.trading_capital_inr > 0:
+        update_data["trading_capital_inr"] = round(float(req.trading_capital_inr), 2)
         
     update_data["updated_at"] = "now()"
     
@@ -551,13 +556,19 @@ def get_user_portfolio(
     raw_app_key = cred.get("encrypted_app_key")
     decrypted_app_key = vault.decrypt(raw_app_key) if raw_app_key else ""
 
-    app_key = decrypted_app_key or (getattr(settings, "ICICI_MASTER_APP_KEY", "") or "").strip().strip('"').strip("'")
+    broker_id = cred.get("broker_id") or "icici"
+    fallback_key = (
+        getattr(settings, "ZERODHA_MASTER_API_KEY", "")
+        if str(broker_id).lower() == "zerodha"
+        else getattr(settings, "ICICI_MASTER_APP_KEY", "")
+    )
+    app_key = decrypted_app_key or (fallback_key or "").strip().strip('"').strip("'")
     secret_key = (getattr(settings, "ICICI_MASTER_SECRET_KEY", "") or "").strip().strip('"').strip("'")
 
-    broker_id = cred.get("broker_id") or "icici"
     adapter = get_broker(broker_id)
     raw_holdings = adapter.fetch_holdings({
         "app_key": app_key,
+        "api_key": app_key,
         "secret_key": secret_key,
         "session_token": session_token,
         "access_token": session_token,
@@ -890,7 +901,14 @@ async def bootstrap_user_workspace(
     async def _load_paper():
         try:
             from app.engine.paper_trading import get_paper_portfolio
-            return await asyncio.to_thread(get_paper_portfolio, db, user_id)
+            p = await asyncio.to_thread(get_paper_portfolio, db, user_id)
+            if isinstance(p, dict):
+                try:
+                    from app.engine.oms_trailing_engine import compute_portfolio_heat
+                    p["portfolio_heat"] = await asyncio.to_thread(compute_portfolio_heat, db, user_id)
+                except Exception:
+                    pass
+            return p
         except Exception:
             return None
 

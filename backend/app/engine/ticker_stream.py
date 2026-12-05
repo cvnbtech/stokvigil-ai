@@ -628,11 +628,17 @@ class LiveTickerStreamManager:
                     b_id = crow.get("broker_id") or "icici"
                     raw_app_key = crow.get("encrypted_app_key")
                     decrypted_app_key = vault.decrypt(raw_app_key) if raw_app_key else ""
+                    fallback_key = (
+                        settings.ZERODHA_MASTER_API_KEY
+                        if str(b_id).lower() == "zerodha"
+                        else (settings.ANGELONE_MASTER_API_KEY if str(b_id).lower() == "angelone" else settings.ICICI_MASTER_APP_KEY)
+                    )
                     candidate_creds.append((
                         b_id,
                         {
-                            "app_key": decrypted_app_key or settings.ICICI_MASTER_APP_KEY,
-                            "secret_key": settings.ICICI_MASTER_SECRET_KEY,
+                            "app_key": decrypted_app_key or fallback_key,
+                            "api_key": decrypted_app_key or fallback_key,
+                            "secret_key": settings.ZERODHA_MASTER_API_SECRET if str(b_id).lower() == "zerodha" else settings.ICICI_MASTER_SECRET_KEY,
                             "session_token": session_tok,
                             "access_token": session_tok,
                             "client_id": decrypted_app_key,

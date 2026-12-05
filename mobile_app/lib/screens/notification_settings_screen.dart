@@ -22,6 +22,9 @@ class NotificationSettingsScreen extends StatefulWidget {
 
 class _NotificationSettingsScreenState extends State<NotificationSettingsScreen> {
   final _telegramChatIdController = TextEditingController();
+  final _dailyLossController = TextEditingController();
+  final _heatPctController = TextEditingController(text: '5.0');
+  final _capitalBaseController = TextEditingController();
   bool _telegramEnabled = true;
   bool _fcmEnabled = false;
   String _alertSensitivity = 'HIGH';
@@ -52,6 +55,15 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
           _fcmEnabled = data['fcm_enabled'] ?? false;
           _alertSensitivity = (data['alert_sensitivity'] ?? 'HIGH').toString().toUpperCase();
           _executionWorkflow = (data['execution_mode'] ?? 'INSTANT').toString().toUpperCase();
+          if (data['max_daily_loss_inr'] != null) {
+            _dailyLossController.text = data['max_daily_loss_inr'].toString();
+          }
+          if (data['max_portfolio_heat_pct'] != null) {
+            _heatPctController.text = data['max_portfolio_heat_pct'].toString();
+          }
+          if (data['trading_capital_inr'] != null) {
+            _capitalBaseController.text = data['trading_capital_inr'].toString();
+          }
         });
       }
     } catch (e) {
@@ -126,6 +138,9 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
     try {
       final fcmToken = FcmService().fcmToken;
       final cleanChatId = _telegramChatIdController.text.trim();
+      final dailyLoss = double.tryParse(_dailyLossController.text.trim());
+      final heatPct = double.tryParse(_heatPctController.text.trim());
+      final capitalBase = double.tryParse(_capitalBaseController.text.trim());
 
       // 1. Direct Supabase database update (Guarantees persistence even if backend is offline)
       final profileSaved = await SupabaseService().updateProfile({
@@ -134,6 +149,9 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
         'fcm_enabled': _fcmEnabled,
         'alert_sensitivity': _alertSensitivity,
         'execution_mode': _executionWorkflow,
+        if (dailyLoss != null && dailyLoss >= 0) 'max_daily_loss_inr': dailyLoss,
+        if (heatPct != null && heatPct >= 0) 'max_portfolio_heat_pct': heatPct,
+        if (capitalBase != null && capitalBase > 0) 'trading_capital_inr': capitalBase,
         'updated_at': DateTime.now().toIso8601String(),
       });
 
@@ -146,6 +164,9 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
         telegramEnabled: _telegramEnabled,
         alertSensitivity: _alertSensitivity,
         executionMode: _executionWorkflow,
+        maxDailyLossInr: (dailyLoss != null && dailyLoss >= 0) ? dailyLoss : null,
+        maxPortfolioHeatPct: (heatPct != null && heatPct >= 0) ? heatPct : null,
+        tradingCapitalInr: (capitalBase != null && capitalBase > 0) ? capitalBase : null,
       );
 
       setState(() => _isSaving = false);
@@ -843,6 +864,65 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
                               const Text("Review parameters first", style: TextStyle(color: AppTheme.textSecondary, fontSize: 10)),
                             ],
                           ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                const Divider(color: AppTheme.cardBorder, height: 1),
+                const SizedBox(height: 12),
+                const Text(
+                  "🔥 PORTFOLIO HEAT & DAILY LOSS GUARDRAILS",
+                  style: TextStyle(color: AppTheme.textSecondary, fontSize: 10, fontWeight: FontWeight.w800),
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _heatPctController,
+                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                        style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800),
+                        decoration: InputDecoration(
+                          labelText: "Max Heat %",
+                          labelStyle: const TextStyle(color: AppTheme.textSecondary, fontSize: 10),
+                          filled: true,
+                          fillColor: AppTheme.cardBackground2,
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppTheme.cardBorder)),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: TextField(
+                        controller: _dailyLossController,
+                        keyboardType: TextInputType.number,
+                        style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800),
+                        decoration: InputDecoration(
+                          labelText: "Daily Loss ₹",
+                          labelStyle: const TextStyle(color: AppTheme.textSecondary, fontSize: 10),
+                          filled: true,
+                          fillColor: AppTheme.cardBackground2,
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppTheme.cardBorder)),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: TextField(
+                        controller: _capitalBaseController,
+                        keyboardType: TextInputType.number,
+                        style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800),
+                        decoration: InputDecoration(
+                          labelText: "Capital ₹",
+                          labelStyle: const TextStyle(color: AppTheme.textSecondary, fontSize: 10),
+                          filled: true,
+                          fillColor: AppTheme.cardBackground2,
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppTheme.cardBorder)),
                         ),
                       ),
                     ),

@@ -64,9 +64,19 @@ class BrokerMarketDataProvider(BaseMarketDataProvider):
                 b_id = row.get("broker_id") or "icici"
                 raw_app = row.get("encrypted_app_key")
                 dec_app = vault.decrypt(raw_app) if raw_app else ""
+                fallback_key = (
+                    settings.ZERODHA_MASTER_API_KEY
+                    if str(b_id).lower() == "zerodha"
+                    else (settings.ANGELONE_MASTER_API_KEY if str(b_id).lower() == "angelone" else settings.ICICI_MASTER_APP_KEY)
+                )
                 return b_id, {
-                    "app_key": dec_app or (settings.ICICI_MASTER_APP_KEY or ""),
-                    "secret_key": settings.ICICI_MASTER_SECRET_KEY or "",
+                    "app_key": dec_app or (fallback_key or ""),
+                    "api_key": dec_app or (fallback_key or ""),
+                    "secret_key": (
+                        settings.ZERODHA_MASTER_API_SECRET
+                        if str(b_id).lower() == "zerodha"
+                        else (settings.ICICI_MASTER_SECRET_KEY or "")
+                    ),
                     "session_token": session_tok,
                     "access_token": session_tok,
                     "client_id": dec_app,

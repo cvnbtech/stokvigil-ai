@@ -492,3 +492,66 @@ class AngelBrokerAdapter(BaseBrokerAdapter):
     def stop_ticker_stream(self) -> None:
         self._ws_stop_event.set()
         self._ws_active = False
+
+    def fetch_funds(self, decrypted_creds: Dict[str, str]) -> Dict[str, Any]:
+        headers = self._angel_headers(decrypted_creds)
+        if headers.get("Authorization") == "Bearer ":
+            return {"status": "error", "available_cash_inr": None}
+        try:
+            client = get_broker_http_client()
+            resp = client.get(f"{self.BASE_URL}/rest/secure/angelbroking/user/v1/getRMS", headers=headers, timeout=6.0)
+            if resp.status_code == 200:
+                data = (resp.json() or {}).get("data") or {}
+                cash = float(data.get("availablecash") or data.get("net") or 0.0)
+                return {"status": "success", "available_cash_inr": round(cash, 2), "raw_response": data}
+        except Exception as e:
+            logger.debug(f"Angel One fetch_funds note: {e}")
+        return {"status": "error", "available_cash_inr": None}
+
+    def calculate_basket_margin(
+        self,
+        decrypted_creds: Dict[str, str],
+        legs: List[Dict[str, Any]],
+    ) -> Dict[str, Any]:
+        headers = self._angel_headers(decrypted_creds)
+        if headers.get("Authorization") == "Bearer " or not legs:
+            return self._estimate_basket_margin_fallback(legs, source="angel_estimator")
+        try:
+            positions = []
+            for leg in legs:
+                exch = str(leg.get("exchange") or "NFO").upper()
+                sym = str(leg.get("symbol") or "").upper()
+                tok = self._resolve_token(sym, exch, decrypted_creds)
+                positions.append({
+                    "exchange": exch,
+                    "qty": int(leg.get("quantity") or 1),
+                    "price": float(leg.get("price") or 0.0),
+                    "productType": "INTRADAY" if str(leg.get("product") or "margin").lower() == "margin" else "DELIVERY",
+                    "token": str(tok),
+                    "tradeType": str(leg.get("action") or "BUY").upper(),
+                })
+            client = get_broker_http_client()
+            resp = client.post(
+                f"{self.BASE_URL}/rest/secure/angelbroking/margin/v1/batch",
+                headers=headers,
+                json={"positions": positions},
+                timeout=6.0,
+            )
+            if resp.status_code == 200:
+                body = resp.json() or {}
+                data = body.get("data") or {}
+                total_m = float(data.get("totalMarginRequired") or 0.0)
+                if total_m > 0:
+                    est = self._estimate_basket_margin_fallback(legs, source="angel_batch_api")
+                    initial_m = max(total_m, est["initial_margin_inr"])
+                    return {
+                        "status": "success",
+                        "source": "angel_batch_api",
+                        "initial_margin_inr": round(initial_m, 2),
+                        "final_margin_inr": round(total_m, 2),
+                        "hedge_benefit_inr": round(max(0.0, initial_m - total_m), 2),
+                        "leg_margins": data.get("marginComponents") or [],
+                    }
+        except Exception as e:
+            logger.debug(f"Angel One calculate_basket_margin note: {e}")
+        return self._estimate_basket_margin_fallback(legs, source="angel_estimator")

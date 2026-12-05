@@ -86,6 +86,13 @@ class PlaceBasketOrderRequest(BaseModel):
     user_id: str
     is_paper: bool = True
     strategy_name: Optional[str] = Field(default="Strategy Basket", max_length=64)
+    hedge_first: bool = True
+    legs: List[BasketLegOrder] = Field(..., min_length=1, max_length=12)
+
+
+class MarginPreviewRequest(BaseModel):
+    user_id: str
+    is_paper: bool = False
     legs: List[BasketLegOrder] = Field(..., min_length=1, max_length=12)
 
 

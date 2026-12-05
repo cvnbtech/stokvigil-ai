@@ -8,31 +8,20 @@ function CallbackForwarder() {
 
   useEffect(() => {
     let apisession = "";
-    if (searchParams) {
-      for (const [k, v] of searchParams.entries()) {
-        if (k.toLowerCase() === "apisession" && v.trim()) {
-          apisession = v.trim();
-          break;
-        }
+    let requestToken = "";
+    const inspect = (params: URLSearchParams) => {
+      for (const [k, v] of params.entries()) {
+        const low = k.toLowerCase();
+        if (!apisession && low === "apisession" && v.trim()) apisession = v.trim();
+        if (!requestToken && low === "request_token" && v.trim()) requestToken = v.trim();
       }
-    }
+    };
+    if (searchParams) inspect(new URLSearchParams(searchParams.toString()));
 
-    if (!apisession && typeof window !== "undefined") {
-      const windowParams = new URLSearchParams(window.location.search);
-      for (const [k, v] of windowParams.entries()) {
-        if (k.toLowerCase() === "apisession" && v.trim()) {
-          apisession = v.trim();
-          break;
-        }
-      }
-      if (!apisession) {
-        const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ""));
-        for (const [k, v] of hashParams.entries()) {
-          if (k.toLowerCase() === "apisession" && v.trim()) {
-            apisession = v.trim();
-            break;
-          }
-        }
+    if ((!apisession && !requestToken) && typeof window !== "undefined") {
+      inspect(new URLSearchParams(window.location.search));
+      if (!apisession && !requestToken) {
+        inspect(new URLSearchParams(window.location.hash.replace(/^#/, "")));
       }
     }
 
@@ -40,10 +29,15 @@ function CallbackForwarder() {
       try {
         sessionStorage.setItem("stokvigil_pending_apisession", apisession);
       } catch (_) {}
+    } else if (requestToken) {
+      try {
+        sessionStorage.setItem("stokvigil_pending_apisession", requestToken);
+      } catch (_) {}
     }
 
-    const target = apisession
-      ? `/api/auth/icici-callback?apisession=${encodeURIComponent(apisession)}`
+    const tokenVal = apisession || requestToken;
+    const target = tokenVal
+      ? `/api/auth/icici-callback?apisession=${encodeURIComponent(tokenVal)}`
       : `/api/auth/icici-callback`;
     window.location.replace(target);
   }, [searchParams]);

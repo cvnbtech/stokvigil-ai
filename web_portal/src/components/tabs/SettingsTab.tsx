@@ -27,6 +27,9 @@ interface SettingsTabProps {
   onOpenOrders?: () => void;
   onOpenOptionsPayoff?: () => void;
   connectedBroker?: string;
+  maxDailyLossInr?: number | null;
+  maxPortfolioHeatPct?: number;
+  tradingCapitalInr?: number | null;
 }
 
 export default function SettingsTab({
@@ -54,7 +57,24 @@ export default function SettingsTab({
   onOpenOrders,
   onOpenOptionsPayoff,
   connectedBroker = "icici",
+  maxDailyLossInr = null,
+  maxPortfolioHeatPct = 5.0,
+  tradingCapitalInr = null,
 }: SettingsTabProps) {
+  const [dailyLossDraft, setDailyLossDraft] = React.useState(maxDailyLossInr ? String(maxDailyLossInr) : "");
+  const [heatPctDraft, setHeatPctDraft] = React.useState(String(maxPortfolioHeatPct ?? 5.0));
+  const [capitalDraft, setCapitalDraft] = React.useState(tradingCapitalInr ? String(tradingCapitalInr) : "");
+  const [riskSaved, setRiskSaved] = React.useState(false);
+
+  React.useEffect(() => {
+    setDailyLossDraft(maxDailyLossInr ? String(maxDailyLossInr) : "");
+  }, [maxDailyLossInr]);
+  React.useEffect(() => {
+    setHeatPctDraft(String(maxPortfolioHeatPct ?? 5.0));
+  }, [maxPortfolioHeatPct]);
+  React.useEffect(() => {
+    setCapitalDraft(tradingCapitalInr ? String(tradingCapitalInr) : "");
+  }, [tradingCapitalInr]);
   return (
     <div className="anim-fadeup" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
@@ -198,6 +218,71 @@ export default function SettingsTab({
                 <div style={{ fontSize: 9.5, color: C.gray2, marginTop: 2 }}>Review parameters first</div>
               </button>
             </div>
+          </div>
+
+          <div style={{ height: 1, background: C.border }} />
+
+          {/* Risk Guardrails: Portfolio Heat Cap & Daily Loss Breaker */}
+          <div>
+            <div style={{ fontSize: 10, color: C.gray2, fontWeight: 700, textTransform: "uppercase", marginBottom: 8 }}>
+              🔥 Portfolio Heat & Daily Loss Guardrails
+            </div>
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 6, marginBottom: 8 }}>
+              <div>
+                <div style={{ fontSize: 9.5, color: C.gray2, fontWeight: 700, marginBottom: 4 }}>Max Heat (%)</div>
+                <input
+                  type="number"
+                  step="0.5"
+                  min="0"
+                  max="100"
+                  value={heatPctDraft}
+                  onChange={(e) => { setHeatPctDraft(e.target.value); setRiskSaved(false); }}
+                  style={{ width: "100%", background: C.bgCard2, border: `1px solid ${C.border}`, borderRadius: 8, padding: "6px 8px", fontSize: 11, color: C.white, fontWeight: 800 }}
+                />
+              </div>
+              <div>
+                <div style={{ fontSize: 9.5, color: C.gray2, fontWeight: 700, marginBottom: 4 }}>Daily Loss (₹)</div>
+                <input
+                  type="number"
+                  placeholder="5000"
+                  value={dailyLossDraft}
+                  onChange={(e) => { setDailyLossDraft(e.target.value); setRiskSaved(false); }}
+                  style={{ width: "100%", background: C.bgCard2, border: `1px solid ${C.border}`, borderRadius: 8, padding: "6px 8px", fontSize: 11, color: C.white, fontWeight: 800 }}
+                />
+              </div>
+              <div>
+                <div style={{ fontSize: 9.5, color: C.gray2, fontWeight: 700, marginBottom: 4 }}>Capital Base (₹)</div>
+                <input
+                  type="number"
+                  placeholder="200000"
+                  value={capitalDraft}
+                  onChange={(e) => { setCapitalDraft(e.target.value); setRiskSaved(false); }}
+                  style={{ width: "100%", background: C.bgCard2, border: `1px solid ${C.border}`, borderRadius: 8, padding: "6px 8px", fontSize: 11, color: C.white, fontWeight: 800 }}
+                />
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={async () => {
+                const hp = parseFloat(heatPctDraft);
+                const dl = parseFloat(dailyLossDraft);
+                const cap = parseFloat(capitalDraft);
+                if (!isNaN(hp) && hp >= 0) await updatePreference("max_portfolio_heat_pct", hp);
+                if (!isNaN(dl) && dl >= 0) await updatePreference("max_daily_loss_inr", dl);
+                if (!isNaN(cap) && cap > 0) await updatePreference("trading_capital_inr", cap);
+                setRiskSaved(true);
+                setTimeout(() => setRiskSaved(false), 2500);
+              }}
+              style={{
+                width: "100%",
+                background: riskSaved ? "rgba(16,185,129,0.16)" : "rgba(245,158,11,0.12)",
+                border: `1px solid ${riskSaved ? C.emerald : "rgba(245,158,11,0.4)"}`,
+                color: riskSaved ? C.emerald : C.amber,
+                borderRadius: 8, padding: "7px 10px", fontSize: 11, fontWeight: 800, cursor: "pointer",
+              }}
+            >
+              {riskSaved ? "✓ Risk Guardrails Saved" : "Save Risk Caps (Heat % & Daily Loss)"}
+            </button>
           </div>
         </div>
       </div>

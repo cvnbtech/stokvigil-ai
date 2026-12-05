@@ -31,6 +31,8 @@ interface TradeOrderModalProps {
   setIsPaperMode?: (p: boolean) => void;
   autoTrailSl?: boolean;
   setAutoTrailSl?: (a: boolean) => void;
+  connectedBroker?: string;
+  portfolioHeat?: any | null;
   onClose: () => void;
   onExecute: () => void;
 }
@@ -53,9 +55,20 @@ export default function TradeOrderModal({
   setIsPaperMode,
   autoTrailSl = false,
   setAutoTrailSl,
+  connectedBroker = "icici",
+  portfolioHeat,
   onClose,
   onExecute,
 }: TradeOrderModalProps) {
+  const brokerLabel = isPaperMode
+    ? "Paper Sandbox (₹2L)"
+    : connectedBroker === "zerodha"
+      ? "Zerodha Kite"
+      : connectedBroker === "dhan"
+        ? "Dhan HQ"
+        : connectedBroker === "angelone"
+          ? "Angel One"
+          : "ICICI Breeze";
   return (
     <div style={{
       position: "fixed", inset: 0,
@@ -92,7 +105,7 @@ export default function TradeOrderModal({
               borderRadius: 16, padding: 16, textAlign: "center",
             }}>
               <div style={{ fontSize: 28, marginBottom: 6 }}>🎉</div>
-              <div style={{ fontSize: 14, fontWeight: 900, color: C.emerald }}>Order Executed via ICICI Breeze!</div>
+              <div style={{ fontSize: 14, fontWeight: 900, color: C.emerald }}>Order Executed via {brokerLabel}!</div>
               <div style={{ fontSize: 11, color: C.gray1, marginTop: 4, lineHeight: 1.5 }}>
                 Placed <b>{tradeData.type}</b> order for <b>{orderQty} shares</b> of {tradeData.symbol} at <b>{(orderType === "LIMIT" && limitPrice ? parseFloat(limitPrice) || tradeData.price : tradeData.price) > 0 ? `₹${(orderType === "LIMIT" && limitPrice ? parseFloat(limitPrice) || tradeData.price : tradeData.price).toFixed(2)}` : "--"}</b> (Total: {(orderType === "LIMIT" && limitPrice ? parseFloat(limitPrice) || tradeData.price : tradeData.price) > 0 ? `₹${(orderQty * (orderType === "LIMIT" && limitPrice ? parseFloat(limitPrice) || tradeData.price : tradeData.price)).toLocaleString()}` : "--"}).
               </div>

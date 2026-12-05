@@ -5,6 +5,8 @@ import { C } from "./ui/DesignTokens";
 interface OrdersLedgerViewProps {
   orders: any[];
   paperPortfolio: any | null;
+  slippageSummary?: any | null;
+  portfolioHeat?: any | null;
   onBack: () => void;
   onRefresh: () => void;
   onModifyOrder: (orderId: string, price: number, triggerPrice?: number) => Promise<boolean>;
@@ -15,6 +17,8 @@ interface OrdersLedgerViewProps {
 export default function OrdersLedgerView({
   orders,
   paperPortfolio,
+  slippageSummary,
+  portfolioHeat,
   onBack,
   onRefresh,
   onModifyOrder,
@@ -78,33 +82,97 @@ export default function OrdersLedgerView({
         </button>
       </div>
 
-      {/* Paper Portfolio Summary Card */}
-      {paperPortfolio && (
+      {/* Paper Portfolio & Open-Risk Heat Cards */}
+      {(paperPortfolio || portfolioHeat) && (
+        <div style={{ display: "grid", gridTemplateColumns: paperPortfolio && portfolioHeat ? "repeat(auto-fit, minmax(220px, 1fr))" : "1fr", gap: 10 }}>
+          {paperPortfolio && (
+            <div style={{
+              background: "linear-gradient(135deg, rgba(139,92,246,0.12), rgba(6,182,212,0.08))",
+              border: `1px solid ${C.borderViolet}`, borderRadius: 16, padding: 14,
+              display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap",
+            }}>
+              <div>
+                <div style={{ fontSize: 10, fontWeight: 800, color: "#c4b5fd", textTransform: "uppercase" }}>
+                  🧪 Paper Sandbox Capital
+                </div>
+                <div style={{ fontSize: 18, fontWeight: 900, color: C.white, marginTop: 2 }}>
+                  ₹{Number(paperPortfolio.total_portfolio_value || 0).toLocaleString("en-IN", { maximumFractionDigits: 2 })}
+                </div>
+                <div style={{ fontSize: 10.5, color: C.gray1, marginTop: 2 }}>
+                  Cash: ₹{Number(paperPortfolio.paper_cash_balance || 0).toLocaleString("en-IN")} • Open Positions: {(paperPortfolio.holdings || []).length}
+                </div>
+              </div>
+              <button
+                onClick={onResetPaper}
+                style={{
+                  background: "rgba(239,68,68,0.12)", border: "1px solid rgba(239,68,68,0.4)",
+                  color: C.rose, borderRadius: 10, padding: "7px 11px", fontSize: 10.5, fontWeight: 800, cursor: "pointer",
+                }}
+              >
+                Reset ₹2L Sandbox
+              </button>
+            </div>
+          )}
+
+          {portfolioHeat && (
+            <div style={{
+              background: C.bgCard,
+              border: `1px solid ${portfolioHeat.breached ? "rgba(239,68,68,0.5)" : "rgba(245,158,11,0.35)"}`,
+              borderRadius: 16, padding: 14, display: "flex", flexDirection: "column", justifyContent: "space-between", gap: 6,
+            }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                <span style={{ fontSize: 10, fontWeight: 800, color: C.amber, textTransform: "uppercase" }}>
+                  🔥 Open-Risk Portfolio Heat
+                </span>
+                <span style={{ fontSize: 11, fontWeight: 900, color: portfolioHeat.breached ? C.rose : C.white }}>
+                  {Number(portfolioHeat.current_heat_pct || 0).toFixed(2)}% / {portfolioHeat.max_portfolio_heat_pct ?? "--"}% Cap
+                </span>
+              </div>
+              <div style={{ width: "100%", height: 6, borderRadius: 4, background: "rgba(255,255,255,0.08)", overflow: "hidden" }}>
+                <div style={{
+                  width: `${Math.min(100, ((Number(portfolioHeat.current_heat_pct || 0) / Math.max(0.1, Number(portfolioHeat.max_portfolio_heat_pct || 5))) * 100))}%`,
+                  height: "100%",
+                  background: portfolioHeat.breached ? C.rose : Number(portfolioHeat.current_heat_pct || 0) > (Number(portfolioHeat.max_portfolio_heat_pct || 5) * 0.8) ? C.amber : C.emerald,
+                }} />
+              </div>
+              <div style={{ fontSize: 10.5, color: C.gray1 }}>
+                Open SL Risk: <b>₹{Number(portfolioHeat.current_open_risk_inr || 0).toLocaleString("en-IN")}</b> on ₹{Number(portfolioHeat.capital_base_inr || 0).toLocaleString("en-IN")} base
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Signal-to-Fill Slippage Telemetry Strip */}
+      {slippageSummary && Number(slippageSummary.filled_count || 0) > 0 && (
         <div style={{
-          background: "linear-gradient(135deg, rgba(139,92,246,0.12), rgba(6,182,212,0.08))",
-          border: `1px solid ${C.borderViolet}`, borderRadius: 16, padding: 14,
-          display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap",
+          background: C.bgCard, border: `1px solid ${C.border}`, borderRadius: 14, padding: 12,
+          display: "flex", flexDirection: "column", gap: 6,
         }}>
-          <div>
-            <div style={{ fontSize: 10, fontWeight: 800, color: "#c4b5fd", textTransform: "uppercase" }}>
-              🧪 Paper Sandbox Capital
-            </div>
-            <div style={{ fontSize: 18, fontWeight: 900, color: C.white, marginTop: 2 }}>
-              ₹{Number(paperPortfolio.total_portfolio_value || 0).toLocaleString("en-IN", { maximumFractionDigits: 2 })}
-            </div>
-            <div style={{ fontSize: 10.5, color: C.gray1, marginTop: 2 }}>
-              Cash: ₹{Number(paperPortfolio.paper_cash_balance || 0).toLocaleString("en-IN")} • Open Positions: {(paperPortfolio.holdings || []).length}
-            </div>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}>
+            <span style={{ fontSize: 10.5, fontWeight: 800, color: C.cyan }}>
+              📉 Signal-to-Fill Execution Slippage ({slippageSummary.filled_count} Fills)
+            </span>
+            <span style={{
+              fontSize: 11, fontWeight: 900,
+              color: Number(slippageSummary.avg_slippage_bps || 0) <= 0 ? C.emerald : C.amber,
+            }}>
+              Avg: {Number(slippageSummary.avg_slippage_bps || 0) > 0 ? "+" : ""}{Number(slippageSummary.avg_slippage_bps || 0).toFixed(2)} bps
+              {" "}• Total: {Number(slippageSummary.total_slippage_inr || 0) > 0 ? "+" : ""}₹{Number(slippageSummary.total_slippage_inr || 0).toFixed(2)}
+            </span>
           </div>
-          <button
-            onClick={onResetPaper}
-            style={{
-              background: "rgba(239,68,68,0.12)", border: "1px solid rgba(239,68,68,0.4)",
-              color: C.rose, borderRadius: 10, padding: "7px 11px", fontSize: 10.5, fontWeight: 800, cursor: "pointer",
-            }}
-          >
-            Reset ₹2L Sandbox
-          </button>
+          {slippageSummary.by_broker && Object.keys(slippageSummary.by_broker).length > 0 && (
+            <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+              {Object.entries(slippageSummary.by_broker).map(([bId, stat]: [string, any]) => (
+                <span key={bId} style={{
+                  fontSize: 9.5, fontWeight: 800, padding: "3px 8px", borderRadius: 8,
+                  background: "rgba(255,255,255,0.04)", border: `1px solid ${C.border}`, color: C.gray1,
+                }}>
+                  {bId.toUpperCase()}: {Number(stat.avg_slippage_bps || 0) > 0 ? "+" : ""}{Number(stat.avg_slippage_bps || 0).toFixed(1)} bps ({stat.count})
+                </span>
+              ))}
+            </div>
+          )}
         </div>
       )}
 
@@ -169,8 +237,21 @@ export default function OrdersLedgerView({
                   <span>
                     {o.price > 0 ? `₹${Number(o.price).toFixed(2)}` : "MKT"}
                     {o.trigger_price ? ` • Trig: ₹${Number(o.trigger_price).toFixed(2)}` : ""}
+                    {o.average_fill_price ? ` • Fill: ₹${Number(o.average_fill_price).toFixed(2)}` : ""}
                   </span>
                 </div>
+
+                {o.slippage_bps != null && (
+                  <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 5 }}>
+                    <span style={{
+                      fontSize: 9.5, fontWeight: 800, padding: "2px 7px", borderRadius: 6,
+                      background: Number(o.slippage_bps) <= 0 ? "rgba(16,185,129,0.14)" : "rgba(245,158,11,0.14)",
+                      color: Number(o.slippage_bps) <= 0 ? C.emerald : C.amber,
+                    }}>
+                      {Number(o.slippage_bps) <= 0 ? "⚡ Price Improvement" : "📉 Slippage"}: {Number(o.slippage_bps) > 0 ? "+" : ""}{Number(o.slippage_bps).toFixed(2)} bps
+                    </span>
+                  </div>
+                )}
 
                 {o.auto_trail_sl && (
                   <div style={{ fontSize: 10, color: C.cyan, fontWeight: 700, marginTop: 4 }}>

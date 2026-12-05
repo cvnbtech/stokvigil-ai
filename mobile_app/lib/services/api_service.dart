@@ -685,6 +685,9 @@ class ApiService {
     bool? telegramEnabled,
     String? alertSensitivity,
     String? executionMode,
+    double? maxDailyLossInr,
+    double? maxPortfolioHeatPct,
+    double? tradingCapitalInr,
   }) async {
     // Update direct Supabase profile table first for instant reliability
     final profileUpdates = <String, dynamic>{};
@@ -694,6 +697,9 @@ class ApiService {
     if (telegramEnabled != null) profileUpdates['telegram_enabled'] = telegramEnabled;
     if (alertSensitivity != null) profileUpdates['alert_sensitivity'] = alertSensitivity;
     if (executionMode != null) profileUpdates['execution_mode'] = executionMode;
+    if (maxDailyLossInr != null) profileUpdates['max_daily_loss_inr'] = maxDailyLossInr;
+    if (maxPortfolioHeatPct != null) profileUpdates['max_portfolio_heat_pct'] = maxPortfolioHeatPct;
+    if (tradingCapitalInr != null) profileUpdates['trading_capital_inr'] = tradingCapitalInr;
     
     if (profileUpdates.isNotEmpty) {
       await SupabaseService().updateProfile(profileUpdates);
@@ -711,6 +717,9 @@ class ApiService {
           if (telegramEnabled != null) 'telegram_enabled': telegramEnabled,
           if (alertSensitivity != null) 'alert_sensitivity': alertSensitivity,
           if (executionMode != null) 'execution_mode': executionMode,
+          if (maxDailyLossInr != null) 'max_daily_loss_inr': maxDailyLossInr,
+          if (maxPortfolioHeatPct != null) 'max_portfolio_heat_pct': maxPortfolioHeatPct,
+          if (tradingCapitalInr != null) 'trading_capital_inr': tradingCapitalInr,
         }),
       ).timeout(const Duration(seconds: 30));
       return res.statusCode == 200;
@@ -832,7 +841,7 @@ class ApiService {
     }
   }
 
-  Future<List<Map<String, dynamic>>> fetchOrders(String userId) async {
+  Future<Map<String, dynamic>?> fetchOrdersLedger(String userId) async {
     try {
       final res = await _httpClient
           .get(
@@ -841,13 +850,48 @@ class ApiService {
           )
           .timeout(const Duration(seconds: 15));
       if (res.statusCode == 200) {
-        final data = jsonDecode(res.body);
-        return List<Map<String, dynamic>>.from(data['orders'] ?? []);
+        return jsonDecode(res.body) as Map<String, dynamic>;
       }
     } catch (e) {
-      debugPrint("API Error fetching orders: $e");
+      debugPrint("API Error fetching orders ledger: $e");
+    }
+    return null;
+  }
+
+  Future<List<Map<String, dynamic>>> fetchOrders(String userId) async {
+    final data = await fetchOrdersLedger(userId);
+    if (data != null && data['orders'] is List) {
+      return List<Map<String, dynamic>>.from(data['orders'] as List);
     }
     return [];
+  }
+
+  /// Previews NSE SPAN + Exposure margin & capital utilization before basket execution.
+  Future<Map<String, dynamic>?> previewBasketMargin({
+    required String brokerId,
+    required String userId,
+    required bool isPaper,
+    required List<Map<String, dynamic>> legs,
+  }) async {
+    try {
+      final res = await _httpClient
+          .post(
+            Uri.parse('$baseUrl/api/brokers/${Uri.encodeComponent(brokerId)}/margin-preview'),
+            headers: _getAuthHeaders(),
+            body: jsonEncode({
+              'user_id': userId,
+              'is_paper': isPaper,
+              'legs': legs,
+            }),
+          )
+          .timeout(const Duration(seconds: 15));
+      if (res.statusCode == 200) {
+        return jsonDecode(res.body) as Map<String, dynamic>;
+      }
+    } catch (e) {
+      debugPrint("API Error previewing basket margin: $e");
+    }
+    return null;
   }
 
   Future<bool> modifyOrder({

@@ -117,3 +117,61 @@ class BaseBrokerAdapter(ABC):
     def fetch_quote_depth(self, decrypted_creds: Dict[str, str], symbol: str, exchange: str = "NSE") -> Optional[Dict[str, Any]]:
         """Optional broker L1/L2 quote & bid-ask depth fetcher."""
         return None
+
+    def fetch_funds(self, decrypted_creds: Dict[str, str]) -> Dict[str, Any]:
+        """Fetches available cash / margin limit from broker RMS."""
+        return {"status": "unsupported", "available_cash_inr": None}
+
+    @staticmethod
+    def _estimate_basket_margin_fallback(
+        legs: List[Dict[str, Any]],
+        source: str = "analytical_estimator",
+    ) -> Dict[str, Any]:
+        """
+        Deterministic fallback estimator for multi-leg equity/F&O baskets when a broker
+        margin endpoint is unavailable or running in Paper Sandbox.
+        Long options require premium; short legs require exposure/SPAN proxy minus hedge credit.
+        """
+        initial_total = 0.0
+        buy_protection = 0.0
+        sell_gross = 0.0
+        leg_margins: List[Dict[str, Any]] = []
+
+        for leg in legs or []:
+            qty = max(1, int(leg.get("quantity") or 1))
+            px = max(0.0, float(leg.get("price") or leg.get("premium") or 0.0))
+            strike = float(leg.get("strike") or 0.0)
+            is_opt = bool(leg.get("option_type")) or str(leg.get("exchange") or "").upper() in ("NFO", "BFO")
+            act = str(leg.get("action") or "BUY").upper()
+            if act == "BUY":
+                m = round(px * qty, 2)
+                buy_protection += (strike * qty * 0.08) if is_opt and strike > 0 else m * 0.25
+            else:
+                notional = (strike if strike > 0 else px) * qty
+                m = round((notional * 0.14) if is_opt else (notional * 0.22), 2)
+                sell_gross += m
+            initial_total += m
+            leg_margins.append({
+                "symbol": leg.get("symbol"),
+                "action": act,
+                "estimated_margin_inr": round(m, 2),
+            })
+
+        hedge_credit = min(sell_gross * 0.55, buy_protection) if (sell_gross > 0 and buy_protection > 0) else 0.0
+        final_total = round(max(0.0, initial_total - hedge_credit), 2)
+        return {
+            "status": "success",
+            "source": source,
+            "initial_margin_inr": round(initial_total, 2),
+            "final_margin_inr": final_total,
+            "hedge_benefit_inr": round(max(0.0, initial_total - final_total), 2),
+            "leg_margins": leg_margins,
+        }
+
+    def calculate_basket_margin(
+        self,
+        decrypted_creds: Dict[str, str],
+        legs: List[Dict[str, Any]],
+    ) -> Dict[str, Any]:
+        """Computes combined SPAN + Exposure margin for a multi-leg basket."""
+        return self._estimate_basket_margin_fallback(legs, source=f"{self.broker_id}_estimator")

@@ -293,7 +293,7 @@ sequenceDiagram
 | **Notification Engine** | **Telegram Bot API (HTTP/2) & FCM** | `25 msg/s` leaky-bucket Telegram queue + Firebase Admin high-priority mobile push alerts. |
 | **Web Portal** | **Next.js 16.3 (App Router), React 19, Tailwind CSS** | Desktop 3-Pane terminal (`B`/`S`/`C`/`Esc` hotkeys), `lightweight-charts 5.2`, `DepthLadder`, `OptionsPayoffView`, `OrdersLedgerView`, `Rule Builder`, `BacktestView`. |
 | **Mobile Application** | **Flutter (`3.22.x` CI, Dart `>=3.2.0`), Provider** | Cross-platform client (`com.app.stokvigil`) with native `CustomPainter` charts, persistent `http.Client`, `local_auth` biometrics, Option Chain/BSM, Orders & Rules. |
-| **Broker & Data Gateways** | **ICICI Breeze, Dhan HQ v2, Angel One SmartAPI (+ TrueData)** | Live multi-broker auth (Web & Mobile), daily EQ/NFO Scrip Master resolver (`security_master.py`), `MarketDataRouter`, and signed postback webhooks. |
+| **Broker & Data Gateways** | **ICICI Breeze, Dhan HQ v2, Angel One SmartAPI, Zerodha Kite (+ TrueData)** | Live multi-broker auth (Web & Mobile), daily EQ/NFO Scrip Master resolver (`security_master.py`), `MarketDataRouter`, margin preview, and signed postback webhooks. |
 
 ---
 
@@ -305,11 +305,12 @@ stokvigil-ai/
 │   ├── app/
 │   │   ├── brokers/                        # Broker Adapter Pattern & HTTP/2 Pool
 │   │   │   ├── base.py                     # BaseBrokerAdapter Abstract Base Class
-│   │   │   ├── registry.py                 # BrokerRegistry (icici, dhan, angelone)
+│   │   │   ├── registry.py                 # BrokerRegistry (icici, dhan, angelone, zerodha)
 │   │   │   ├── http_pool.py                # Shared HTTP/2 httpx.Client keep-alive pool
 │   │   │   ├── icici_adapter.py            # ICICI Direct Breeze Connect + Live WS
 │   │   │   ├── dhan_adapter.py             # Dhan HQ Open API v2 + Binary WS + Scrip CSV
-│   │   │   └── angel_adapter.py            # Angel One SmartAPI + SmartWS v2 + Scrip JSON
+│   │   │   ├── angel_adapter.py            # Angel One SmartAPI + SmartWS v2 + Scrip JSON
+│   │   │   └── zerodha_adapter.py          # Zerodha Kite Connect v3 + Binary WS + Instruments CSV
 │   │   ├── core/                           # Application Core Utilities
 │   │   │   ├── dependencies.py             # Supabase client, market hours & IST helpers
 │   │   │   ├── rate_limiter.py             # Memory-bounded Sliding Window rate limiter
@@ -359,14 +360,14 @@ stokvigil-ai/
 │   │   ├── vault.py                        # Fernet AES-256 cryptographic vault
 │   │   └── worker.py                       # 09:14-15:31 IST tick flush, 60s reconciler & 12h scrip sync
 │   ├── scripts/                            # Backfill & ISIN deduplication CLI script
-│   ├── tests/                              # Pytest Suite (47 test files, 333 tests)
+│   ├── tests/                              # Pytest Suite (48 test files, 337 tests)
 │   ├── supabase_rls_setup.sql              # Consolidated SQL bootstrap reference
 │   ├── requirements.txt                    # Python runtime dependencies
 │   ├── Dockerfile                          # Cloud Run container definition
 │   ├── cloudrun.sh                         # Google Cloud Run deployment script (asia-south1)
 │   └── render.yaml                         # Render deployment manifest (singapore)
 ├── supabase/
-│   └── migrations/                         # 15 sequential SQL migrations (Aug - Dec 2026)
+│   └── migrations/                         # 16 sequential SQL migrations (Aug - Dec 2026)
 ├── .github/workflows/                      # 5-min cron, morning/pre/post briefs & APK build
 ├── web_portal/                             # Next.js 16.3 Web Portal
 │   ├── src/
@@ -415,7 +416,7 @@ cd stokvigil-ai
 
 ### Step 2: Initialize the Database (Supabase)
 1. Open your **Supabase Dashboard → SQL Editor**.
-2. Apply all 15 sequential migrations in [`supabase/migrations/`](file:///g:/stokvigil-ai/supabase/migrations/) in chronological order (`20260809_init_stokvigil.sql` through `20261208_custom_rules_and_baskets.sql`). *(Note: [`backend/supabase_rls_setup.sql`](file:///g:/stokvigil-ai/backend/supabase_rls_setup.sql) is an earlier bootstrap helper and should be followed by the later migrations for `fii_dii_flows`, `market_memory_cache`, ISIN watchlists, credential hardening, `trade_orders`, `paper_positions`, and `user_strategy_rules`.)*
+2. Apply all 16 sequential migrations in [`supabase/migrations/`](file:///g:/stokvigil-ai/supabase/migrations/) in chronological order (`20260809_init_stokvigil.sql` through `20261209_portfolio_heat_and_slippage.sql`). *(Note: [`backend/supabase_rls_setup.sql`](file:///g:/stokvigil-ai/backend/supabase_rls_setup.sql) is an earlier bootstrap helper and should be followed by the later migrations for `fii_dii_flows`, `market_memory_cache`, ISIN watchlists, credential hardening, `trade_orders`, `paper_positions`, `user_strategy_rules`, and `max_portfolio_heat_pct` / `slippage_bps`.)*
 
 ### Step 3: Configure and Install the Backend
 ```bash
@@ -473,6 +474,9 @@ TRUEDATA_API_KEY=
 # Broker Master Credentials (Publisher Model)
 ICICI_MASTER_APP_KEY=your-icici-master-app-key
 ICICI_MASTER_SECRET_KEY=your-icici-master-secret-key
+ZERODHA_MASTER_API_KEY=your-zerodha-kite-api-key
+ZERODHA_MASTER_API_SECRET=your-zerodha-kite-api-secret
+ANGELONE_MASTER_API_KEY=your-angelone-smartapi-key
 ```
 
 ### Step 4: Configure and Install the Web Portal
@@ -553,12 +557,12 @@ curl -X POST "http://localhost:8000/api/cron/post-market-summary" \
 
 ## 🧪 Testing
 
-StokVigil AI maintains a comprehensive Pytest suite (`47 test files, 333 tests`) covering financial mathematics, security/IDOR/vault rules, broker OMS/OCO/baskets, Option Chain & BSM pricing, AST custom rules, and real-time WS/PG streaming:
+StokVigil AI maintains a comprehensive Pytest suite (`48 test files, 337 tests`) covering financial mathematics, security/IDOR/vault rules, broker OMS/OCO/baskets, Option Chain & BSM pricing, AST custom rules, and real-time WS/PG streaming:
 
 ```bash
 cd backend
 
-# 1. Run the complete test suite (333 tests across 47 files)
+# 1. Run the complete test suite (337 tests across 48 files)
 pytest tests/
 
 # 2. Test Technical Engine, Camarilla Formulas & Batch Ingestion
@@ -567,8 +571,8 @@ pytest tests/test_camarilla_mtf_and_levels.py tests/test_batch_technical_ingesti
 # 3. Test 4-Pillar Confluence, 11 Vetoes & Wyckoff VSA
 pytest tests/test_gatekeeper_and_vsa.py tests/test_time_of_day_filter.py tests/test_sector_gatekeeper.py
 
-# 4. Test Broker Adapters, Scrip Master, OMS/OCO/Baskets, Paper Sandbox & SEBI Guardrails
-pytest tests/test_broker_adapters.py tests/test_scrip_master_and_option_chain.py tests/test_oms_paper_and_portfolio_backtester.py tests/test_oco_reconciler_depth_and_options.py tests/test_financial_trade_flaws.py
+# 4. Test Broker Adapters, Scrip Master, OMS/OCO/Baskets, Margin Preview, Heat Cap, Slippage & Zerodha
+pytest tests/test_broker_adapters.py tests/test_scrip_master_and_option_chain.py tests/test_oms_paper_and_portfolio_backtester.py tests/test_oco_reconciler_depth_and_options.py tests/test_phase_f_margin_heat_slippage_zerodha.py tests/test_financial_trade_flaws.py
 
 # 5. Test Institutional Liquidity Gatekeeper, 1D Overnight VaR & Custom AST Rule Webhooks
 pytest tests/test_liquidity_gatekeeper_and_var.py tests/test_sector_sizing_and_backtester.py tests/test_custom_rules_and_webhooks.py

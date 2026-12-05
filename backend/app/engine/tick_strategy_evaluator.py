@@ -73,11 +73,15 @@ def evaluate_paper_triggers_on_tick(db: Any, symbol: str, ltp: float) -> int:
             continue
 
         fill_px = round(ltp, 2)
+        intended_ref = float(order.get("intended_price") or order.get("trigger_price") or order.get("price") or fill_px)
+        from app.engine.oms_trailing_engine import compute_order_slippage
+        _, slip_bps = compute_order_slippage(act, intended_ref, fill_px)
         try:
             db.table("trade_orders").update({
                 "status": "FILLED",
                 "filled_quantity": qty,
                 "average_fill_price": fill_px,
+                "slippage_bps": slip_bps,
                 "updated_at": datetime.now(timezone.utc).isoformat(),
             }).eq("id", order_id).execute()
             filled_count += 1

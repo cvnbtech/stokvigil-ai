@@ -198,3 +198,168 @@ def evaluate_trailing_sl_ratchets(
             logger.debug(f"Live SL-L ratchet note for {order_id}: {mod_err}")
 
     return ratcheted_count
+
+
+def compute_order_slippage(
+    action: str,
+    intended_price: Optional[float],
+    average_fill_price: Optional[float],
+) -> tuple[Optional[float], Optional[float]]:
+    """
+    Computes directional execution slippage in INR/share and basis points (bps).
+    Positive = adverse slippage; negative = price improvement.
+    """
+    if not intended_price or not average_fill_price:
+        return None, None
+    imp = float(intended_price)
+    fill = float(average_fill_price)
+    if imp <= 0 or fill <= 0:
+        return None, None
+    act = str(action or "BUY").upper()
+    diff = (fill - imp) if act == "BUY" else (imp - fill)
+    bps = round((diff / imp) * 10000.0, 2)
+    return round(diff, 4), bps
+
+
+def summarize_order_slippage(orders: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """Aggregates signal-to-fill slippage telemetry overall and by broker."""
+    by_broker: Dict[str, Dict[str, Any]] = {}
+    total_inr = 0.0
+    bps_samples: List[float] = []
+
+    for o in orders or []:
+        st = str(o.get("status") or "").upper()
+        if st not in ("FILLED", "PARTIAL"):
+            continue
+        intended = o.get("intended_price") or o.get("trigger_price") or o.get("price")
+        fill = o.get("average_fill_price")
+        diff_per_share, bps = compute_order_slippage(str(o.get("action") or "BUY"), intended, fill)
+        if bps is None:
+            stored_bps = o.get("slippage_bps")
+            if stored_bps is None:
+                continue
+            bps = float(stored_bps)
+            diff_per_share = 0.0
+        qty = max(1, int(o.get("filled_quantity") or o.get("quantity") or 1))
+        slip_inr = round((diff_per_share or 0.0) * qty, 2)
+        total_inr += slip_inr
+        bps_samples.append(bps)
+        b_id = str(o.get("broker_id") or ("paper" if o.get("is_paper") else "icici")).lower()
+        b_stat = by_broker.setdefault(b_id, {"count": 0, "bps_sum": 0.0, "total_slippage_inr": 0.0})
+        b_stat["count"] += 1
+        b_stat["bps_sum"] += bps
+        b_stat["total_slippage_inr"] = round(b_stat["total_slippage_inr"] + slip_inr, 2)
+
+    formatted_brokers = {
+        k: {
+            "count": v["count"],
+            "avg_slippage_bps": round(v["bps_sum"] / max(1, v["count"]), 2),
+            "total_slippage_inr": v["total_slippage_inr"],
+        }
+        for k, v in by_broker.items()
+    }
+    return {
+        "filled_count": len(bps_samples),
+        "avg_slippage_bps": round(sum(bps_samples) / len(bps_samples), 2) if bps_samples else 0.0,
+        "total_slippage_inr": round(total_inr, 2),
+        "by_broker": formatted_brokers,
+    }
+
+
+def compute_portfolio_heat(
+    db: Any,
+    user_id: str,
+    candidate_order: Optional[Dict[str, Any]] = None,
+    default_sl_pct: float = 0.03,
+) -> Dict[str, Any]:
+    """
+    Computes Total Open Risk ("Portfolio Heat") = Sum(|Entry - SL| * Qty) / Capital Base.
+    Complements realized max_daily_loss_inr by gating correlated pre-loss exposure.
+    """
+    max_heat_pct: Optional[float] = 5.0
+    capital_base = 200000.0
+    try:
+        prof = db.table("profiles").select(
+            "max_portfolio_heat_pct, trading_capital_inr, paper_cash_balance"
+        ).eq("id", user_id).execute()
+        prows = getattr(prof, "data", None) or []
+        if prows:
+            pr = prows[0]
+            if pr.get("max_portfolio_heat_pct") is not None:
+                max_heat_pct = float(pr["max_portfolio_heat_pct"])
+            if pr.get("trading_capital_inr") is not None and float(pr["trading_capital_inr"]) > 0:
+                capital_base = float(pr["trading_capital_inr"])
+            elif pr.get("paper_cash_balance") is not None:
+                capital_base = max(10000.0, float(pr["paper_cash_balance"]))
+    except Exception:
+        pass
+
+    # Active open SL-L protective orders keyed by symbol
+    sl_by_symbol: Dict[str, float] = {}
+    try:
+        ord_res = (
+            db.table("trade_orders")
+            .select("symbol, trigger_price, price, order_type, status")
+            .eq("user_id", user_id)
+            .in_("status", ["OPEN", "TRIGGER_PENDING", "PENDING", "PARTIAL"])
+            .execute()
+        )
+        for o in (getattr(ord_res, "data", None) or []):
+            sym_k = str(o.get("symbol") or "").upper()
+            trig = float(o.get("trigger_price") or 0.0)
+            if sym_k and trig > 0:
+                sl_by_symbol[sym_k] = max(sl_by_symbol.get(sym_k, 0.0), trig)
+    except Exception:
+        pass
+
+    current_open_risk = 0.0
+    pos_qty_by_symbol: Dict[str, int] = {}
+    try:
+        p_res = db.table("paper_positions").select("symbol, quantity, average_buy_price").eq("user_id", user_id).execute()
+        pos_val = 0.0
+        for p in (getattr(p_res, "data", None) or []):
+            qty = int(p.get("quantity") or 0)
+            avg_p = float(p.get("average_buy_price") or 0.0)
+            if qty <= 0 or avg_p <= 0:
+                continue
+            sym_k = str(p.get("symbol") or "").upper()
+            pos_qty_by_symbol[sym_k] = qty
+            pos_val += qty * avg_p
+            sl_p = sl_by_symbol.get(sym_k)
+            risk_per_share = max(0.0, avg_p - sl_p) if (sl_p and sl_p < avg_p) else (avg_p * default_sl_pct)
+            current_open_risk += risk_per_share * qty
+        if pos_val > 0 and capital_base == 200000.0:
+            capital_base = max(capital_base, pos_val)
+    except Exception:
+        pass
+
+    # Candidate incremental risk (never charge exits reducing existing long holdings)
+    candidate_risk = 0.0
+    is_exit = False
+    if candidate_order:
+        c_act = str(candidate_order.get("action") or "BUY").upper()
+        c_sym = str(candidate_order.get("symbol") or "").upper().replace(".NS", "").replace(".BO", "").strip()
+        c_qty = max(0, int(candidate_order.get("quantity") or 0))
+        c_entry = float(candidate_order.get("entry_price") or candidate_order.get("price") or 0.0)
+        c_sl = float(candidate_order.get("stop_loss_price") or candidate_order.get("trigger_price") or 0.0)
+        if c_act == "SELL" and pos_qty_by_symbol.get(c_sym, 0) > 0:
+            is_exit = True
+        elif c_entry > 0 and c_qty > 0:
+            per_share = abs(c_entry - c_sl) if c_sl > 0 else (c_entry * default_sl_pct)
+            candidate_risk = per_share * c_qty
+
+    projected_risk = current_open_risk + candidate_risk
+    current_heat_pct = round((current_open_risk / max(1.0, capital_base)) * 100.0, 2)
+    projected_heat_pct = round((projected_risk / max(1.0, capital_base)) * 100.0, 2)
+    cap_enabled = max_heat_pct is not None and max_heat_pct > 0
+    breached = bool(cap_enabled and not is_exit and candidate_risk > 0 and projected_heat_pct > float(max_heat_pct or 0.0))
+
+    return {
+        "current_open_risk_inr": round(current_open_risk, 2),
+        "projected_open_risk_inr": round(projected_risk, 2),
+        "capital_base_inr": round(capital_base, 2),
+        "current_heat_pct": current_heat_pct,
+        "projected_heat_pct": projected_heat_pct,
+        "max_portfolio_heat_pct": round(float(max_heat_pct), 2) if cap_enabled else None,
+        "breached": breached,
+    }

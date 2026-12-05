@@ -52,6 +52,8 @@ export default function IciciKeyModal({
           let clean = text.trim();
           if (clean.includes("apisession=")) {
             clean = clean.split("apisession=")[1].split("&")[0];
+          } else if (clean.includes("request_token=")) {
+            clean = clean.split("request_token=")[1].split("&")[0];
           }
           setSessionTok(decodeURIComponent(clean));
           setCopySuccess(true);
@@ -64,6 +66,7 @@ export default function IciciKeyModal({
   const isIcici = activeTab === "icici";
   const isDhan = activeTab === "dhan";
   const isAngel = activeTab === "angelone";
+  const isZerodha = activeTab === "zerodha";
   const isIciciUrlReady = Boolean(loginUrl && loginUrl.includes("api_key=") && !loginUrl.endsWith("api_key="));
   const canSubmit = Boolean(sessionTok.trim()) && (!isDhan || Boolean(clientId.trim())) && !keySaving;
 
@@ -146,16 +149,17 @@ export default function IciciKeyModal({
 
           <button
             type="button"
-            disabled
+            onClick={() => handleBrokerSelect("zerodha")}
             style={{
               padding: "8px 6px", borderRadius: 8, border: "none",
-              background: "transparent", color: C.gray1, opacity: 0.45,
-              fontSize: 10.5, fontWeight: 700, cursor: "not-allowed",
+              background: isZerodha ? "rgba(56,189,248,0.16)" : "transparent",
+              color: isZerodha ? "#38BDF8" : C.gray1,
+              fontSize: 10.5, fontWeight: 800, cursor: "pointer",
               display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 4,
             }}
           >
             <ZerodhaLogo size={16} />
-            <span>Kite (Soon)</span>
+            <span>Zerodha</span>
           </button>
         </div>
 
@@ -171,12 +175,13 @@ export default function IciciKeyModal({
           borderRadius: 14, padding: "12px 14px", marginBottom: 14,
         }}>
           <div style={{ fontSize: 11, fontWeight: 900, color: C.cyan, textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 4 }}>
-            Step 1: Authenticate with {isIcici ? "ICICI Direct" : isDhan ? "Dhan HQ" : "Angel One SmartAPI"}
+            Step 1: Authenticate with {isIcici ? "ICICI Direct" : isDhan ? "Dhan HQ" : isZerodha ? "Zerodha Kite" : "Angel One SmartAPI"}
           </div>
           <div style={{ fontSize: 11, color: C.gray1, lineHeight: 1.4, marginBottom: 10 }}>
             {isIcici && "Opens official ICICI login. Upon redirect, StokVigil auto-captures your session token."}
             {isDhan && "Sign in to web.dhan.co -> My Profile -> DhanHQ Trading APIs to copy your Client ID & Access Token."}
             {isAngel && "Authenticate via SmartAPI Publisher Login using your Angel One Client Code, MPIN & TOTP."}
+            {isZerodha && "Authenticate via Kite Connect v3 OAuth and paste your request_token or daily access_token."}
           </div>
           <button
             type="button"
@@ -185,7 +190,13 @@ export default function IciciKeyModal({
                 alert("⚠️ Broker login URL is still loading from the server, or ICICI_MASTER_APP_KEY is unconfigured.");
                 return;
               }
-              const fallbackUrl = isDhan ? "https://login.dhan.co/" : (isAngel ? "https://smartapi.angelbroking.com/publisher-login" : loginUrl);
+              const fallbackUrl = isDhan
+                ? "https://login.dhan.co/"
+                : isAngel
+                  ? "https://smartapi.angelbroking.com/publisher-login"
+                  : isZerodha
+                    ? (loginUrl && loginUrl.includes("kite.zerodha.com") ? loginUrl : "https://kite.zerodha.com/connect/login?v=3")
+                    : loginUrl;
               if (fallbackUrl) window.open(fallbackUrl, "_blank");
             }}
             style={{
@@ -194,8 +205,8 @@ export default function IciciKeyModal({
               display: "flex", alignItems: "center", justifyContent: "center", gap: 8,
             }}
           >
-            {isIcici ? <IciciDirectLogo size={18} /> : isDhan ? <DhanHqLogo size={18} /> : <AngelOneLogo size={18} />}
-            <span>{isIcici ? (isIciciUrlReady ? "1-Click ICICI Direct Login" : "Connecting to Broker Login...") : isDhan ? "Open Dhan HQ Portal" : "Open Angel One SmartAPI Login"}</span>
+            {isIcici ? <IciciDirectLogo size={18} /> : isDhan ? <DhanHqLogo size={18} /> : isZerodha ? <ZerodhaLogo size={18} /> : <AngelOneLogo size={18} />}
+            <span>{isIcici ? (isIciciUrlReady ? "1-Click ICICI Direct Login" : "Connecting to Broker Login...") : isDhan ? "Open Dhan HQ Portal" : isZerodha ? "Open Zerodha Kite OAuth" : "Open Angel One SmartAPI Login"}</span>
             <span style={{ fontSize: 11 }}>↗</span>
           </button>
         </div>
@@ -210,18 +221,18 @@ export default function IciciKeyModal({
               placeholder={isDhan ? "Enter 10-digit Dhan Client ID" : "Enter Angel One Client Code"}
             />
           )}
-          {isAngel && (
+          {(isAngel || isZerodha) && (
             <Input
-              label="SmartAPI Key"
+              label={isZerodha ? "Kite API Key (Optional if Master Key configured)" : "SmartAPI Key"}
               value={apiKey}
               onChange={setApiKey}
-              placeholder="Enter SmartAPI Key (X-PrivateKey)"
+              placeholder={isZerodha ? "Enter Kite Connect api_key (if self-hosted)" : "Enter SmartAPI Key (X-PrivateKey)"}
             />
           )}
           <div>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 6 }}>
               <span style={{ fontSize: 11, fontWeight: 900, color: C.white, textTransform: "uppercase" }}>
-                Step 2: {isDhan ? "Access Token" : isAngel ? "SmartAPI JWT Token" : "Session Token"}
+                Step 2: {isDhan ? "Access Token" : isAngel ? "SmartAPI JWT Token" : isZerodha ? "Kite Request / Access Token" : "Session Token"}
               </span>
               <button
                 type="button"
@@ -232,10 +243,10 @@ export default function IciciKeyModal({
               </button>
             </div>
             <Input
-              label={isDhan ? "Dhan Access Token" : isAngel ? "JWT Token" : "Session Token"}
+              label={isDhan ? "Dhan Access Token" : isAngel ? "JWT Token" : isZerodha ? "Kite Token" : "Session Token"}
               value={sessionTok}
               onChange={setSessionTok}
-              placeholder={isIcici ? "Paste your session token (apisession) here" : "Paste your daily broker token here"}
+              placeholder={isIcici ? "Paste your session token (apisession) here" : isZerodha ? "Paste request_token=... or daily access_token" : "Paste your daily broker token here"}
             />
           </div>
         </div>
@@ -254,7 +265,7 @@ export default function IciciKeyModal({
             transition: "all 0.2s ease"
           }}
         >
-          {keySaving ? "⏳ Connecting & Syncing Demat..." : `🔐 Connect ${isIcici ? "ICICI" : isDhan ? "Dhan HQ" : "Angel One"} & Sync Holdings`}
+          {keySaving ? "⏳ Connecting & Syncing Demat..." : `🔐 Connect ${isIcici ? "ICICI" : isDhan ? "Dhan HQ" : isZerodha ? "Zerodha Kite" : "Angel One"} & Sync Holdings`}
         </Btn>
 
         {/* Compliance Footer */}

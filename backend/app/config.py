@@ -50,9 +50,17 @@ class Settings(BaseSettings):
     ICICI_MASTER_APP_KEY: Optional[str] = None
     ICICI_MASTER_SECRET_KEY: Optional[str] = None
     ZERODHA_MASTER_API_KEY: Optional[str] = None
+    ZERODHA_MASTER_API_SECRET: Optional[str] = None
     ANGELONE_MASTER_API_KEY: Optional[str] = None
 
-    @field_validator("ICICI_MASTER_APP_KEY", "ICICI_MASTER_SECRET_KEY", "ZERODHA_MASTER_API_KEY", "ANGELONE_MASTER_API_KEY", mode="before")
+    @field_validator(
+        "ICICI_MASTER_APP_KEY",
+        "ICICI_MASTER_SECRET_KEY",
+        "ZERODHA_MASTER_API_KEY",
+        "ZERODHA_MASTER_API_SECRET",
+        "ANGELONE_MASTER_API_KEY",
+        mode="before",
+    )
     @classmethod
     def clean_broker_keys(cls, v: Any) -> Optional[str]:
         if v is None:

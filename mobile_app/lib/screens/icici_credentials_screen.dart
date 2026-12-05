@@ -51,14 +51,13 @@ class _IciciCredentialsScreenState extends State<IciciCredentialsScreen> with Wi
   bool get _isFormValid {
     if (_sessionTokenController.text.trim().isEmpty) return false;
     if (_selectedBroker == 'dhan') return _clientIdController.text.trim().isNotEmpty;
-    if (_selectedBroker == 'angel') {
+    if (_selectedBroker == 'angelone' || _selectedBroker == 'angel') {
       return _clientIdController.text.trim().isNotEmpty && _apiKeyController.text.trim().isNotEmpty;
     }
     return true;
   }
 
   Future<void> _selectBroker(String broker) async {
-    if (broker == 'zerodha') return;
     setState(() {
       _selectedBroker = broker;
       _loginUrl = '';
@@ -148,6 +147,8 @@ class _IciciCredentialsScreenState extends State<IciciCredentialsScreen> with Wi
         String clean = text;
         if (clean.contains("apisession=")) {
           clean = clean.split("apisession=")[1].split("&")[0];
+        } else if (clean.contains("request_token=")) {
+          clean = clean.split("request_token=")[1].split("&")[0];
         }
         clean = Uri.decodeComponent(clean).trim();
 
@@ -179,6 +180,8 @@ class _IciciCredentialsScreenState extends State<IciciCredentialsScreen> with Wi
         String clean = text;
         if (clean.contains("apisession=")) {
           clean = clean.split("apisession=")[1].split("&")[0];
+        } else if (clean.contains("request_token=")) {
+          clean = clean.split("request_token=")[1].split("&")[0];
         }
         clean = Uri.decodeComponent(clean).trim();
         setState(() {
@@ -245,6 +248,9 @@ class _IciciCredentialsScreenState extends State<IciciCredentialsScreen> with Wi
 
     if (sessionToken.contains("apisession=")) {
       sessionToken = sessionToken.split("apisession=")[1].split("&")[0];
+      sessionToken = Uri.decodeComponent(sessionToken).trim();
+    } else if (sessionToken.contains("request_token=")) {
+      sessionToken = sessionToken.split("request_token=")[1].split("&")[0];
       sessionToken = Uri.decodeComponent(sessionToken).trim();
     }
 
@@ -453,11 +459,13 @@ class _IciciCredentialsScreenState extends State<IciciCredentialsScreen> with Wi
                             Text(
                               _selectedBroker == 'dhan'
                                   ? "Open Dhan HQ Portal"
-                                  : (_selectedBroker == 'angel'
+                                  : ((_selectedBroker == 'angelone' || _selectedBroker == 'angel')
                                       ? "Open Angel SmartAPI Portal"
-                                      : ((_loginUrl.isNotEmpty && _loginUrl.contains("api_key=") && !_loginUrl.endsWith("api_key="))
-                                          ? "1-Tap ICICI Direct Login"
-                                          : "Connecting to ICICI Direct...")),
+                                      : (_selectedBroker == 'zerodha'
+                                          ? "Open Zerodha Kite OAuth"
+                                          : ((_loginUrl.isNotEmpty && _loginUrl.contains("api_key=") && !_loginUrl.endsWith("api_key="))
+                                              ? "1-Tap ICICI Direct Login"
+                                              : "Connecting to ICICI Direct..."))),
                               style: const TextStyle(color: AppTheme.cyan, fontWeight: FontWeight.w900, fontSize: 13),
                             ),
                             const SizedBox(width: 6),
@@ -470,7 +478,7 @@ class _IciciCredentialsScreenState extends State<IciciCredentialsScreen> with Wi
                 ),
                 const SizedBox(height: 18),
 
-                if (_selectedBroker == 'dhan' || _selectedBroker == 'angel') ...[
+                if (_selectedBroker == 'dhan' || _selectedBroker == 'angelone' || _selectedBroker == 'angel') ...[
                   Text(
                     _selectedBroker == 'dhan' ? "DHAN CLIENT ID" : "ANGEL CLIENT CODE",
                     style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 11, letterSpacing: 0.5),
@@ -498,17 +506,17 @@ class _IciciCredentialsScreenState extends State<IciciCredentialsScreen> with Wi
                   const SizedBox(height: 14),
                 ],
 
-                if (_selectedBroker == 'angel') ...[
-                  const Text(
-                    "SMARTAPI KEY",
-                    style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 11, letterSpacing: 0.5),
+                if (_selectedBroker == 'angelone' || _selectedBroker == 'angel' || _selectedBroker == 'zerodha') ...[
+                  Text(
+                    _selectedBroker == 'zerodha' ? "KITE API KEY (OPTIONAL)" : "SMARTAPI KEY",
+                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 11, letterSpacing: 0.5),
                   ),
                   const SizedBox(height: 8),
                   TextField(
                     controller: _apiKeyController,
                     style: const TextStyle(color: Colors.white, fontSize: 13),
                     decoration: InputDecoration(
-                      hintText: "SmartAPI X-PrivateKey",
+                      hintText: _selectedBroker == 'zerodha' ? "Kite Connect api_key (if self-hosted)" : "SmartAPI X-PrivateKey",
                       hintStyle: TextStyle(color: Colors.white.withOpacity(0.3), fontSize: 12),
                       filled: true,
                       fillColor: Colors.white.withOpacity(0.04),
@@ -533,7 +541,9 @@ class _IciciCredentialsScreenState extends State<IciciCredentialsScreen> with Wi
                     Text(
                       _selectedBroker == 'dhan'
                           ? "STEP 2: ACCESS TOKEN"
-                          : (_selectedBroker == 'angel' ? "STEP 2: JWT SESSION TOKEN" : "STEP 2: SESSION TOKEN"),
+                          : (_selectedBroker == 'angelone' || _selectedBroker == 'angel'
+                              ? "STEP 2: JWT SESSION TOKEN"
+                              : (_selectedBroker == 'zerodha' ? "STEP 2: KITE REQUEST / ACCESS TOKEN" : "STEP 2: SESSION TOKEN")),
                       style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 11, letterSpacing: 0.5),
                     ),
                     GestureDetector(
@@ -751,9 +761,9 @@ class _IciciCredentialsScreenState extends State<IciciCredentialsScreen> with Wi
         const SizedBox(height: 8),
         Row(
           children: [
-            card(id: 'angel', title: 'Angel One', sub: 'SmartAPI JWT', logo: const AngelOneLogo(size: 16)),
+            card(id: 'angelone', title: 'Angel One', sub: 'SmartAPI JWT', logo: const AngelOneLogo(size: 16)),
             const SizedBox(width: 8),
-            card(id: 'zerodha', title: 'Zerodha', sub: 'Kite Connect', logo: const ZerodhaLogo(size: 16), soon: true),
+            card(id: 'zerodha', title: 'Zerodha', sub: 'Kite Connect', logo: const ZerodhaLogo(size: 16)),
           ],
         ),
       ],

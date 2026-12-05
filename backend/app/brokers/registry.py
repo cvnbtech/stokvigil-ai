@@ -4,6 +4,7 @@ from app.brokers.base import BaseBrokerAdapter
 from app.brokers.icici_adapter import IciciBrokerAdapter
 from app.brokers.dhan_adapter import DhanBrokerAdapter
 from app.brokers.angel_adapter import AngelBrokerAdapter
+from app.brokers.zerodha_adapter import ZerodhaBrokerAdapter
 
 logger = logging.getLogger("stokvigil.brokers.registry")
 
@@ -12,7 +13,7 @@ class BrokerRegistry:
     """
     Central Registry for Broker Adapters.
     Provides dynamic broker discovery and instantiation.
-    Supports ICICI Direct, Dhan HQ, Angel One SmartAPI, and extensible adapters.
+    Supports ICICI Direct, Dhan HQ, Angel One SmartAPI, Zerodha Kite, and extensible adapters.
     """
     def __init__(self):
         self._adapters: Dict[str, BaseBrokerAdapter] = {}
@@ -20,6 +21,7 @@ class BrokerRegistry:
         self.register_broker(IciciBrokerAdapter())
         self.register_broker(DhanBrokerAdapter())
         self.register_broker(AngelBrokerAdapter())
+        self.register_broker(ZerodhaBrokerAdapter())
 
     def register_broker(self, adapter: BaseBrokerAdapter) -> None:
         self._adapters[adapter.broker_id.lower()] = adapter

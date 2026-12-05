@@ -327,3 +327,26 @@ class IciciBrokerAdapter(BaseBrokerAdapter):
         except Exception as e:
             logger.debug(f"ICICI quote depth note for {symbol}: {e}")
             return None
+
+    def fetch_funds(self, decrypted_creds: Dict[str, str]) -> Dict[str, Any]:
+        try:
+            breeze = self._init_breeze(decrypted_creds)
+            if not breeze:
+                return {"status": "error", "available_cash_inr": None}
+            res = breeze.get_funds()
+            data = res.get("Success", {}) if isinstance(res, dict) else {}
+            if isinstance(data, list) and data:
+                data = data[0]
+            if isinstance(data, dict):
+                cash = float(data.get("total_bank_balance") or data.get("allocated_equity") or data.get("unallocated_balance") or 0.0)
+                return {"status": "success", "available_cash_inr": round(cash, 2), "raw_response": data}
+        except Exception as e:
+            logger.debug(f"ICICI fetch_funds note: {e}")
+        return {"status": "error", "available_cash_inr": None}
+
+    def calculate_basket_margin(
+        self,
+        decrypted_creds: Dict[str, str],
+        legs: List[Dict[str, Any]],
+    ) -> Dict[str, Any]:
+        return self._estimate_basket_margin_fallback(legs, source="icici_estimator")

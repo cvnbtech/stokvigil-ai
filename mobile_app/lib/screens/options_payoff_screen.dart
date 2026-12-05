@@ -21,10 +21,12 @@ class _OptionsPayoffScreenState extends State<OptionsPayoffScreen> {
   ];
   bool _loading = false;
   bool _chainLoading = false;
+  bool _marginLoading = false;
   bool _basketBusy = false;
   bool _basketIsPaper = true;
   String? _selectedExpiry;
   Map<String, dynamic>? _chainData;
+  Map<String, dynamic>? _marginPreview;
   String? _basketMessage;
   String? _error;
   Map<String, dynamic>? _result;
@@ -141,6 +143,38 @@ class _OptionsPayoffScreenState extends State<OptionsPayoffScreen> {
     });
   }
 
+  Future<void> _previewMargin([bool? isPaperOverride]) async {
+    final user = SupabaseService().currentUser;
+    if (user == null || _legs.isEmpty) return;
+    setState(() => _marginLoading = true);
+    final sym = _underlyingController.text.trim().toUpperCase();
+    final usePaper = isPaperOverride ?? _basketIsPaper;
+    final res = await ApiService().previewBasketMargin(
+      brokerId: usePaper ? 'paper' : 'icici',
+      userId: user.id,
+      isPaper: usePaper,
+      legs: _legs.map((l) => {
+        'symbol': sym.isEmpty ? 'NIFTY' : sym,
+        'exchange': 'NFO',
+        'action': l['action'],
+        'order_type': 'LIMIT',
+        'quantity': math.max(1, ((l['lots'] as int? ?? 1) * (l['lot_size'] as int? ?? 75))),
+        'price': (l['premium'] as num?)?.toDouble() ?? 100.0,
+        'product': 'margin',
+        if (_selectedExpiry != null) 'expiry': _selectedExpiry,
+        'strike': l['strike'],
+        'option_type': l['option_type'],
+      }).toList(),
+    );
+    if (!mounted) return;
+    setState(() {
+      _marginLoading = false;
+      if (res != null && res['status'] == 'success') {
+        _marginPreview = res;
+      }
+    });
+  }
+
   Future<void> _calculate() async {
     final spot = double.tryParse(_spotController.text.trim()) ?? 24500.0;
     final dte = double.tryParse(_dteController.text.trim()) ?? 7.0;
@@ -162,6 +196,7 @@ class _OptionsPayoffScreenState extends State<OptionsPayoffScreen> {
         _error = res?['detail']?.toString() ?? 'Payoff calculation unavailable.';
       }
     });
+    _previewMargin();
   }
 
   @override
@@ -324,7 +359,11 @@ class _OptionsPayoffScreenState extends State<OptionsPayoffScreen> {
               ),
               const SizedBox(width: 8),
               OutlinedButton(
-                onPressed: () => setState(() => _basketIsPaper = !_basketIsPaper),
+                onPressed: () {
+                  final next = !_basketIsPaper;
+                  setState(() => _basketIsPaper = next);
+                  _previewMargin(next);
+                },
                 style: OutlinedButton.styleFrom(
                   side: const BorderSide(color: AppTheme.cardBorder),
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 13),
@@ -355,6 +394,52 @@ class _OptionsPayoffScreenState extends State<OptionsPayoffScreen> {
               ),
             ],
           ),
+          if (_marginLoading) ...[
+            const SizedBox(height: 10),
+            const LinearProgressIndicator(color: AppTheme.cyan, minHeight: 2),
+          ] else if (_marginPreview != null) ...[
+            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: const Color(0xFF080B16),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: _marginPreview!['sufficient_funds'] == false
+                      ? AppTheme.dangerRose
+                      : const Color(0xFFF59E0B).withOpacity(0.5),
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        "💰 Margin (${(_marginPreview!['broker_id'] ?? '').toString().toUpperCase()} • Buy-Hedge-First)",
+                        style: const TextStyle(color: Color(0xFFFBBF24), fontSize: 10.5, fontWeight: FontWeight.w900),
+                      ),
+                      if (_marginPreview!['utilization_pct'] != null)
+                        Text(
+                          "Util ${_marginPreview!['utilization_pct']}%",
+                          style: TextStyle(
+                            color: _marginPreview!['sufficient_funds'] == false ? AppTheme.dangerRose : AppTheme.primaryEmerald,
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    "Final: ₹${_marginPreview!['final_margin_inr']} • Hedge Saved: ₹${_marginPreview!['hedge_benefit_inr']} • Initial: ₹${_marginPreview!['initial_margin_inr']}",
+                    style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700),
+                  ),
+                ],
+              ),
+            ),
+          ],
           if (_basketMessage != null) ...[
             const SizedBox(height: 10),
             Text(_basketMessage!, style: const TextStyle(color: AppTheme.primaryEmerald, fontSize: 12, fontWeight: FontWeight.w700)),

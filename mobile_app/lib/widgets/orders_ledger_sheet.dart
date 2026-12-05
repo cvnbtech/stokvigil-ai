@@ -22,6 +22,8 @@ class OrdersLedgerSheet extends StatefulWidget {
 class _OrdersLedgerSheetState extends State<OrdersLedgerSheet> {
   List<Map<String, dynamic>> _orders = [];
   Map<String, dynamic>? _paperPortfolio;
+  Map<String, dynamic>? _slippageSummary;
+  Map<String, dynamic>? _portfolioHeat;
   bool _loading = true;
   String _filter = 'ALL';
 
@@ -39,13 +41,17 @@ class _OrdersLedgerSheetState extends State<OrdersLedgerSheet> {
     }
     setState(() => _loading = true);
     final results = await Future.wait([
-      ApiService().fetchOrders(user.id),
+      ApiService().fetchOrdersLedger(user.id),
       ApiService().fetchPaperPortfolio(user.id),
     ]);
     if (!mounted) return;
+    final ledger = results[0] as Map<String, dynamic>?;
+    final paper = results[1] as Map<String, dynamic>?;
     setState(() {
-      _orders = List<Map<String, dynamic>>.from(results[0] as List? ?? []);
-      _paperPortfolio = results[1] as Map<String, dynamic>?;
+      _orders = List<Map<String, dynamic>>.from((ledger?['orders'] as List?) ?? []);
+      _slippageSummary = ledger?['slippage_summary'] as Map<String, dynamic>?;
+      _portfolioHeat = (ledger?['portfolio_heat'] ?? paper?['portfolio_heat']) as Map<String, dynamic>?;
+      _paperPortfolio = paper;
       _loading = false;
     });
   }
@@ -144,6 +150,66 @@ class _OrdersLedgerSheetState extends State<OrdersLedgerSheet> {
                 ),
               ),
             ],
+            if (_portfolioHeat != null) ...[
+              Container(
+                width: double.infinity,
+                margin: const EdgeInsets.only(bottom: 8),
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF080B16),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: _portfolioHeat!['breached'] == true
+                        ? AppTheme.dangerRose
+                        : const Color(0xFFF59E0B).withOpacity(0.4),
+                  ),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      "🔥 Open Heat: ${(_portfolioHeat!['current_heat_pct'] ?? 0)}% / ${_portfolioHeat!['max_portfolio_heat_pct'] ?? '--'}%",
+                      style: const TextStyle(color: Color(0xFFFBBF24), fontSize: 11.5, fontWeight: FontWeight.w900),
+                    ),
+                    Text(
+                      "Risk ₹${((_portfolioHeat!['current_open_risk_inr'] ?? 0) as num).toStringAsFixed(0)}",
+                      style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+            if (_slippageSummary != null && ((_slippageSummary!['filled_count'] ?? 0) as num) > 0) ...[
+              Container(
+                width: double.infinity,
+                margin: const EdgeInsets.only(bottom: 10),
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF080B16),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: AppTheme.borderCyan.withOpacity(0.5)),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      "📉 Slippage (${_slippageSummary!['filled_count']} fills)",
+                      style: const TextStyle(color: AppTheme.cyan, fontSize: 11, fontWeight: FontWeight.w900),
+                    ),
+                    Text(
+                      "${((_slippageSummary!['avg_slippage_bps'] ?? 0) as num).toStringAsFixed(2)} bps • ₹${((_slippageSummary!['total_slippage_inr'] ?? 0) as num).toStringAsFixed(2)}",
+                      style: TextStyle(
+                        color: ((_slippageSummary!['avg_slippage_bps'] ?? 0) as num) <= 0
+                            ? AppTheme.primaryEmerald
+                            : const Color(0xFFFBBF24),
+                        fontSize: 11,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
             Row(
               children: [
                 for (final f in ['ALL', 'LIVE', 'PAPER'])
@@ -182,6 +248,8 @@ class _OrdersLedgerSheetState extends State<OrdersLedgerSheet> {
                             final qty = o['quantity'] ?? 0;
                             final status = (o['status'] ?? 'OPEN').toString();
                             final isPaper = o['is_paper'] == true;
+                            final slipBps = o['slippage_bps'] as num?;
+                            final fillPx = o['average_fill_price'];
                             final canCancel = ['OPEN', 'TRIGGER_PENDING', 'PENDING', 'MODIFIED'].contains(status.toUpperCase());
 
                             return Container(
@@ -205,9 +273,20 @@ class _OrdersLedgerSheetState extends State<OrdersLedgerSheet> {
                                         ),
                                         const SizedBox(height: 2),
                                         Text(
-                                          "${isPaper ? '🧪 PAPER' : '⚡ LIVE'} • ₹${o['price'] ?? 0}${o['trigger_price'] != null ? ' • Trig ₹${o['trigger_price']}' : ''} • $status",
+                                          "${isPaper ? '🧪 PAPER' : '⚡ ${((o['broker_id'] ?? 'LIVE').toString().toUpperCase())}'} • ₹${o['price'] ?? 0}${o['trigger_price'] != null ? ' • Trig ₹${o['trigger_price']}' : ''}${fillPx != null ? ' • Fill ₹$fillPx' : ''} • $status",
                                           style: const TextStyle(color: AppTheme.textSecondary, fontSize: 10.5),
                                         ),
+                                        if (slipBps != null) ...[
+                                          const SizedBox(height: 3),
+                                          Text(
+                                            "${slipBps <= 0 ? '⚡ IMP' : '📉 Slippage'}: ${slipBps > 0 ? '+' : ''}${slipBps.toStringAsFixed(2)} bps",
+                                            style: TextStyle(
+                                              color: slipBps <= 0 ? AppTheme.primaryEmerald : const Color(0xFFFBBF24),
+                                              fontSize: 10,
+                                              fontWeight: FontWeight.w800,
+                                            ),
+                                          ),
+                                        ],
                                       ],
                                     ),
                                   ),

@@ -462,3 +462,73 @@ class DhanBrokerAdapter(BaseBrokerAdapter):
     def stop_ticker_stream(self) -> None:
         self._ws_stop_event.set()
         self._ws_active = False
+
+    def fetch_funds(self, decrypted_creds: Dict[str, str]) -> Dict[str, Any]:
+        headers = self._dhan_headers(decrypted_creds)
+        if not headers.get("access-token"):
+            return {"status": "error", "available_cash_inr": None}
+        try:
+            client = get_broker_http_client()
+            resp = client.get(f"{self.BASE_URL}/fundlimit", headers=headers, timeout=6.0)
+            if resp.status_code == 200:
+                data = resp.json() or {}
+                cash = float(data.get("availabelBalance") or data.get("availableBalance") or data.get("sodLimit") or 0.0)
+                return {"status": "success", "available_cash_inr": round(cash, 2), "raw_response": data}
+        except Exception as e:
+            logger.debug(f"Dhan fetch_funds note: {e}")
+        return {"status": "error", "available_cash_inr": None}
+
+    def calculate_basket_margin(
+        self,
+        decrypted_creds: Dict[str, str],
+        legs: List[Dict[str, Any]],
+    ) -> Dict[str, Any]:
+        headers = self._dhan_headers(decrypted_creds)
+        if not headers.get("access-token") or not legs:
+            return self._estimate_basket_margin_fallback(legs, source="dhan_estimator")
+        try:
+            client = get_broker_http_client()
+            leg_margins: List[Dict[str, Any]] = []
+            initial_total = 0.0
+            for leg in legs:
+                exch = str(leg.get("exchange") or "NFO").upper()
+                is_fno = exch in ("NFO", "NSE_FNO") or bool(leg.get("strike") and leg.get("option_type"))
+                sec_id = self._resolve_sec_id(
+                    str(leg.get("symbol") or ""),
+                    "NFO" if is_fno else exch,
+                    decrypted_creds,
+                )
+                payload = {
+                    "dhanClientId": headers.get("client-id", ""),
+                    "exchangeSegment": "NSE_FNO" if is_fno else ("BSE_EQ" if exch == "BSE" else "NSE_EQ"),
+                    "transactionType": str(leg.get("action") or "BUY").upper(),
+                    "quantity": int(leg.get("quantity") or 1),
+                    "productType": "INTRADAY" if str(leg.get("product") or "margin").lower() == "margin" else "CNC",
+                    "securityId": sec_id,
+                    "price": float(leg.get("price") or 0.0),
+                    "triggerPrice": float(leg.get("trigger_price") or 0.0),
+                }
+                resp = client.post(f"{self.BASE_URL}/margincalculator", headers=headers, json=payload, timeout=5.0)
+                if resp.status_code != 200:
+                    return self._estimate_basket_margin_fallback(legs, source="dhan_estimator")
+                body = resp.json() or {}
+                m = float(body.get("totalMargin") or body.get("spanMargin") or 0.0)
+                initial_total += m
+                leg_margins.append({"symbol": leg.get("symbol"), "action": payload["transactionType"], "estimated_margin_inr": round(m, 2)})
+
+            est = self._estimate_basket_margin_fallback(legs, source="dhan_v2_api")
+            # Apply hedge credit if both buy & sell legs exist while reporting Dhan sum as initial
+            buy_exist = any(str(l.get("action") or "").upper() == "BUY" for l in legs)
+            sell_exist = any(str(l.get("action") or "").upper() == "SELL" for l in legs)
+            final_total = min(initial_total, est["final_margin_inr"]) if (buy_exist and sell_exist) else initial_total
+            return {
+                "status": "success",
+                "source": "dhan_v2_api",
+                "initial_margin_inr": round(initial_total, 2),
+                "final_margin_inr": round(final_total, 2),
+                "hedge_benefit_inr": round(max(0.0, initial_total - final_total), 2),
+                "leg_margins": leg_margins,
+            }
+        except Exception as e:
+            logger.debug(f"Dhan margin fallback note: {e}")
+        return self._estimate_basket_margin_fallback(legs, source="dhan_estimator")

@@ -1,5 +1,5 @@
 from typing import Optional
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 class RegisterDeviceRequest(BaseModel):
     user_id: str
@@ -12,6 +12,8 @@ class RegisterDeviceRequest(BaseModel):
     demat_auto_sync: Optional[bool] = None
     tnc_accepted: Optional[bool] = True
     max_daily_loss_inr: Optional[float] = None
+    max_portfolio_heat_pct: Optional[float] = Field(default=None, ge=0.0, le=100.0)
+    trading_capital_inr: Optional[float] = Field(default=None, gt=0.0)
 
 class SaveCredentialsRequest(BaseModel):
     user_id: str

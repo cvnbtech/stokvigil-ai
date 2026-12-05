@@ -29,6 +29,11 @@ export function usePortfolioMetrics({ getAuthHeaders, userId, onDematSynced }: U
 
   const [paperPortfolio, setPaperPortfolio] = useState<any | null>(null);
   const [tradeOrders, setTradeOrders] = useState<any[]>([]);
+  const [slippageSummary, setSlippageSummary] = useState<any | null>(null);
+  const [portfolioHeat, setPortfolioHeat] = useState<any | null>(null);
+  const [maxDailyLossInr, setMaxDailyLossInr] = useState<number | null>(null);
+  const [maxPortfolioHeatPct, setMaxPortfolioHeatPct] = useState<number>(5.0);
+  const [tradingCapitalInr, setTradingCapitalInr] = useState<number | null>(null);
 
   const [dematAutoSync, setDematAutoSync] = useState(false);
   const [fcmEnabled, setFcmEnabled] = useState(false);
@@ -197,6 +202,9 @@ export function usePortfolioMetrics({ getAuthHeaders, userId, onDematSynced }: U
         if (p.execution_mode) setExecutionMode(p.execution_mode);
         if (p.demat_auto_sync !== undefined) setDematAutoSync(p.demat_auto_sync);
         if (p.fcm_enabled !== undefined) setFcmEnabled(p.fcm_enabled);
+        if (p.max_daily_loss_inr !== undefined) setMaxDailyLossInr(p.max_daily_loss_inr != null ? Number(p.max_daily_loss_inr) : null);
+        if (p.max_portfolio_heat_pct !== undefined && p.max_portfolio_heat_pct != null) setMaxPortfolioHeatPct(Number(p.max_portfolio_heat_pct));
+        if (p.trading_capital_inr !== undefined) setTradingCapitalInr(p.trading_capital_inr != null ? Number(p.trading_capital_inr) : null);
       }
     } catch (e) {
       console.warn("Could not load user profile:", e);
@@ -293,6 +301,7 @@ export function usePortfolioMetrics({ getAuthHeaders, userId, onDematSynced }: U
       if (res.ok) {
         const d = await res.json();
         setPaperPortfolio(d);
+        if (d.portfolio_heat) setPortfolioHeat(d.portfolio_heat);
       }
     } catch (e) {
       console.debug("Paper portfolio fetch note:", e);
@@ -322,6 +331,8 @@ export function usePortfolioMetrics({ getAuthHeaders, userId, onDematSynced }: U
       if (res.ok) {
         const d = await res.json();
         setTradeOrders(d.orders || []);
+        if (d.slippage_summary) setSlippageSummary(d.slippage_summary);
+        if (d.portfolio_heat) setPortfolioHeat(d.portfolio_heat);
       }
     } catch (e) {
       console.debug("Trade orders fetch note:", e);
@@ -545,8 +556,14 @@ export function usePortfolioMetrics({ getAuthHeaders, userId, onDematSynced }: U
     if (p.execution_mode) setExecutionMode(p.execution_mode);
     if (p.demat_auto_sync !== undefined) setDematAutoSync(p.demat_auto_sync);
     if (p.fcm_enabled !== undefined) setFcmEnabled(p.fcm_enabled);
+    if (p.max_daily_loss_inr !== undefined) setMaxDailyLossInr(p.max_daily_loss_inr != null ? Number(p.max_daily_loss_inr) : null);
+    if (p.max_portfolio_heat_pct !== undefined && p.max_portfolio_heat_pct != null) setMaxPortfolioHeatPct(Number(p.max_portfolio_heat_pct));
+    if (p.trading_capital_inr !== undefined) setTradingCapitalInr(p.trading_capital_inr != null ? Number(p.trading_capital_inr) : null);
 
-    if (boot.paper_portfolio) setPaperPortfolio(boot.paper_portfolio);
+    if (boot.paper_portfolio) {
+      setPaperPortfolio(boot.paper_portfolio);
+      if (boot.paper_portfolio.portfolio_heat) setPortfolioHeat(boot.paper_portfolio.portfolio_heat);
+    }
     if (Array.isArray(boot.orders)) setTradeOrders(boot.orders);
   }, []);
 
@@ -575,6 +592,11 @@ export function usePortfolioMetrics({ getAuthHeaders, userId, onDematSynced }: U
     executionMode, setExecutionMode,
     paperPortfolio,
     tradeOrders,
+    slippageSummary,
+    portfolioHeat,
+    maxDailyLossInr,
+    maxPortfolioHeatPct,
+    tradingCapitalInr,
     loadPortfolioData,
     loadProfileData,
     loadPaperPortfolio,

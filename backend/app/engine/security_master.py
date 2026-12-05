@@ -470,6 +470,51 @@ def index_dhan_scrip_master_csv(csv_content: str) -> int:
     return count
 
 
+_BROKER_MASTER_TTL_SEC = 43200.0
+_ZERODHA_SCRIP_MASTER_FILE = os.path.join(_DATA_DIR, "security_master_zerodha.csv")
+_ZERODHA_TOKEN_INDEX: Dict[str, Dict[str, Any]] = {}
+
+
+def index_zerodha_instruments_csv(csv_content: str) -> int:
+    """Indexes Zerodha Kite instruments CSV into O(1) tradingsymbol -> instrument_token map."""
+    global _ZERODHA_TOKEN_INDEX
+    if not csv_content:
+        return 0
+    count = 0
+    reader = csv.DictReader(io.StringIO(csv_content))
+    with _MASTER_LOCK:
+        for row in reader:
+            norm_row = {str(k or "").strip().lower(): str(v or "").strip() for k, v in row.items()}
+            inst_token = norm_row.get("instrument_token") or ""
+            tsym = (norm_row.get("tradingsymbol") or "").upper()
+            name = (norm_row.get("name") or "").upper()
+            exch = (norm_row.get("exchange") or "NSE").upper()
+            inst_type = (norm_row.get("instrument_type") or "").upper()
+            if not inst_token or not tsym:
+                continue
+            entry = {
+                "instrument_token": inst_token,
+                "tradingsymbol": tsym,
+                "exchange": exch,
+                "lot_size": norm_row.get("lot_size") or "1",
+                "tick_size": norm_row.get("tick_size") or "0.05",
+            }
+            if exch in ("NFO", "BFO") or inst_type in ("CE", "PE", "FUT"):
+                exp = (norm_row.get("expiry") or "")[:10]
+                k_strike = _norm_strike_key(norm_row.get("strike"))
+                if name and exp and k_strike and inst_type in ("CE", "PE"):
+                    _ZERODHA_TOKEN_INDEX[f"NFO:{name}:{exp}:{k_strike}:{inst_type}"] = entry
+                if name and k_strike and inst_type in ("CE", "PE"):
+                    _ZERODHA_TOKEN_INDEX.setdefault(f"NFO:{name}::{k_strike}:{inst_type}", entry)
+                _ZERODHA_TOKEN_INDEX[f"NFO:{tsym}"] = entry
+            else:
+                _ZERODHA_TOKEN_INDEX[f"{exch}:EQ:{tsym}"] = entry
+                _ZERODHA_TOKEN_INDEX.setdefault(f"EQ:{tsym}", entry)
+            _ZERODHA_TOKEN_INDEX[f"TOK:{inst_token}"] = entry
+            count += 1
+    return count
+
+
 def index_angel_scrip_master_json(json_content: str) -> int:
     """Indexes Angel SmartAPI JSON rows into O(1) symbol/token lookup keys."""
     global _ANGEL_TOKEN_INDEX
@@ -525,7 +570,7 @@ def init_broker_scrip_masters(force_refresh: bool = False) -> bool:
     """Loads cached Dhan/Angel scrip masters from disk or fetches daily snapshots."""
     global _BROKER_MASTER_INIT_TS
     now = time.time()
-    if not force_refresh and _DHAN_TOKEN_INDEX and _ANGEL_TOKEN_INDEX and (now - _BROKER_MASTER_INIT_TS) < _BROKER_MASTER_TTL_SEC:
+    if not force_refresh and (_DHAN_TOKEN_INDEX or _ANGEL_TOKEN_INDEX or _ZERODHA_TOKEN_INDEX) and (now - _BROKER_MASTER_INIT_TS) < _BROKER_MASTER_TTL_SEC:
         return True
 
     os.makedirs(_DATA_DIR, exist_ok=True)
@@ -542,6 +587,10 @@ def init_broker_scrip_masters(force_refresh: bool = False) -> bool:
             if a_resp.status_code == 200 and len(a_resp.text) > 1000:
                 with open(_ANGEL_SCRIP_MASTER_FILE, "w", encoding="utf-8") as f:
                     f.write(a_resp.text)
+            z_resp = client.get("https://api.kite.trade/instruments", timeout=15.0)
+            if z_resp.status_code == 200 and len(z_resp.text) > 1000:
+                with open(_ZERODHA_SCRIP_MASTER_FILE, "w", encoding="utf-8") as f:
+                    f.write(z_resp.text)
         except Exception as net_err:
             logger.debug(f"Broker scrip master fetch skipped: {net_err}")
 
@@ -557,9 +606,42 @@ def init_broker_scrip_masters(force_refresh: bool = False) -> bool:
                 index_angel_scrip_master_json(f.read())
         except Exception:
             pass
+    if os.path.exists(_ZERODHA_SCRIP_MASTER_FILE):
+        try:
+            with open(_ZERODHA_SCRIP_MASTER_FILE, "r", encoding="utf-8", errors="ignore") as f:
+                index_zerodha_instruments_csv(f.read())
+        except Exception:
+            pass
 
     _BROKER_MASTER_INIT_TS = now
-    return bool(_DHAN_TOKEN_INDEX or _ANGEL_TOKEN_INDEX)
+    return bool(_DHAN_TOKEN_INDEX or _ANGEL_TOKEN_INDEX or _ZERODHA_TOKEN_INDEX)
+
+
+def resolve_zerodha_instrument(
+    symbol: str,
+    exchange: str = "NSE",
+    expiry: Optional[str] = None,
+    strike: Optional[float] = None,
+    option_type: Optional[str] = None,
+) -> Optional[Dict[str, Any]]:
+    init_broker_scrip_masters(force_refresh=False)
+    clean = str(symbol or "").replace(".NS", "").replace(".BO", "").strip().upper()
+    exch = str(exchange or "NSE").strip().upper()
+    if exch in ("NFO", "BFO") or (strike and option_type):
+        ks = _norm_strike_key(strike)
+        opt = str(option_type or "").upper()
+        exp = str(expiry or "")[:10]
+        return (
+            _ZERODHA_TOKEN_INDEX.get(f"NFO:{clean}:{exp}:{ks}:{opt}")
+            or _ZERODHA_TOKEN_INDEX.get(f"NFO:{clean}::{ks}:{opt}")
+            or _ZERODHA_TOKEN_INDEX.get(f"NFO:{clean}")
+        )
+    return _ZERODHA_TOKEN_INDEX.get(f"{exch}:EQ:{clean}") or _ZERODHA_TOKEN_INDEX.get(f"EQ:{clean}")
+
+
+def resolve_zerodha_by_token(instrument_token: Any) -> Optional[Dict[str, Any]]:
+    init_broker_scrip_masters(force_refresh=False)
+    return _ZERODHA_TOKEN_INDEX.get(f"TOK:{str(instrument_token or '').strip()}")
 
 
 def resolve_dhan_security_id(

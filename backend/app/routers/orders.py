@@ -17,6 +17,7 @@ from app.schemas.orders import (
     ModifyOrderRequest,
     CancelOrderRequest,
     PlaceBasketOrderRequest,
+    MarginPreviewRequest,
     snap_to_exchange_tick,
     _ORDER_IDEMPOTENCY_CACHE,
     _ORDER_IDEMPOTENCY_LOCK,
@@ -97,6 +98,28 @@ def place_trade_order(
         is_bse = req.symbol.upper().endswith(".BO") or (clean_stock_code.isdigit() and len(clean_stock_code) == 6)
         exchange_code = "BSE" if is_bse else "NSE"
 
+        # Open-Risk Portfolio Heat Cap guardrail (protects correlated exposure before realized losses)
+        from app.engine.oms_trailing_engine import compute_portfolio_heat
+        heat_check = compute_portfolio_heat(
+            db=db,
+            user_id=req.user_id,
+            candidate_order={
+                "symbol": clean_stock_code,
+                "action": req.action.upper(),
+                "quantity": req.quantity,
+                "entry_price": float(req.price or 0.0),
+                "stop_loss_price": float(req.stop_loss_price or req.trigger_price or 0.0),
+            },
+        )
+        if heat_check.get("breached"):
+            raise HTTPException(
+                status_code=403,
+                detail=(
+                    f"Order blocked by Portfolio Heat Cap: projected open risk {heat_check['projected_heat_pct']}% "
+                    f"(₹{heat_check['projected_open_risk_inr']:,.0f}) exceeds configured {heat_check['max_portfolio_heat_pct']}% limit."
+                ),
+            )
+
         # Route Paper Sandbox Orders before requiring live broker credentials
         if req.is_paper:
             action_type = "buy" if req.action.upper() == "BUY" else "sell"
@@ -138,6 +161,7 @@ def place_trade_order(
                 "order_type": ot_upper,
                 "friction_inr": paper_res.get("friction_inr"),
                 "paper_cash_balance": paper_res.get("paper_cash_balance"),
+                "portfolio_heat": heat_check,
                 "is_intraday_short": False,
                 "sebi_notice": None,
                 "idempotency_key": raw_key or None,
@@ -170,31 +194,7 @@ def place_trade_order(
                     order_resp["oco_bracket"] = oco_res
             return order_resp
 
-        cred_res = db.table("user_credentials").select("*").eq("user_id", req.user_id).execute()
-        if not cred_res.data:
-            raise HTTPException(status_code=400, detail="No broker credentials configured for user.")
-
-        cred = cred_res.data[0]
-        raw_tok = cred.get("encrypted_session_token")
-        raw_app_key = cred.get("encrypted_app_key")
-        session_token = (vault.decrypt(raw_tok) if raw_tok else "").strip().strip('"').strip("'")
-        decrypted_app_key = (vault.decrypt(raw_app_key) if raw_app_key else "").strip()
-
-        # Pure Institutional Master App Model: Server keys take precedence for ICICI; user app key for Dhan/Angel One
-        app_key = decrypted_app_key or (settings.ICICI_MASTER_APP_KEY or "").strip().strip('"').strip("'")
-        secret_key = (settings.ICICI_MASTER_SECRET_KEY or "").strip().strip('"').strip("'")
-
-        broker_id = cred.get("broker_id") or "icici"
-        adapter = get_broker(broker_id)
-
-        creds_payload = {
-            "app_key": app_key,
-            "secret_key": secret_key,
-            "session_token": session_token,
-            "client_id": decrypted_app_key,
-            "client_code": decrypted_app_key,
-            "api_key": decrypted_app_key
-        }
+        adapter, creds_payload, broker_id = _load_user_broker_context(db, req.user_id)
 
         try:
             action_type = "buy" if req.action.upper() == "BUY" else "sell"
@@ -337,6 +337,9 @@ def place_trade_order(
 
             norm_ot = "SL-L" if order_type == "stoploss" else ("MARKET" if order_type == "market" else "LIMIT")
             oms_status = "TRIGGER_PENDING" if norm_ot == "SL-L" else "OPEN"
+            intended_px = snapped_stoploss if order_type == "stoploss" and snapped_stoploss > 0 else (
+                snapped_price if snapped_price > 0 else float(req.price or 0.0)
+            )
 
             try:
                 live_row = {
@@ -353,6 +356,7 @@ def place_trade_order(
                     "quantity": req.quantity,
                     "filled_quantity": 0,
                     "price": snapped_price if order_type in ["limit", "stoploss"] else 0.0,
+                    "intended_price": round(intended_px, 2) if intended_px > 0 else None,
                     "trigger_price": snapped_stoploss if order_type == "stoploss" else None,
                     "status": oms_status,
                     "is_paper": False,
@@ -384,6 +388,7 @@ def place_trade_order(
                 "order_type": order_type,
                 "is_intraday_short": is_intraday_short,
                 "sebi_notice": sebi_notice,
+                "portfolio_heat": heat_check,
                 "market_session": {"is_open": market_open, "message": market_msg},
                 "broker_response": order_res,
                 "idempotency_key": raw_key or None,
@@ -472,6 +477,30 @@ def place_trade_order(
         raise
 
 
+def _build_broker_creds_payload(broker_id: str, session_token: str, decrypted_app: str) -> Dict[str, str]:
+    b_low = str(broker_id or "icici").lower()
+    fallback_app = (
+        (settings.ZERODHA_MASTER_API_KEY or "")
+        if b_low == "zerodha"
+        else ((settings.ANGELONE_MASTER_API_KEY or "") if b_low == "angelone" else (settings.ICICI_MASTER_APP_KEY or ""))
+    ).strip().strip('"').strip("'")
+    fallback_secret = (
+        (settings.ZERODHA_MASTER_API_SECRET or "")
+        if b_low == "zerodha"
+        else (settings.ICICI_MASTER_SECRET_KEY or "")
+    ).strip().strip('"').strip("'")
+    eff_app = decrypted_app or fallback_app
+    return {
+        "app_key": eff_app,
+        "api_key": eff_app,
+        "secret_key": fallback_secret,
+        "session_token": session_token,
+        "access_token": session_token,
+        "client_id": decrypted_app,
+        "client_code": decrypted_app,
+    }
+
+
 def _load_user_broker_context(db: Client, user_id: str) -> tuple[Any, Dict[str, str], str]:
     cred_res = db.table("user_credentials").select(
         "broker_id, encrypted_session_token, encrypted_app_key"
@@ -485,15 +514,7 @@ def _load_user_broker_context(db: Client, user_id: str) -> tuple[Any, Dict[str, 
     decrypted_app = (vault.decrypt(raw_app) if raw_app else "").strip()
     broker_id = cred.get("broker_id") or "icici"
     adapter = get_broker(broker_id)
-    creds_payload = {
-        "app_key": decrypted_app or (settings.ICICI_MASTER_APP_KEY or "").strip().strip('"').strip("'"),
-        "secret_key": (settings.ICICI_MASTER_SECRET_KEY or "").strip().strip('"').strip("'"),
-        "session_token": session_token,
-        "access_token": session_token,
-        "client_id": decrypted_app,
-        "client_code": decrypted_app,
-        "api_key": decrypted_app,
-    }
+    creds_payload = _build_broker_creds_payload(broker_id, session_token, decrypted_app)
     return adapter, creds_payload, broker_id
 
 
@@ -504,8 +525,10 @@ def list_trade_orders(
     auth_user_id: Optional[str] = Depends(get_current_user_id),
     db: Client = Depends(get_supabase),
 ):
-    """Returns persisted live and paper orders from the OMS trade_orders ledger."""
+    """Returns persisted live and paper orders with slippage telemetry & open-risk portfolio heat."""
     verify_user_access(user_id, auth_user_id)
+    from app.engine.oms_trailing_engine import compute_portfolio_heat, summarize_order_slippage, compute_order_slippage
+
     try:
         res = (
             db.table("trade_orders")
@@ -515,10 +538,22 @@ def list_trade_orders(
             .limit(limit)
             .execute()
         )
-        return {"status": "success", "orders": getattr(res, "data", None) or []}
+        orders_list = getattr(res, "data", None) or []
+        for o in orders_list:
+            if o.get("slippage_bps") is None and str(o.get("status") or "").upper() in ("FILLED", "PARTIAL"):
+                intended = o.get("intended_price") or o.get("trigger_price") or o.get("price")
+                _, bps = compute_order_slippage(str(o.get("action") or "BUY"), intended, o.get("average_fill_price"))
+                if bps is not None:
+                    o["slippage_bps"] = bps
+        return {
+            "status": "success",
+            "orders": orders_list,
+            "slippage_summary": summarize_order_slippage(orders_list),
+            "portfolio_heat": compute_portfolio_heat(db, user_id),
+        }
     except Exception as e:
         logger.debug(f"OMS list orders fallback note: {e}")
-        return {"status": "success", "orders": []}
+        return {"status": "success", "orders": [], "slippage_summary": summarize_order_slippage([]), "portfolio_heat": None}
 
 
 @router.post("/api/v1/orders/{order_id}/modify")
@@ -675,6 +710,16 @@ async def broker_order_postback(
         update_fields["average_fill_price"] = float(payload.get("average_price") or payload.get("avgPrice") or 0.0)
 
     try:
+        from app.engine.oms_trailing_engine import compute_order_slippage
+        existing_q = db.table("trade_orders").select("*").eq("broker_order_id", broker_oid).eq("broker_id", broker_id.lower()).execute()
+        existing_rows = getattr(existing_q, "data", None) or []
+        avg_fill = update_fields.get("average_fill_price")
+        if avg_fill and existing_rows:
+            ref_row = existing_rows[0]
+            intended = ref_row.get("intended_price") or ref_row.get("trigger_price") or ref_row.get("price")
+            _, s_bps = compute_order_slippage(str(ref_row.get("action") or "BUY"), intended, avg_fill)
+            if s_bps is not None:
+                update_fields["slippage_bps"] = s_bps
         db.table("trade_orders").update(update_fields).eq("broker_order_id", broker_oid).eq("broker_id", broker_id.lower()).execute()
         if norm_status == "FILLED":
             filled_q = db.table("trade_orders").select("*").eq("broker_order_id", broker_oid).eq("broker_id", broker_id.lower()).execute()
@@ -904,12 +949,22 @@ def reconcile_open_orders_for_worker(db: Any) -> int:
                 new_st = "REJECTED"
 
             if new_st != ord_row.get("status"):
-                db.table("trade_orders").update({
+                from app.engine.oms_trailing_engine import compute_order_slippage
+                avg_px_raw = match.get("average_price") or match.get("averagePrice") or match.get("avgPrice")
+                upd_payload: Dict[str, Any] = {
                     "status": new_st,
                     "last_reconciled_at": now_iso,
                     "updated_at": now_iso,
                     "broker_raw_response": match,
-                }).eq("id", str(ord_row["id"])).execute()
+                }
+                if avg_px_raw is not None and float(avg_px_raw or 0.0) > 0:
+                    fill_v = float(avg_px_raw)
+                    upd_payload["average_fill_price"] = fill_v
+                    intended = ord_row.get("intended_price") or ord_row.get("trigger_price") or ord_row.get("price")
+                    _, s_bps = compute_order_slippage(str(ord_row.get("action") or "BUY"), intended, fill_v)
+                    if s_bps is not None:
+                        upd_payload["slippage_bps"] = s_bps
+                db.table("trade_orders").update(upd_payload).eq("id", str(ord_row["id"])).execute()
                 reconciled += 1
                 if new_st == "FILLED":
                     _reconcile_oco_partner(db, ord_row)
@@ -922,9 +977,13 @@ def fetch_paper_portfolio(
     auth_user_id: Optional[str] = Depends(get_current_user_id),
     db: Client = Depends(get_supabase),
 ):
-    """Returns virtual paper trading cash balance, holdings, and live MTM P&L."""
+    """Returns virtual paper trading cash balance, holdings, live MTM P&L, and open-risk heat."""
     verify_user_access(user_id, auth_user_id)
-    return get_paper_portfolio(db=db, user_id=user_id)
+    from app.engine.oms_trailing_engine import compute_portfolio_heat
+    res = get_paper_portfolio(db=db, user_id=user_id)
+    if isinstance(res, dict):
+        res["portfolio_heat"] = compute_portfolio_heat(db=db, user_id=user_id)
+    return res
 
 
 @router.post("/api/v1/paper/reset")
@@ -944,6 +1003,69 @@ def reset_user_paper_portfolio(
     return res
 
 
+@router.post("/api/brokers/{broker_id}/margin-preview")
+def preview_basket_margin(
+    broker_id: str,
+    req: MarginPreviewRequest,
+    auth_user_id: Optional[str] = Depends(get_current_user_id),
+    db: Client = Depends(get_supabase),
+):
+    """
+    Computes NSE SPAN + Exposure margin, hedge benefit, and capital utilization %
+    before multi-leg Option/Equity basket execution.
+    """
+    verify_user_access(req.user_id, auth_user_id)
+    from app.brokers.base import BaseBrokerAdapter
+
+    raw_legs = [leg.model_dump() for leg in req.legs]
+    b_low = broker_id.lower().strip()
+
+    if req.is_paper or b_low == "paper":
+        margin_res = BaseBrokerAdapter._estimate_basket_margin_fallback(raw_legs, source="paper_sandbox_estimator")
+        avail_cash: Optional[float] = 200000.0
+        try:
+            prof = db.table("profiles").select("paper_cash_balance").eq("id", req.user_id).execute()
+            prows = getattr(prof, "data", None) or []
+            if prows and prows[0].get("paper_cash_balance") is not None:
+                avail_cash = float(prows[0]["paper_cash_balance"])
+        except Exception:
+            pass
+    else:
+        creds_payload: Dict[str, str] = {}
+        try:
+            adapter, creds_payload, loaded_id = _load_user_broker_context(db, req.user_id)
+            if b_low != loaded_id.lower() and b_low in ("icici", "dhan", "angelone", "zerodha"):
+                adapter = get_broker(b_low)
+        except Exception:
+            adapter = get_broker(b_low)
+        margin_res = adapter.calculate_basket_margin(creds_payload, raw_legs)
+        avail_cash = None
+        try:
+            funds = adapter.fetch_funds(creds_payload) if creds_payload else {}
+            if funds.get("available_cash_inr") is not None:
+                avail_cash = float(funds["available_cash_inr"])
+        except Exception:
+            pass
+
+    final_m = float(margin_res.get("final_margin_inr") or 0.0)
+    util_pct = round((final_m / avail_cash) * 100.0, 2) if (avail_cash is not None and avail_cash > 0) else None
+    sufficient = bool(avail_cash >= final_m) if avail_cash is not None else None
+
+    return {
+        "status": "success",
+        "broker_id": "paper" if (req.is_paper or b_low == "paper") else b_low,
+        "source": margin_res.get("source"),
+        "initial_margin_inr": float(margin_res.get("initial_margin_inr") or 0.0),
+        "final_margin_inr": final_m,
+        "hedge_benefit_inr": float(margin_res.get("hedge_benefit_inr") or 0.0),
+        "available_cash_inr": round(avail_cash, 2) if avail_cash is not None else None,
+        "utilization_pct": util_pct,
+        "sufficient_funds": sufficient,
+        "hedge_first_recommended": True,
+        "leg_margins": margin_res.get("leg_margins") or [],
+    }
+
+
 @router.post("/api/v1/orders/basket")
 def place_strategy_basket_order(
     req: PlaceBasketOrderRequest,
@@ -952,14 +1074,41 @@ def place_strategy_basket_order(
 ):
     """
     Executes a multi-leg strategy basket (e.g., Bull Call Spread, Iron Condor) under a shared
-    basket_id in Paper Sandbox or Live Broker (Dhan / Angel One / ICICI) with strict SEBI SL-L checks.
+    basket_id in Paper Sandbox or Live Broker (Dhan / Angel One / ICICI / Zerodha) with
+    Buy-Hedge-First leg ordering, SEBI SL-L checks, and Portfolio Heat / Daily Loss caps.
     """
     verify_user_access(req.user_id, auth_user_id)
-    from app.engine.oms_trailing_engine import _check_daily_loss_cap
+    from app.engine.oms_trailing_engine import _check_daily_loss_cap, compute_portfolio_heat
     from app.engine.oms_trigger_index import oms_trigger_index
 
     if not _check_daily_loss_cap(db, req.user_id):
         raise HTTPException(status_code=403, detail="Configured max_daily_loss_inr limit breached for today.")
+
+    total_est_entry = sum(float(l.price or 0.0) * int(l.quantity or 1) for l in req.legs if l.action.upper() == "BUY")
+    heat_check = compute_portfolio_heat(
+        db=db,
+        user_id=req.user_id,
+        candidate_order={
+            "symbol": req.legs[0].symbol,
+            "action": "BUY",
+            "quantity": 1,
+            "entry_price": total_est_entry,
+        } if total_est_entry > 0 else None,
+    )
+    if heat_check.get("breached"):
+        raise HTTPException(
+            status_code=403,
+            detail=(
+                f"Basket blocked by Portfolio Heat Cap: projected open risk {heat_check['projected_heat_pct']}% "
+                f"exceeds {heat_check['max_portfolio_heat_pct']}% limit."
+            ),
+        )
+
+    ordered_legs = (
+        sorted(req.legs, key=lambda leg: 0 if leg.action.upper() == "BUY" else 1)
+        if getattr(req, "hedge_first", True)
+        else list(req.legs)
+    )
 
     basket_id = str(uuid4())
     leg_results: List[Dict[str, Any]] = []
@@ -970,7 +1119,7 @@ def place_strategy_basket_order(
     if not req.is_paper:
         adapter, creds_payload, broker_id = _load_user_broker_context(db, req.user_id)
 
-    for leg in req.legs:
+    for leg in ordered_legs:
         clean_sym = leg.symbol.upper().replace(".NS", "").replace(".BO", "").strip()
         exch = leg.exchange.upper()
         ot_u = leg.order_type.upper()
@@ -1029,6 +1178,7 @@ def place_strategy_basket_order(
                 "product": leg.product.lower(),
                 "quantity": leg.quantity,
                 "price": snapped_px,
+                "intended_price": snapped_trig or snapped_px or None,
                 "trigger_price": snapped_trig,
                 "status": "OPEN" if broker_res.get("status") == "success" else "REJECTED",
                 "is_paper": False,
@@ -1050,5 +1200,7 @@ def place_strategy_basket_order(
         "basket_id": basket_id,
         "strategy_name": req.strategy_name,
         "is_paper": req.is_paper,
+        "hedge_first": getattr(req, "hedge_first", True),
+        "portfolio_heat": heat_check,
         "legs": leg_results,
     }
