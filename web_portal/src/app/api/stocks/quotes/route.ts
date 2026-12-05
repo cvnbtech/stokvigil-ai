@@ -22,9 +22,20 @@ interface StockQuote {
   circuit_lock_type?: string | null;
 }
 
-// In-memory cache in Node.js server instance with 15-second TTL
+// In-memory cache in Node.js server instance with 15-second TTL and FIFO bound (2,000 symbols)
 const quoteCache = new Map<string, { data: StockQuote; timestamp: number }>();
 const CACHE_TTL_MS = 15000;
+const MAX_QUOTE_CACHE_SIZE = 2000;
+
+function setQuoteCacheEntry(key: string, data: StockQuote, timestamp: number) {
+  if (!quoteCache.has(key) && quoteCache.size >= MAX_QUOTE_CACHE_SIZE) {
+    const oldestKey = quoteCache.keys().next().value;
+    if (oldestKey !== undefined) {
+      quoteCache.delete(oldestKey);
+    }
+  }
+  quoteCache.set(key, { data, timestamp });
+}
 
 async function fetchDirectYahooQuote(sym: string): Promise<StockQuote | null> {
   const cleanSym = sym.replace(/\.(BO|NS)$/i, "").trim().toUpperCase();
@@ -151,16 +162,16 @@ export async function GET(request: NextRequest) {
           if (q && typeof q === "object" && (q as any).price > 0) {
             const typedQ = q as StockQuote;
             quotesMap[sym] = typedQ;
-            quoteCache.set(sym, { data: typedQ, timestamp: now });
+            setQuoteCacheEntry(sym, typedQ, now);
             const cleanK = (typedQ as any).clean_symbol || sym.replace(/\.(BO|NS)$/i, "").trim().toUpperCase();
             if (cleanK) {
               quotesMap[cleanK] = typedQ;
-              quoteCache.set(cleanK, { data: typedQ, timestamp: now });
+              setQuoteCacheEntry(cleanK, typedQ, now);
             }
             const fullK = (typedQ as any).full_symbol;
             if (fullK) {
               quotesMap[fullK] = typedQ;
-              quoteCache.set(fullK, { data: typedQ, timestamp: now });
+              setQuoteCacheEntry(fullK, typedQ, now);
             }
           }
         }
@@ -178,11 +189,11 @@ export async function GET(request: NextRequest) {
         const yfQuote = await fetchDirectYahooQuote(sym);
         if (yfQuote) {
           quotesMap[sym] = yfQuote;
-          quoteCache.set(sym, { data: yfQuote, timestamp: now });
+          setQuoteCacheEntry(sym, yfQuote, now);
           const cleanK = sym.replace(/\.(BO|NS)$/i, "").trim().toUpperCase();
           if (cleanK) {
             quotesMap[cleanK] = yfQuote;
-            quoteCache.set(cleanK, { data: yfQuote, timestamp: now });
+            setQuoteCacheEntry(cleanK, yfQuote, now);
           }
         }
       })

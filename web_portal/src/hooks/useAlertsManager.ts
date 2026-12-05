@@ -128,7 +128,11 @@ export function useAlertsManager({ userId }: UseAlertsManagerProps) {
   const loadAlertsData = useCallback(async (uid: string) => {
     if (supabase) {
       try {
-        const { data } = await supabase.from('stok_alerts').select('*').eq('user_id', uid).order('created_at', { ascending: false });
+        const { data } = await supabase
+          .from('stok_alerts')
+          .select('id, user_id, symbol, alert_title, catalyst_type, impact_score, factual_reasons, metrics_snapshot, sent_via_fcm, sent_via_telegram, created_at')
+          .eq('user_id', uid)
+          .order('created_at', { ascending: false });
         if (data && data.length > 0) {
           setAlerts(data.map(formatAlertRecord));
           return;
@@ -168,12 +172,21 @@ export function useAlertsManager({ userId }: UseAlertsManagerProps) {
     };
   }, [userId]);
 
+  const hydrateAlertsFromBootstrap = useCallback((rawAlerts: any[]) => {
+    if (Array.isArray(rawAlerts) && rawAlerts.length > 0) {
+      setAlerts(rawAlerts.map(formatAlertRecord));
+    } else {
+      setAlerts([]);
+    }
+  }, []);
+
   return {
     alerts, setAlerts,
     alertFilter, setAlertFilter,
     expandedRadarId, setExpandedRadarId,
     sharingAlert, setSharingAlert,
     loadAlertsData,
+    hydrateAlertsFromBootstrap,
     formatAlertRecord
   };
 }

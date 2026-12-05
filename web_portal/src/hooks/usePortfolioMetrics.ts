@@ -1,5 +1,5 @@
 "use client";
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { HoldingItem, BACKEND_URL, supabase } from "../components/ui/DesignTokens";
 
 interface UsePortfolioMetricsProps {
@@ -14,15 +14,21 @@ export function usePortfolioMetrics({ getAuthHeaders, userId, onDematSynced }: U
   const [totalInvested, setTotalInvested] = useState(0);
   const [totalPnl, setTotalPnl] = useState(0);
   const [totalPnlPct, setTotalPnlPct] = useState(0);
+  const totalInvestedRef = useRef(0);
+  totalInvestedRef.current = totalInvested;
   const [isPortfolioVisible, setIsPortfolioVisible] = useState(false);
 
   const [hasCredentials, setHasCredentials] = useState(false);
   const [showKeyModal, setShowKeyModal] = useState(false);
   const [selectedBroker, setSelectedBroker] = useState<string>("icici");
+  const [connectedBroker, setConnectedBroker] = useState<string>("icici");
   const [brokerLoginUrl, setBrokerLoginUrl] = useState<string>("");
   const [sessionTok, setSessionTok] = useState("");
   const [keySaved, setKeySaved] = useState(false);
   const [keySaving, setKeySaving] = useState(false);
+
+  const [paperPortfolio, setPaperPortfolio] = useState<any | null>(null);
+  const [tradeOrders, setTradeOrders] = useState<any[]>([]);
 
   const [dematAutoSync, setDematAutoSync] = useState(false);
   const [fcmEnabled, setFcmEnabled] = useState(false);
@@ -43,6 +49,7 @@ export function usePortfolioMetrics({ getAuthHeaders, userId, onDematSynced }: U
         if (credData.has_credentials) {
           const isTokenValidToday = Boolean(credData.token_date === todayStr);
           if (isTokenValidToday) setHasCredentials(true);
+          if (credData.broker) setConnectedBroker(String(credData.broker).toLowerCase());
         }
         if (credData.login_url) {
           setBrokerLoginUrl(credData.login_url);
@@ -245,7 +252,26 @@ export function usePortfolioMetrics({ getAuthHeaders, userId, onDematSynced }: U
     await updatePreference("fcm_enabled", val);
   };
 
-  const openKeyModal = useCallback(async () => {
+  const fetchBrokerLoginUrl = useCallback(async (brokerId: string) => {
+    try {
+      const headers = await getAuthHeaders();
+      const base = BACKEND_URL ? BACKEND_URL.replace(/\/+$/, '') : '';
+      let res = await fetch(`${base}/api/broker/${brokerId}/login-url`, { headers });
+      if (!res.ok && base) {
+        res = await fetch(`/api/broker/${brokerId}/login-url`, { headers });
+      }
+      if (res.ok) {
+        const d = await res.json();
+        if (d.login_url) setBrokerLoginUrl(d.login_url);
+      }
+    } catch (err) {
+      console.warn("Could not load broker login URL:", err);
+    }
+  }, [getAuthHeaders]);
+
+  const openKeyModal = useCallback(async (brokerOverride?: string) => {
+    const targetBroker = brokerOverride || selectedBroker || "icici";
+    if (brokerOverride) setSelectedBroker(brokerOverride);
     setShowKeyModal(true);
     let uid = userId;
     if (!uid && supabase) {
@@ -257,25 +283,94 @@ export function usePortfolioMetrics({ getAuthHeaders, userId, onDematSynced }: U
     if (uid) {
       loadPortfolioData(uid);
     }
+    await fetchBrokerLoginUrl(targetBroker);
+  }, [userId, selectedBroker, loadPortfolioData, fetchBrokerLoginUrl]);
+
+  const loadPaperPortfolio = useCallback(async (uid: string) => {
     try {
       const headers = await getAuthHeaders();
-      const base = BACKEND_URL ? BACKEND_URL.replace(/\/+$/, '') : '';
-      let res = await fetch(`${base}/api/broker/icici/login-url`, { headers });
-      if (!res.ok && base) {
-        res = await fetch(`/api/broker/icici/login-url`, { headers });
-      }
+      const res = await fetch(`${BACKEND_URL}/api/v1/paper/portfolio?user_id=${uid}`, { headers });
       if (res.ok) {
         const d = await res.json();
-        if (d.login_url) setBrokerLoginUrl(d.login_url);
+        setPaperPortfolio(d);
       }
-    } catch (err) {
-      console.warn("Could not load broker login URL:", err);
+    } catch (e) {
+      console.debug("Paper portfolio fetch note:", e);
     }
-  }, [userId, loadPortfolioData, getAuthHeaders]);
+  }, [getAuthHeaders]);
 
-  const saveKey = async () => {
+  const resetPaperPortfolio = useCallback(async (uid: string) => {
+    try {
+      const headers = await getAuthHeaders();
+      const res = await fetch(`${BACKEND_URL}/api/v1/paper/reset`, {
+        method: "POST",
+        headers: { ...headers, "Content-Type": "application/json" },
+        body: JSON.stringify({ user_id: uid }),
+      });
+      if (res.ok) {
+        await loadPaperPortfolio(uid);
+      }
+    } catch (e) {
+      console.warn("Reset paper portfolio error:", e);
+    }
+  }, [getAuthHeaders, loadPaperPortfolio]);
+
+  const loadTradeOrders = useCallback(async (uid: string) => {
+    try {
+      const headers = await getAuthHeaders();
+      const res = await fetch(`${BACKEND_URL}/api/v1/orders?user_id=${uid}`, { headers });
+      if (res.ok) {
+        const d = await res.json();
+        setTradeOrders(d.orders || []);
+      }
+    } catch (e) {
+      console.debug("Trade orders fetch note:", e);
+    }
+  }, [getAuthHeaders]);
+
+  const modifyTradeOrder = useCallback(async (uid: string, orderId: string, price: number, triggerPrice?: number) => {
+    const headers = await getAuthHeaders();
+    const res = await fetch(`${BACKEND_URL}/api/v1/orders/${orderId}/modify`, {
+      method: "POST",
+      headers: { ...headers, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        user_id: uid,
+        price,
+        ...(triggerPrice && triggerPrice > 0 ? { trigger_price: triggerPrice } : {}),
+      }),
+    });
+    if (res.ok) {
+      await loadTradeOrders(uid);
+      return true;
+    }
+    return false;
+  }, [getAuthHeaders, loadTradeOrders]);
+
+  const cancelTradeOrder = useCallback(async (uid: string, orderId: string) => {
+    const headers = await getAuthHeaders();
+    const res = await fetch(`${BACKEND_URL}/api/v1/orders/${orderId}/cancel`, {
+      method: "POST",
+      headers: { ...headers, "Content-Type": "application/json" },
+      body: JSON.stringify({ user_id: uid }),
+    });
+    if (res.ok) {
+      await loadTradeOrders(uid);
+      return true;
+    }
+    return false;
+  }, [getAuthHeaders, loadTradeOrders]);
+
+  const saveKey = useCallback(async (
+    overrideToken?: string,
+    overrideMeta?: { clientId?: string; apiKey?: string; broker?: string }
+  ): Promise<boolean> => {
     setKeySaving(true);
-    const cleanSessionTok = sessionTok.trim();
+    const cleanSessionTok = (overrideToken !== undefined ? overrideToken : sessionTok).trim();
+    const targetBroker = overrideMeta?.broker || selectedBroker || "icici";
+    if (!cleanSessionTok) {
+      setKeySaving(false);
+      return false;
+    }
 
     let currentUserId = userId;
     if (!currentUserId && supabase) {
@@ -295,12 +390,15 @@ export function usePortfolioMetrics({ getAuthHeaders, userId, onDematSynced }: U
           body: JSON.stringify({
             user_id: currentUserId,
             session_token: cleanSessionTok,
-            broker: selectedBroker || "icici"
+            broker: targetBroker,
+            ...(overrideMeta?.clientId ? { client_id: overrideMeta.clientId } : {}),
+            ...(overrideMeta?.apiKey ? { api_key: overrideMeta.apiKey } : {}),
           })
         });
         if (res.ok) {
           saved = true;
           setHasCredentials(true);
+          setConnectedBroker(targetBroker);
         } else {
           const errData = await res.json().catch(() => ({}));
           console.error("Failed to save credentials via backend vault:", errData);
@@ -316,19 +414,140 @@ export function usePortfolioMetrics({ getAuthHeaders, userId, onDematSynced }: U
         setSessionTok("");
         loadPortfolioData(currentUserId);
         setTimeout(() => setKeySaved(false), 3000);
+        return true;
       } else {
-        alert("Failed to securely save broker session credentials via server vault. Please verify your connection and try again.");
+        if (overrideToken === undefined) {
+          alert("Failed to securely save broker session credentials via server vault. Please verify your connection and try again.");
+        }
+        return false;
       }
     } else {
       setKeySaving(false);
+      return false;
     }
-  };
+  }, [sessionTok, selectedBroker, userId, getAuthHeaders, loadPortfolioData]);
 
   useEffect(() => {
     if (typeof window !== "undefined") {
       const savedAutoSync = localStorage.getItem("stokvigil_demat_auto_sync");
       if (savedAutoSync !== null) setDematAutoSync(savedAutoSync === "true");
     }
+  }, []);
+
+  const applyTickToHoldings = useCallback((tick: any) => {
+    if (!tick || !tick.symbol) return;
+    const rawSym = String(tick.symbol).trim().toUpperCase();
+    const cleanSym = rawSym.replace(/\.(BO|NS)$/i, "").trim();
+    const newPrice = Number(tick.price || 0);
+    if (!cleanSym || !(newPrice > 0)) return;
+
+    setHoldings((prev) => {
+      if (!prev || prev.length === 0) return prev;
+      let changed = false;
+      let nextTotalValue = 0;
+      let nextTotalInvested = 0;
+
+      const updated = prev.map((h) => {
+        const hClean = String(h.clean_symbol || h.symbol || "").replace(/\.(BO|NS)$/i, "").trim().toUpperCase();
+        const hFull = String(h.full_symbol || h.symbol || "").trim().toUpperCase();
+        const qty = Number(h.qty || 0);
+        const avg = Number(h.avg || 0);
+
+        if (hClean === cleanSym || hFull === rawSym || hFull === cleanSym) {
+          changed = true;
+          const posVal = Number((newPrice * qty).toFixed(2));
+          const invVal = avg > 0 ? avg * qty : 0;
+          const pnl = avg > 0 ? Number((posVal - invVal).toFixed(2)) : h.pnl;
+          const pnlPct = avg > 0 ? Number((((newPrice - avg) / avg) * 100).toFixed(2)) : h.pnlPct;
+          nextTotalValue += posVal;
+          nextTotalInvested += invVal;
+          return {
+            ...h,
+            price: Number(newPrice.toFixed(2)),
+            pnl,
+            pnlPct,
+            changePct: tick.change_pct !== undefined && tick.change_pct !== null ? Number(tick.change_pct) : h.changePct,
+            dayHigh: tick.day_high !== undefined && tick.day_high !== null ? Number(tick.day_high) : h.dayHigh,
+            dayLow: tick.day_low !== undefined && tick.day_low !== null ? Number(tick.day_low) : h.dayLow,
+          };
+        }
+
+        nextTotalValue += Number(h.price || 0) * qty;
+        nextTotalInvested += avg > 0 ? avg * qty : 0;
+        return h;
+      });
+
+      if (!changed) return prev;
+
+      const effectiveInvested = nextTotalInvested > 0 ? nextTotalInvested : totalInvestedRef.current;
+      const roundedVal = Number(nextTotalValue.toFixed(2));
+      setTotalValue(roundedVal);
+      if (effectiveInvested > 0) {
+        const roundedPnl = Number((roundedVal - effectiveInvested).toFixed(2));
+        setTotalPnl(roundedPnl);
+        setTotalPnlPct(Number(((roundedPnl / effectiveInvested) * 100).toFixed(2)));
+      }
+      return updated;
+    });
+  }, []);
+
+  const hydrateFromBootstrap = useCallback((boot: any) => {
+    if (!boot || typeof boot !== "object") return;
+    const todayStr = new Date().toISOString().split("T")[0];
+    const credData = boot.credentials || {};
+    if (credData.has_credentials && credData.token_date === todayStr) {
+      setHasCredentials(true);
+    }
+    if (credData.broker) setConnectedBroker(String(credData.broker).toLowerCase());
+    if (credData.login_url) setBrokerLoginUrl(credData.login_url);
+
+    const pData = boot.portfolio || {};
+    if (pData.has_credentials && pData.token_date === todayStr) {
+      setHasCredentials(true);
+    }
+    setTotalValue(pData.total_portfolio_value || 0);
+    setTotalInvested(pData.total_investment_value || 0);
+    setTotalPnl(pData.total_pnl || 0);
+    setTotalPnlPct(pData.total_pnl_percent || 0);
+    if (Array.isArray(pData.holdings)) {
+      setHoldings(pData.holdings.map((h: any) => {
+        const cleanSym = (h.clean_symbol || h.symbol || "").replace(/\.(BO|NS)$/i, "").trim().toUpperCase();
+        const exch = h.exchange || ((h.full_symbol || h.symbol || "").toUpperCase().endsWith(".BO") ? "BSE" : "NSE");
+        const displayName = h.name && h.name !== h.symbol && !h.name.endsWith(".BO") ? h.name : cleanSym;
+        return {
+          symbol: cleanSym,
+          clean_symbol: cleanSym,
+          full_symbol: h.full_symbol || h.symbol,
+          name: displayName,
+          exchange: exch,
+          qty: h.quantity,
+          avg: h.avg_price,
+          price: h.current_price,
+          pnl: h.pnl,
+          pnlPct: h.pnl_percent,
+          changePct: h.change_pct != null ? h.change_pct : null,
+          dayHigh: h.day_high != null ? h.day_high : null,
+          dayLow: h.day_low != null ? h.day_low : null,
+          high52: h.high_52 != null ? h.high_52 : null,
+          sector: `${exch} Equity`,
+          signal: h.signal || null,
+          signalType: h.signal_type || null,
+          target: h.target ? (String(h.target).startsWith("₹") ? h.target : `₹${h.target}`) : "--",
+          sl: h.stop_loss ? (String(h.stop_loss).startsWith("₹") ? h.stop_loss : `₹${h.stop_loss}`) : "--",
+        };
+      }));
+    }
+
+    const p = boot.profile || {};
+    if (p.telegram_chat_id) setTelegramChatId(p.telegram_chat_id);
+    if (p.telegram_enabled !== undefined) setTelegramEnabled(p.telegram_enabled);
+    if (p.alert_sensitivity) setAlertSensitivity(p.alert_sensitivity);
+    if (p.execution_mode) setExecutionMode(p.execution_mode);
+    if (p.demat_auto_sync !== undefined) setDematAutoSync(p.demat_auto_sync);
+    if (p.fcm_enabled !== undefined) setFcmEnabled(p.fcm_enabled);
+
+    if (boot.paper_portfolio) setPaperPortfolio(boot.paper_portfolio);
+    if (Array.isArray(boot.orders)) setTradeOrders(boot.orders);
   }, []);
 
   return {
@@ -341,7 +560,9 @@ export function usePortfolioMetrics({ getAuthHeaders, userId, onDematSynced }: U
     hasCredentials, setHasCredentials,
     showKeyModal, setShowKeyModal,
     selectedBroker, setSelectedBroker,
+    connectedBroker,
     brokerLoginUrl, setBrokerLoginUrl,
+    fetchBrokerLoginUrl,
     sessionTok, setSessionTok,
     keySaved, setKeySaved,
     keySaving, setKeySaving,
@@ -352,12 +573,21 @@ export function usePortfolioMetrics({ getAuthHeaders, userId, onDematSynced }: U
     telegramSaved, setTelegramSaved,
     alertSensitivity, setAlertSensitivity,
     executionMode, setExecutionMode,
+    paperPortfolio,
+    tradeOrders,
     loadPortfolioData,
     loadProfileData,
+    loadPaperPortfolio,
+    resetPaperPortfolio,
+    loadTradeOrders,
+    modifyTradeOrder,
+    cancelTradeOrder,
+    hydrateFromBootstrap,
     updatePreference,
     toggleDematAutoSync,
     toggleFcm,
     openKeyModal,
-    saveKey
+    saveKey,
+    applyTickToHoldings
   };
 }

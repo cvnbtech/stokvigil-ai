@@ -27,6 +27,10 @@ interface TradeOrderModalProps {
   setStopLossPriceInput: (p: string) => void;
   orderSending: boolean;
   orderSent: boolean;
+  isPaperMode?: boolean;
+  setIsPaperMode?: (p: boolean) => void;
+  autoTrailSl?: boolean;
+  setAutoTrailSl?: (a: boolean) => void;
   onClose: () => void;
   onExecute: () => void;
 }
@@ -45,6 +49,10 @@ export default function TradeOrderModal({
   setStopLossPriceInput,
   orderSending,
   orderSent,
+  isPaperMode = false,
+  setIsPaperMode,
+  autoTrailSl = false,
+  setAutoTrailSl,
   onClose,
   onExecute,
 }: TradeOrderModalProps) {
@@ -98,6 +106,36 @@ export default function TradeOrderModal({
           </div>
         ) : (
           <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+            {/* Execution Mode Toggle: Live Demat vs Paper Sandbox */}
+            {setIsPaperMode && (
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6, background: "#080B16", padding: 4, borderRadius: 12, border: `1px solid ${C.border}` }}>
+                <button
+                  type="button"
+                  onClick={() => setIsPaperMode(false)}
+                  style={{
+                    padding: "7px 8px", borderRadius: 8, border: "none", cursor: "pointer",
+                    background: !isPaperMode ? "rgba(6,182,212,0.18)" : "transparent",
+                    color: !isPaperMode ? C.cyan : C.gray2,
+                    fontSize: 11, fontWeight: 800,
+                  }}
+                >
+                  ⚡ Live Demat
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsPaperMode(true)}
+                  style={{
+                    padding: "7px 8px", borderRadius: 8, border: "none", cursor: "pointer",
+                    background: isPaperMode ? "rgba(139,92,246,0.22)" : "transparent",
+                    color: isPaperMode ? "#c4b5fd" : C.gray2,
+                    fontSize: 11, fontWeight: 800,
+                  }}
+                >
+                  🧪 Paper Sandbox
+                </button>
+              </div>
+            )}
+
             {/* Pre-Trade Circuit Band Validation Warning */}
             {tradeData.isCircuitLocked && (
               <div style={{
@@ -192,6 +230,18 @@ export default function TradeOrderModal({
                 <div style={{ fontSize: 10, color: "#FCD34D", lineHeight: 1.45, background: "rgba(245,158,11,0.06)", borderRadius: 8, padding: 8, marginTop: 2 }}>
                   ⚖️ <b>SEBI Mandatory SL-Limit:</b> When market crosses Trigger Price, order activates strictly with Limit Price barrier to eliminate freak-trade execution slippage.
                 </div>
+                {setAutoTrailSl && (
+                  <label style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 4, cursor: "pointer", background: "rgba(6,182,212,0.08)", borderRadius: 8, padding: "7px 10px", border: `1px solid ${autoTrailSl ? C.borderCyan : C.border}` }}>
+                    <span style={{ fontSize: 10.5, fontWeight: 800, color: autoTrailSl ? C.cyan : C.gray1 }}>
+                      🛡️ Server Auto-Trail SL-L (Chandelier ATR)
+                    </span>
+                    <input
+                      type="checkbox"
+                      checked={autoTrailSl}
+                      onChange={(e) => setAutoTrailSl(e.target.checked)}
+                    />
+                  </label>
+                )}
               </div>
             ) : orderType === "LIMIT" ? (
               <div style={{ background: "#080B16", border: `1px solid ${C.borderCyan}`, borderRadius: 14, padding: 14, display: "flex", flexDirection: "column", gap: 8 }}>
@@ -409,7 +459,9 @@ export default function TradeOrderModal({
                     ? `⚠️ ${tradeData.circuitLockType?.replace("_", " ")} Active (Order Blocked)`
                     : isInvalidLimit
                     ? "⚠️ Enter a Valid Limit Price"
-                    : (orderSending ? "⚡ Sending Order via Breeze…" : "⚡ Confirm & Send Order via Breeze →")}
+                    : orderSending
+                    ? (isPaperMode ? "🧪 Simulating Paper Fill…" : "⚡ Sending Order to Broker…")
+                    : (isPaperMode ? "🧪 Execute Paper Sandbox Order →" : "⚡ Confirm & Send Live Order →")}
                 </Btn>
               );
             })()}

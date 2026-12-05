@@ -67,3 +67,25 @@ export function AngelOneLogo({ size = 18 }: { size?: number }) {
     </svg>
   );
 }
+
+export function DhanHqLogo({ size = 18 }: { size?: number }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      style={{ flexShrink: 0, borderRadius: size * 0.28, overflow: "hidden" }}
+    >
+      <defs>
+        <linearGradient id="dhan_grad" x1="0" y1="0" x2="24" y2="24" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#059669" />
+          <stop offset="100%" stopColor="#10B981" />
+        </linearGradient>
+      </defs>
+      <rect width="24" height="24" rx="6" fill="url(#dhan_grad)" />
+      <path d="M7 6.5H12.5C15.8 6.5 18 8.7 18 12C18 15.3 15.8 17.5 12.5 17.5H7V6.5ZM9.8 9.2V14.8H12.3C14.1 14.8 15.1 13.7 15.1 12C15.1 10.3 14.1 9.2 12.3 9.2H9.8Z" fill="#FFFFFF" />
+    </svg>
+  );
+}

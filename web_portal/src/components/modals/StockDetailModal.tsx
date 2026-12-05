@@ -2,6 +2,7 @@
 import React, { useEffect, useState } from "react";
 import { C, HoldingItem } from "../ui/DesignTokens";
 import { Btn, SignalBadge } from "../ui/UiAtoms";
+import DepthLadder from "../ui/DepthLadder";
 
 interface StockDetailModalProps {
   selectedStock: HoldingItem;
@@ -360,6 +361,11 @@ export default function StockDetailModal({
               </div>
             )}
           </div>
+        </div>
+
+        {/* L1/L2 Market Depth Ladder */}
+        <div style={{ marginBottom: 14 }}>
+          <DepthLadder symbol={cleanSym} exchange={selectedStock.exchange || "NSE"} />
         </div>
 
         {/* Action Buttons */}

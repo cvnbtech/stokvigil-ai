@@ -31,25 +31,38 @@ export function isIndianMarketOpen(): boolean {
 
 interface UseWatchlistManagerProps {
   userId?: string;
+  extraStreamSymbols?: string[];
+  onTickReceived?: (tick: any) => void;
 }
 
-export function useWatchlistManager({ userId }: UseWatchlistManagerProps) {
+export function useWatchlistManager({ userId, extraStreamSymbols = [], onTickReceived }: UseWatchlistManagerProps) {
   const [watchlist, setWatchlist] = useState<any[]>([]);
   const [ticker, setTicker] = useState("");
   const [tickerSuggestions, setTickerSuggestions] = useState<any[]>([]);
   const [flashMap, setFlashMap] = useState<Record<string, "up" | "down">>({});
+  const [isStreamActive, setIsStreamActive] = useState<boolean>(false);
   const searchTimerRef = useRef<NodeJS.Timeout | null>(null);
   const flashTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const watchlistRef = useRef<any[]>([]);
   watchlistRef.current = watchlist;
   const eventSourceRef = useRef<EventSource | null>(null);
+  const wsRef = useRef<WebSocket | null>(null);
+  const tickBufferRef = useRef<Map<string, any>>(new Map());
+  const flushTimerRef = useRef<NodeJS.Timeout | null>(null);
   const isStreamActiveRef = useRef<boolean>(false);
+  const activeStreamKeyRef = useRef<string>("");
+  const onTickReceivedRef = useRef<((tick: any) => void) | undefined>(onTickReceived);
+  onTickReceivedRef.current = onTickReceived;
   const flashTimersRef = useRef<Record<string, NodeJS.Timeout>>({});
 
   const loadWatchlistData = useCallback(async (uid: string) => {
     if (supabase) {
       try {
-        const { data } = await supabase.from('user_watchlists').select('*').eq('user_id', uid).order('created_at', { ascending: false });
+        const { data } = await supabase
+          .from('user_watchlists')
+          .select('id, user_id, symbol, isin, company_name, average_buy_price, quantity, is_auto_synced, last_synced_at, created_at')
+          .eq('user_id', uid)
+          .order('created_at', { ascending: false });
         if (data && data.length > 0) {
           const mapWatchlistItems = (rawItems: any[], quotesMap: Record<string, any>) => {
             return rawItems.map((w: any) => {
@@ -371,136 +384,268 @@ export function useWatchlistManager({ userId }: UseWatchlistManagerProps) {
     }
   }, []);
 
-  // Institutional Live SSE Tick Stream (Zero Cost, Sub-50ms Latency with Green/Red Flashes)
+  const sortedWatchlistSymbols = Array.from(new Set(
+    [
+      ...watchlist.map(item => (item.fullSymbol || item.symbol || "").trim().toUpperCase()),
+      ...extraStreamSymbols.map(s => String(s || "").trim().toUpperCase())
+    ].filter(Boolean)
+  )).sort();
+  const streamSymbolsKey = sortedWatchlistSymbols.join(",");
+
+  // Institutional Live WS /ws/quotes + 150ms Coalescing (with transparent SSE Fallback)
   useEffect(() => {
-    if (!userId || typeof window === "undefined" || typeof EventSource === "undefined") return;
+    if (!userId || typeof window === "undefined") return;
 
-    const symbols = watchlist
-      .map(item => (item.fullSymbol || item.symbol || "").toUpperCase())
-      .filter(Boolean);
-
-    if (symbols.length === 0) {
+    const closeAllStreams = () => {
+      if (wsRef.current) {
+        try { wsRef.current.close(); } catch {}
+        wsRef.current = null;
+      }
       if (eventSourceRef.current) {
         eventSourceRef.current.close();
         eventSourceRef.current = null;
-        isStreamActiveRef.current = false;
+      }
+      if (flushTimerRef.current) {
+        clearTimeout(flushTimerRef.current);
+        flushTimerRef.current = null;
+      }
+      tickBufferRef.current.clear();
+      isStreamActiveRef.current = false;
+      setIsStreamActive(false);
+      activeStreamKeyRef.current = "";
+    };
+
+    if (!streamSymbolsKey) {
+      closeAllStreams();
+      return;
+    }
+
+    // Incremental WS subscription diff without reconnecting!
+    if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
+      if (activeStreamKeyRef.current !== streamSymbolsKey) {
+        try {
+          wsRef.current.send(JSON.stringify({ action: "subscribe", symbols: sortedWatchlistSymbols }));
+          activeStreamKeyRef.current = streamSymbolsKey;
+        } catch {}
       }
       return;
     }
 
-    const symbolsParam = encodeURIComponent(symbols.join(","));
-    const streamUrl = `/api/stocks/stream?symbols=${symbolsParam}`;
-
-    // Clean up existing stream before reconnecting with updated symbols
-    if (eventSourceRef.current) {
-      eventSourceRef.current.close();
-      eventSourceRef.current = null;
+    if (eventSourceRef.current && activeStreamKeyRef.current === streamSymbolsKey) {
+      return;
     }
 
-    const es = new EventSource(streamUrl);
-    eventSourceRef.current = es;
+    let cancelled = false;
+    let pingTimer: NodeJS.Timeout | null = null;
 
-    es.onopen = () => {
-      isStreamActiveRef.current = true;
+    const flushTickBuffer = () => {
+      flushTimerRef.current = null;
+      if (tickBufferRef.current.size === 0) return;
+      const batch = Array.from(tickBufferRef.current.values());
+      tickBufferRef.current.clear();
+
+      const bySym = new Map<string, any>();
+      const nextFlashes: Record<string, "up" | "down"> = {};
+
+      for (const tick of batch) {
+        const cleanSym = String(tick.symbol || "").replace(/\.(BO|NS)$/i, "").trim().toUpperCase();
+        const rawSym = String(tick.symbol || "").trim().toUpperCase();
+        if (!cleanSym) continue;
+        onTickReceivedRef.current?.(tick);
+
+        const newPrice = Number(tick.price || 0);
+        const prevQ = clientQuoteCache[cleanSym] || clientQuoteCache[rawSym];
+        const oldPrice = prevQ?.price ? Number(prevQ.price) : 0;
+
+        if (oldPrice > 0 && newPrice > 0 && oldPrice !== newPrice) {
+          const dir: "up" | "down" = newPrice > oldPrice ? "up" : "down";
+          nextFlashes[cleanSym] = dir;
+          nextFlashes[rawSym] = dir;
+          if (flashTimersRef.current[cleanSym]) clearTimeout(flashTimersRef.current[cleanSym]);
+          flashTimersRef.current[cleanSym] = setTimeout(() => {
+            setFlashMap(prev => {
+              const copy = { ...prev };
+              delete copy[cleanSym];
+              delete copy[rawSym];
+              return copy;
+            });
+          }, 800);
+        }
+
+        const updatedQ = { ...(prevQ || {}), ...tick, price: newPrice > 0 ? newPrice : oldPrice };
+        clientQuoteCache[cleanSym] = updatedQ;
+        clientQuoteCache[rawSym] = updatedQ;
+        bySym.set(cleanSym, updatedQ);
+        bySym.set(rawSym, updatedQ);
+      }
+
+      if (Object.keys(nextFlashes).length > 0) {
+        setFlashMap(prev => ({ ...prev, ...nextFlashes }));
+      }
+
+      if (bySym.size > 0) {
+        setWatchlist(prev => prev.map(item => {
+          const itemClean = (item.symbol || "").toUpperCase();
+          const itemFull = (item.fullSymbol || itemClean).toUpperCase();
+          const tick = bySym.get(itemClean) || bySym.get(itemFull);
+          if (!tick) return item;
+
+          const price = Number(tick.price || 0) > 0 ? Number(tick.price) : item.price;
+          const rawChg = tick.change_pct;
+          const chgPct = typeof rawChg === "number" ? rawChg : (rawChg != null ? parseFloat(rawChg) : null);
+          const isPos = chgPct != null ? chgPct >= 0 : item.isPositive;
+
+          return {
+            ...item,
+            price,
+            chg: (price > 0 && chgPct != null) ? `${isPos ? "+" : ""}${chgPct.toFixed(2)}%` : item.chg,
+            isPositive: isPos,
+            day_high: tick.day_high ?? item.day_high,
+            day_low: tick.day_low ?? item.day_low,
+            isCircuitLocked: tick.is_circuit_locked !== undefined ? Boolean(tick.is_circuit_locked) : item.isCircuitLocked,
+            circuitLockType: tick.circuit_lock_type !== undefined ? tick.circuit_lock_type : item.circuitLockType,
+            liquidity_info: tick.liquidity_info !== undefined ? tick.liquidity_info : item.liquidity_info,
+            overnight_risk: tick.overnight_risk !== undefined ? tick.overnight_risk : item.overnight_risk,
+          };
+        }));
+      }
     };
 
-    const handleTickPayload = (tick: any) => {
+    const enqueueTick = (tick: any) => {
       if (!tick || !tick.symbol) return;
       const cleanSym = String(tick.symbol).replace(/\.(BO|NS)$/i, "").trim().toUpperCase();
-      const rawSym = String(tick.symbol).trim().toUpperCase();
-      const newPrice = Number(tick.price || 0);
-
-      const prevQ = clientQuoteCache[cleanSym] || clientQuoteCache[rawSym];
-      const oldPrice = prevQ?.price ? Number(prevQ.price) : 0;
-
-      // Realtime Green/Red Tick Price Flash
-      if (oldPrice > 0 && newPrice > 0 && oldPrice !== newPrice) {
-        const dir: "up" | "down" = newPrice > oldPrice ? "up" : "down";
-        setFlashMap(prev => ({ ...prev, [cleanSym]: dir, [rawSym]: dir }));
-
-        if (flashTimersRef.current[cleanSym]) {
-          clearTimeout(flashTimersRef.current[cleanSym]);
-        }
-        flashTimersRef.current[cleanSym] = setTimeout(() => {
-          setFlashMap(prev => {
-            const copy = { ...prev };
-            delete copy[cleanSym];
-            delete copy[rawSym];
-            return copy;
-          });
-        }, 800);
+      if (!cleanSym) return;
+      tickBufferRef.current.set(cleanSym, tick);
+      if (!flushTimerRef.current) {
+        flushTimerRef.current = setTimeout(flushTickBuffer, 150);
       }
-
-      // Update client-side quote cache
-      const updatedQ = { ...(prevQ || {}), ...tick, price: newPrice > 0 ? newPrice : oldPrice };
-      clientQuoteCache[cleanSym] = updatedQ;
-      clientQuoteCache[rawSym] = updatedQ;
-
-      // Update watchlist items in-place
-      setWatchlist(prev => prev.map(item => {
-        const itemClean = (item.symbol || "").toUpperCase();
-        const itemFull = (item.fullSymbol || itemClean).toUpperCase();
-        if (itemClean !== cleanSym && itemFull !== cleanSym && itemFull !== rawSym) {
-          return item;
-        }
-
-        const price = newPrice > 0 ? newPrice : item.price;
-        const rawChg = tick.change_pct !== undefined ? tick.change_pct : (prevQ?.change_pct ?? null);
-        const chgPct = typeof rawChg === "number" ? rawChg : (rawChg != null ? parseFloat(rawChg) : null);
-        const isPos = chgPct != null ? chgPct >= 0 : item.isPositive;
-        const hasRealPrice = price > 0;
-
-        return {
-          ...item,
-          price,
-          chg: (hasRealPrice && chgPct != null) ? `${isPos ? "+" : ""}${chgPct.toFixed(2)}%` : item.chg,
-          isPositive: isPos,
-          day_high: tick.day_high ?? item.day_high,
-          day_low: tick.day_low ?? item.day_low,
-          isCircuitLocked: tick.is_circuit_locked !== undefined ? Boolean(tick.is_circuit_locked) : item.isCircuitLocked,
-          circuitLockType: tick.circuit_lock_type !== undefined ? tick.circuit_lock_type : item.circuitLockType,
-          liquidity_info: tick.liquidity_info !== undefined ? tick.liquidity_info : item.liquidity_info,
-          overnight_risk: tick.overnight_risk !== undefined ? tick.overnight_risk : item.overnight_risk,
-        };
-      }));
     };
 
-    es.addEventListener("tick", (e: MessageEvent) => {
-      try {
-        const tick = JSON.parse(e.data);
-        handleTickPayload(tick);
-      } catch (err) {
-        console.debug("Tick parse note:", err);
+    const startSseFallback = () => {
+      if (cancelled || typeof EventSource === "undefined") return;
+      const streamUrl = `/api/stocks/stream?symbols=${encodeURIComponent(streamSymbolsKey)}`;
+      if (eventSourceRef.current) {
+        eventSourceRef.current.close();
       }
-    });
+      const es = new EventSource(streamUrl);
+      eventSourceRef.current = es;
+      activeStreamKeyRef.current = streamSymbolsKey;
 
-    es.addEventListener("snapshot", (e: MessageEvent) => {
-      try {
-        const snapshots = JSON.parse(e.data);
-        if (Array.isArray(snapshots)) {
-          for (const snap of snapshots) {
-            handleTickPayload(snap);
+      es.onopen = () => {
+        isStreamActiveRef.current = true;
+        setIsStreamActive(true);
+      };
+      es.addEventListener("tick", (e: MessageEvent) => {
+        try { enqueueTick(JSON.parse(e.data)); } catch {}
+      });
+      es.addEventListener("snapshot", (e: MessageEvent) => {
+        try {
+          const snaps = JSON.parse(e.data);
+          if (Array.isArray(snaps)) snaps.forEach(enqueueTick);
+        } catch {}
+      });
+      es.onerror = () => {
+        isStreamActiveRef.current = false;
+        setIsStreamActive(false);
+      };
+    };
+
+    const connectTimer = setTimeout(async () => {
+      if (cancelled) return;
+      let resolvedBackend = BACKEND_URL;
+      if (!resolvedBackend) {
+        try {
+          const cfgRes = await fetch("/api/runtime-config", { signal: AbortSignal.timeout(1500) });
+          if (cfgRes.ok) {
+            const cfg = await cfgRes.json();
+            if (cfg?.backendUrl) resolvedBackend = String(cfg.backendUrl).replace(/\/+$/, "");
           }
-        }
-      } catch (err) {
-        console.debug("Snapshot parse note:", err);
+        } catch {}
       }
-    });
+      if (cancelled) return;
+      const wsBase = resolvedBackend
+        ? resolvedBackend.replace(/^http/i, "ws").replace(/\/+$/, "")
+        : `${window.location.protocol === "https:" ? "wss:" : "ws:"}//${window.location.host}`;
 
-    es.onerror = () => {
-      isStreamActiveRef.current = false;
-    };
+      if (typeof WebSocket === "undefined" || !wsBase.startsWith("ws")) {
+        startSseFallback();
+        return;
+      }
+
+      try {
+        let opened = false;
+        const ws = new WebSocket(`${wsBase}/ws/quotes`);
+        wsRef.current = ws;
+        activeStreamKeyRef.current = streamSymbolsKey;
+
+        ws.onopen = () => {
+          opened = true;
+          isStreamActiveRef.current = true;
+          setIsStreamActive(true);
+          ws.send(JSON.stringify({ action: "subscribe", symbols: sortedWatchlistSymbols }));
+          pingTimer = setInterval(() => {
+            if (ws.readyState === WebSocket.OPEN) {
+              try { ws.send(JSON.stringify({ action: "ping" })); } catch {}
+            }
+          }, 25000);
+        };
+
+        ws.onmessage = (e: MessageEvent) => {
+          try {
+            const msg = JSON.parse(e.data);
+            if (msg?.event === "tick" && msg.data) enqueueTick(msg.data);
+          } catch {}
+        };
+
+        ws.onerror = () => {
+          if (!opened) {
+            try { ws.close(); } catch {}
+            wsRef.current = null;
+            startSseFallback();
+          }
+        };
+
+        ws.onclose = () => {
+          if (pingTimer) { clearInterval(pingTimer); pingTimer = null; }
+          if (wsRef.current === ws) wsRef.current = null;
+          isStreamActiveRef.current = false;
+          setIsStreamActive(false);
+          if (!opened && !cancelled) startSseFallback();
+        };
+      } catch {
+        startSseFallback();
+      }
+    }, 350);
 
     return () => {
-      es.close();
-      if (eventSourceRef.current === es) {
-        eventSourceRef.current = null;
-        isStreamActiveRef.current = false;
-      }
+      cancelled = true;
+      clearTimeout(connectTimer);
+      if (pingTimer) clearInterval(pingTimer);
       Object.values(flashTimersRef.current).forEach(t => clearTimeout(t));
       flashTimersRef.current = {};
     };
-  }, [userId, watchlist.map(w => w.symbol).join(",")]);
+  }, [userId, streamSymbolsKey]);
+
+  // Clean up WS & EventSource on user logout or hook unmount
+  useEffect(() => {
+    return () => {
+      if (wsRef.current) {
+        try { wsRef.current.close(); } catch {}
+        wsRef.current = null;
+      }
+      if (eventSourceRef.current) {
+        eventSourceRef.current.close();
+        eventSourceRef.current = null;
+      }
+      if (flushTimerRef.current) {
+        clearTimeout(flushTimerRef.current);
+        flushTimerRef.current = null;
+      }
+      isStreamActiveRef.current = false;
+      setIsStreamActive(false);
+      activeStreamKeyRef.current = "";
+    };
+  }, [userId]);
 
   // Market-Aware Background Auto-Refresh Fallback
   useEffect(() => {
@@ -529,6 +674,71 @@ export function useWatchlistManager({ userId }: UseWatchlistManagerProps) {
     };
   }, [userId, refreshQuotesOnly]);
 
+  const hydrateWatchlistFromBootstrap = useCallback(async (rawData: any[]) => {
+    if (!Array.isArray(rawData) || rawData.length === 0) {
+      setWatchlist([]);
+      return;
+    }
+    const buildItems = (items: any[], qMap: Record<string, any>) =>
+      items.map((w: any) => {
+        const rawSym = (w.symbol || "").toUpperCase();
+        const cleanSym = rawSym.replace(/\.(BO|NS)$/i, "").trim();
+        const q = qMap[cleanSym] || qMap[rawSym] || getCachedClientQuote(cleanSym) || {};
+        const price = q.price !== undefined ? q.price : 0;
+        const rawChg = q.change_pct;
+        const chgPct = typeof rawChg === "number" ? rawChg : (rawChg != null ? parseFloat(rawChg) : null);
+        const isPos = chgPct != null ? chgPct >= 0 : true;
+        const exch = q.exchange || (rawSym.endsWith(".BO") ? "BSE" : "NSE");
+        const hasRealPrice = price > 0;
+        const hasActiveSignal = hasRealPrice && q.signal && q.signal !== "--" && q.signal !== "MONITORING" && q.signal !== "HOLD";
+        return {
+          id: w.id,
+          symbol: cleanSym,
+          fullSymbol: rawSym,
+          exchange: exch,
+          name: q.name || cleanSym,
+          auto: w.is_auto_synced || false,
+          price,
+          chg: (hasRealPrice && chgPct != null) ? `${isPos ? "+" : ""}${chgPct.toFixed(2)}%` : "--",
+          isPositive: isPos,
+          signal: hasActiveSignal ? q.signal : "--",
+          signalType: (hasActiveSignal && q.signal_type) ? q.signal_type : "none",
+          target: (hasActiveSignal && q.target && q.target !== "--" && q.target !== "₹0") ? (String(q.target).startsWith("₹") ? q.target : `₹${q.target}`) : "--",
+          sl: (hasActiveSignal && q.stop_loss && q.stop_loss !== "--" && q.stop_loss !== "₹0") ? (String(q.stop_loss).startsWith("₹") ? q.stop_loss : `₹${q.stop_loss}`) : "--",
+          trailing_sl: (hasActiveSignal && q.trailing_sl) ? q.trailing_sl : null,
+          isCircuitLocked: Boolean(q.is_circuit_locked),
+          circuitLockType: q.circuit_lock_type || null,
+          camarilla_levels: q.camarilla_levels || null,
+          derivatives: q.derivatives || null,
+          sector_rs: q.sector_rs || null,
+          event_risk: q.event_risk || null,
+          liquidity_info: q.liquidity_info || null,
+          overnight_risk: q.overnight_risk || null,
+        };
+      });
+
+    setWatchlist(buildItems(rawData, clientQuoteCache));
+    const symbols = rawData.map((w: any) => (w.symbol || "").toUpperCase()).filter(Boolean);
+    if (symbols.length === 0) return;
+    try {
+      const res = await fetch(`/api/stocks/quotes?symbols=${encodeURIComponent(symbols.join(","))}`, {
+        signal: AbortSignal.timeout(3500),
+      });
+      if (res.ok) {
+        const qData = await res.json();
+        const freshQuotes = qData.quotes || {};
+        for (const [k, v] of Object.entries(freshQuotes)) {
+          if (v && typeof v === "object") {
+            clientQuoteCache[k] = v;
+            const cleanK = k.replace(/\.(BO|NS)$/i, "").trim().toUpperCase();
+            if (cleanK) clientQuoteCache[cleanK] = v;
+          }
+        }
+        setWatchlist(buildItems(rawData, clientQuoteCache));
+      }
+    } catch {}
+  }, []);
+
   return {
     watchlist, setWatchlist,
     ticker, setTicker,
@@ -537,7 +747,9 @@ export function useWatchlistManager({ userId }: UseWatchlistManagerProps) {
     addStock,
     removeTicker,
     loadWatchlistData,
+    hydrateWatchlistFromBootstrap,
     refreshQuotesOnly,
-    flashMap
+    flashMap,
+    isStreamActive
   };
 }

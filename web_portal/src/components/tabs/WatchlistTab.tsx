@@ -17,6 +17,7 @@ interface WatchlistTabProps {
   removeTicker: (id: string) => void;
   onOpenTradeModal: (stock: { symbol: string; price: number; type: "BUY" | "SELL"; target: string; sl: string; qty?: number; isCircuitLocked?: boolean; circuitLockType?: string | null }) => void;
   flashMap?: Record<string, "up" | "down">;
+  isStreamActive?: boolean;
 }
 
 export default function WatchlistTab({
@@ -32,6 +33,7 @@ export default function WatchlistTab({
   removeTicker,
   onOpenTradeModal,
   flashMap,
+  isStreamActive = false,
 }: WatchlistTabProps) {
   const [viewMode, setViewMode] = React.useState<"institutional" | "simplified">("simplified");
 
@@ -150,7 +152,7 @@ export default function WatchlistTab({
                   boxShadow: `0 0 8px ${isMarketOpen ? C.emerald : C.amber}`,
                   display: "inline-block"
                 }} />
-                <span>{isMarketOpen ? "LIVE 30s TICK" : "MARKET CLOSED (EOD)"}</span>
+                <span>{isMarketOpen ? (isStreamActive ? "⚡ LIVE STREAM" : "⏱️ 30s POLL") : "MARKET CLOSED (EOD)"}</span>
               </div>
             );
           })()}

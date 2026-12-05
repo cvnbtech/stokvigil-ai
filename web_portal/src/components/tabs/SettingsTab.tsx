@@ -24,6 +24,9 @@ interface SettingsTabProps {
   doSignOut: () => void;
   onOpenLedger: () => void;
   onOpenBacktest: () => void;
+  onOpenOrders?: () => void;
+  onOpenOptionsPayoff?: () => void;
+  connectedBroker?: string;
 }
 
 export default function SettingsTab({
@@ -48,6 +51,9 @@ export default function SettingsTab({
   doSignOut,
   onOpenLedger,
   onOpenBacktest,
+  onOpenOrders,
+  onOpenOptionsPayoff,
+  connectedBroker = "icici",
 }: SettingsTabProps) {
   return (
     <div className="anim-fadeup" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
@@ -399,12 +405,66 @@ export default function SettingsTab({
             <div>
               <div style={{ fontSize: 13.5, fontWeight: 800, color: C.white }}>Strategy & Backtester</div>
               <div style={{ fontSize: 10.5, color: C.gray2, marginTop: 2 }}>
-                Institutional backtesting on historical exchange bars with 1% risk sizing
+                Single-stock & multi-symbol portfolio walk-forward simulations
               </div>
             </div>
           </div>
           <span style={{ color: C.cyan, fontSize: 16, fontWeight: 800 }}>→</span>
         </div>
+
+        {onOpenOrders && (
+          <div
+            onClick={onOpenOrders}
+            style={{
+              background: C.bgCard, border: `1px solid ${C.border}`,
+              borderRadius: 16, padding: "14px 16px", cursor: "pointer",
+              display: "flex", alignItems: "center", justifyContent: "space-between",
+              transition: "all 0.2s ease"
+            }}
+          >
+            <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+              <div style={{
+                width: 38, height: 38, borderRadius: 10,
+                background: "rgba(245,158,11,0.12)", border: `1px solid rgba(245,158,11,0.35)`,
+                display: "flex", alignItems: "center", justifyContent: "center", fontSize: 16
+              }}>📋</div>
+              <div>
+                <div style={{ fontSize: 13.5, fontWeight: 800, color: C.white }}>Orders & Paper OMS</div>
+                <div style={{ fontSize: 10.5, color: C.gray2, marginTop: 2 }}>
+                  Inspect open orders, modify SL-L stops & manage Paper Sandbox
+                </div>
+              </div>
+            </div>
+            <span style={{ color: C.amber, fontSize: 16, fontWeight: 800 }}>→</span>
+          </div>
+        )}
+
+        {onOpenOptionsPayoff && (
+          <div
+            onClick={onOpenOptionsPayoff}
+            style={{
+              background: C.bgCard, border: `1px solid rgba(139,92,246,0.35)`,
+              borderRadius: 16, padding: "14px 16px", cursor: "pointer",
+              display: "flex", alignItems: "center", justifyContent: "space-between",
+              transition: "all 0.2s ease"
+            }}
+          >
+            <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+              <div style={{
+                width: 38, height: 38, borderRadius: 10,
+                background: "rgba(139,92,246,0.12)", border: `1px solid rgba(139,92,246,0.35)`,
+                display: "flex", alignItems: "center", justifyContent: "center", fontSize: 16
+              }}>📐</div>
+              <div>
+                <div style={{ fontSize: 13.5, fontWeight: 800, color: C.white }}>F&amp;O Payoff &amp; Greeks</div>
+                <div style={{ fontSize: 10.5, color: C.gray2, marginTop: 2 }}>
+                  Black-Scholes strategy payoff curve, breakevens &amp; margin
+                </div>
+              </div>
+            </div>
+            <span style={{ color: C.violet, fontSize: 16, fontWeight: 800 }}>→</span>
+          </div>
+        )}
       </div>
 
       {/* Section 5: Security & Access */}
@@ -506,7 +566,7 @@ export default function SettingsTab({
 
       {/* Version Badge */}
       <div style={{ textAlign: "center", fontSize: 10, color: C.gray2, padding: "4px 0" }}>
-        StokVigil AI Portal v2.4.0 • Connected to ICICI Breeze API
+        StokVigil AI Terminal v2.5.0 • Active Broker: {connectedBroker === "dhan" ? "Dhan HQ v2" : connectedBroker === "angelone" ? "Angel One SmartAPI" : "ICICI Direct Breeze"}
       </div>
     </div>
   );
