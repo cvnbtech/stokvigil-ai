@@ -41,6 +41,11 @@ class Settings(BaseSettings):
     # Market Scanner Gemini AI Call Limit per 5-Minute Cycle
     MAX_AI_CALLS_PER_SCAN: int = 15
 
+    # Market Data Provider Routing ("broker", "truedata", "yahoo")
+    MARKET_DATA_PROVIDER: str = "broker"
+    TRUEDATA_API_KEY: Optional[str] = None
+    BROKER_POSTBACK_SECRET: Optional[str] = None
+
     # Institutional Master App Broker Credentials (Zero-Manual-Key Publisher Model)
     ICICI_MASTER_APP_KEY: Optional[str] = None
     ICICI_MASTER_SECRET_KEY: Optional[str] = None

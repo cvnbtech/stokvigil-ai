@@ -3,9 +3,12 @@ import pytest
 from unittest.mock import MagicMock, patch
 from datetime import date
 from app.brokers.registry import BrokerRegistry, get_broker
+from app.brokers import broker_registry
+from app.brokers.base import BaseBrokerAdapter
 from app.brokers.icici_adapter import IciciBrokerAdapter
 from app.brokers.dhan_adapter import DhanBrokerAdapter
 from app.brokers.angel_adapter import AngelBrokerAdapter
+from app.config import settings
 
 
 class TestBrokerRegistry:
@@ -46,6 +49,46 @@ class TestBrokerRegistry:
         angel_entry = next(c for c in catalog if c["id"] == "angelone")
         assert angel_entry["status"] == "active"
         assert angel_entry["auth_type"] == "totp"
+
+    def test_icici_login_url_generation(self):
+        adapter = get_broker("icici")
+        with patch.object(settings, "ICICI_MASTER_APP_KEY", "MASTER_TEST_KEY_123"):
+            login_url = adapter.get_login_url()
+            assert "https://api.icicidirect.com/apiuser/login?api_key=" in login_url
+            assert "MASTER_TEST_KEY_123" in login_url
+
+    def test_session_expiration_validation(self):
+        adapter = get_broker("icici")
+        assert adapter.validate_session(str(date.today())) is True
+        assert adapter.validate_session("2020-01-01") is False
+        assert adapter.validate_session("") is False
+
+    def test_dynamic_plugging_of_future_broker(self):
+        class MockZerodhaAdapter(BaseBrokerAdapter):
+            broker_id = "zerodha_mock"
+            display_name = "Zerodha Kite Connect"
+            is_active = True
+            auth_type = "oauth"
+
+            def get_login_url(self, redirect_uri=None):
+                return "https://kite.zerodha.com/connect/login?v=3&api_key=MOCK_KITE_KEY"
+
+            def save_credentials(self, db, vault, user_id, session_token, **kwargs):
+                return {"status": "success", "broker": self.broker_id}
+
+            def fetch_holdings(self, decrypted_creds):
+                return [{"symbol": "INFY", "quantity": 50, "average_price": 1500.0}]
+
+            def place_order(self, decrypted_creds, order_params):
+                return {"order_id": "ZERODHA_ORDER_999", "status": "COMPLETE"}
+
+        broker_registry.register_broker(MockZerodhaAdapter())
+        retrieved = get_broker("zerodha_mock")
+        assert retrieved.broker_id == "zerodha_mock"
+        assert "https://kite.zerodha.com/connect/login" in retrieved.get_login_url()
+        holdings = retrieved.fetch_holdings({})
+        assert len(holdings) == 1 and holdings[0]["symbol"] == "INFY"
+        assert retrieved.place_order({}, {})["order_id"] == "ZERODHA_ORDER_999"
 
 
 class TestDhanBrokerAdapter:
@@ -88,11 +131,12 @@ class TestDhanBrokerAdapter:
         ]
 
         mock_resp = MagicMock()
-        mock_resp.status = 200
-        mock_resp.read.return_value = json.dumps(raw_holdings).encode("utf-8")
-        mock_resp.__enter__.return_value = mock_resp
+        mock_resp.status_code = 200
+        mock_resp.json.return_value = raw_holdings
+        mock_client = MagicMock()
+        mock_client.get.return_value = mock_resp
 
-        with patch("urllib.request.urlopen", return_value=mock_resp):
+        with patch("app.brokers.dhan_adapter.get_broker_http_client", return_value=mock_client):
             holdings = adapter.fetch_holdings({
                 "session_token": "valid_token",
                 "client_id": "1000000001"
@@ -125,14 +169,15 @@ class TestDhanBrokerAdapter:
     def test_place_order_limit_success(self):
         adapter = DhanBrokerAdapter()
         mock_resp = MagicMock()
-        mock_resp.status = 200
-        mock_resp.read.return_value = json.dumps({
+        mock_resp.status_code = 200
+        mock_resp.json.return_value = {
             "orderId": "DHAN_ORD_998877",
             "orderStatus": "TRANSIT"
-        }).encode("utf-8")
-        mock_resp.__enter__.return_value = mock_resp
+        }
+        mock_client = MagicMock()
+        mock_client.post.return_value = mock_resp
 
-        with patch("urllib.request.urlopen", return_value=mock_resp):
+        with patch("app.brokers.dhan_adapter.get_broker_http_client", return_value=mock_client):
             res = adapter.place_order(
                 decrypted_creds={"session_token": "tok", "client_id": "101"},
                 order_params={
@@ -189,11 +234,12 @@ class TestAngelBrokerAdapter:
         }
 
         mock_resp = MagicMock()
-        mock_resp.status = 200
-        mock_resp.read.return_value = json.dumps(raw_response).encode("utf-8")
-        mock_resp.__enter__.return_value = mock_resp
+        mock_resp.status_code = 200
+        mock_resp.json.return_value = raw_response
+        mock_client = MagicMock()
+        mock_client.get.return_value = mock_resp
 
-        with patch("urllib.request.urlopen", return_value=mock_resp):
+        with patch("app.brokers.angel_adapter.get_broker_http_client", return_value=mock_client):
             holdings = adapter.fetch_holdings({
                 "session_token": "jwt_token_sample",
                 "api_key": "sample_key"
@@ -223,15 +269,16 @@ class TestAngelBrokerAdapter:
     def test_place_order_limit_success(self):
         adapter = AngelBrokerAdapter()
         mock_resp = MagicMock()
-        mock_resp.status = 200
-        mock_resp.read.return_value = json.dumps({
+        mock_resp.status_code = 200
+        mock_resp.json.return_value = {
             "status": True,
             "message": "SUCCESS",
             "data": {"orderid": "ANGEL_ORD_112233"}
-        }).encode("utf-8")
-        mock_resp.__enter__.return_value = mock_resp
+        }
+        mock_client = MagicMock()
+        mock_client.post.return_value = mock_resp
 
-        with patch("urllib.request.urlopen", return_value=mock_resp):
+        with patch("app.brokers.angel_adapter.get_broker_http_client", return_value=mock_client):
             res = adapter.place_order(
                 decrypted_creds={"session_token": "jwt", "api_key": "key"},
                 order_params={

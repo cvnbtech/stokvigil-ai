@@ -13,8 +13,9 @@ from app.config import settings
 from app.auth import get_current_user_id, get_optional_user_id, mask_id
 from app.core.dependencies import get_supabase
 from app.core.rate_limiter import check_rate_limit
-from app.schemas.market import BacktestRequest
-from app.backtester import run_vectorized_strategy_backtest
+from app.schemas.market import BacktestRequest, PortfolioBacktestRequest, OptionsPayoffRequest
+from app.backtester import run_vectorized_strategy_backtest, run_portfolio_walk_forward_backtest
+from app.engine.options_analytics import evaluate_strategy_payoff
 from app.fii_dii_tracker import fetch_daily_fii_dii_flows
 from app.accuracy_verifier import batch_verify_alerts
 from app.market_cache import market_cache
@@ -148,6 +149,81 @@ async def post_strategy_backtest(
     if result.get("status") == "error":
         raise HTTPException(status_code=404, detail=result.get("message", "Backtest data unavailable"))
     return result
+
+
+@router.post("/api/market/portfolio-backtest", dependencies=[Depends(check_rate_limit)])
+async def post_portfolio_walk_forward_backtest(
+    req: PortfolioBacktestRequest,
+    auth_user_id: str = Depends(get_current_user_id)
+):
+    """
+    Multi-Symbol Portfolio Walk-Forward Backtester with NIFTY 50 Benchmark Alpha
+    and 1,000-run Monte Carlo 95th-percentile drawdown analysis.
+    """
+    clean_syms = [s.strip().upper() for s in req.symbols if s.strip() and STOCK_SYMBOL_REGEX.match(s.strip().upper())]
+    if not clean_syms:
+        raise HTTPException(status_code=400, detail="No valid stock symbols provided.")
+
+    result = await asyncio.to_thread(
+        run_portfolio_walk_forward_backtest,
+        symbols=clean_syms,
+        period=req.period or "1y",
+        interval=req.interval or "1d",
+        strategy=req.strategy or "camarilla_breakout",
+        initial_capital=req.capital or 200000.0,
+        max_concurrent_positions=req.max_concurrent_positions or 5,
+        walk_forward_splits=req.walk_forward_splits or 3,
+        risk_pct=req.risk_pct or 0.01,
+        slippage_bps=req.slippage_bps or 5.0,
+    )
+    if result.get("status") == "error":
+        raise HTTPException(status_code=404, detail=result.get("message", "Portfolio backtest data unavailable"))
+    return result
+
+
+@router.get("/api/market/options/chain", dependencies=[Depends(check_rate_limit)])
+def get_live_options_chain(
+    symbol: str = Query("NIFTY", min_length=1, max_length=25),
+    expiry: Optional[str] = Query(None, max_length=25),
+):
+    """
+    Returns live NSE Option Chain strikes (ATM +/- 12), expiries, OI, PCR, and Max Pain
+    from NSE India without synthetic fabrication.
+    """
+    clean_sym = symbol.replace(".NS", "").replace(".BO", "").strip().upper()
+    from app.flow_tracker import fetch_nse_option_chain
+
+    data = fetch_nse_option_chain(clean_sym, expiry=expiry, include_chain=True)
+    if data and data.get("chain"):
+        return {"status": "success", **data}
+    return {
+        "status": "unavailable",
+        "symbol": clean_sym,
+        "expiry_date": expiry,
+        "expiries": [],
+        "chain": [],
+        "message": f"Live NSE Option Chain temporarily unavailable for {clean_sym} outside exchange feed hours.",
+    }
+
+
+@router.post("/api/market/options/payoff", dependencies=[Depends(check_rate_limit)])
+def compute_options_payoff(
+    req: OptionsPayoffRequest,
+    auth_user_id: Optional[str] = Depends(get_current_user_id),
+):
+    """Computes Black-Scholes Greeks, expiry & T+0 payoff curves, breakevens, and indicative margin."""
+    if not auth_user_id:
+        raise HTTPException(status_code=401, detail="Authentication required.")
+    legs_payload = [leg.model_dump() for leg in req.legs]
+    res = evaluate_strategy_payoff(
+        spot=req.spot,
+        legs=legs_payload,
+        days_to_expiry=req.days_to_expiry,
+        rate_pct=req.rate_pct,
+    )
+    if res.get("status") == "error":
+        raise HTTPException(status_code=400, detail=res.get("message", "Invalid options legs."))
+    return res
 
 
 @router.get("/api/market/fii-dii-flows", dependencies=[Depends(check_rate_limit)])

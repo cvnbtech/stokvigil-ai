@@ -92,3 +92,28 @@ class BaseBrokerAdapter(ABC):
         Gracefully terminates the persistent WebSocket connection.
         """
         pass
+
+    def get_order_status(self, decrypted_creds: Dict[str, str], broker_order_id: str) -> Dict[str, Any]:
+        """Fetches status for a specific broker order ID."""
+        return {"status": "unsupported", "broker_order_id": broker_order_id}
+
+    def fetch_order_book(self, decrypted_creds: Dict[str, str]) -> List[Dict[str, Any]]:
+        """Fetches today's broker order book normalized to StokVigil OMS schema."""
+        return []
+
+    def modify_order(
+        self,
+        decrypted_creds: Dict[str, str],
+        broker_order_id: str,
+        order_params: Dict[str, Any]
+    ) -> Dict[str, Any]:
+        """Modifies an open/pending broker order (limit/trigger/quantity). SL-M strictly banned."""
+        return {"status": "error", "message": f"Order modification not supported on {self.display_name}."}
+
+    def cancel_order(self, decrypted_creds: Dict[str, str], broker_order_id: str) -> Dict[str, Any]:
+        """Cancels an open/pending broker order."""
+        return {"status": "error", "message": f"Order cancellation not supported on {self.display_name}."}
+
+    def fetch_quote_depth(self, decrypted_creds: Dict[str, str], symbol: str, exchange: str = "NSE") -> Optional[Dict[str, Any]]:
+        """Optional broker L1/L2 quote & bid-ask depth fetcher."""
+        return None

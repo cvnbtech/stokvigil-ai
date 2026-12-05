@@ -274,6 +274,13 @@ def _async_pre_warm_holding_fundamentals(symbols: List[str], user_id: Optional[s
             pass
 
 
+_PROFILE_COLUMNS = (
+    "id, email, fcm_device_token, fcm_enabled, telegram_chat_id, telegram_enabled, "
+    "alert_sensitivity, execution_mode, tnc_accepted, tnc_accepted_at, demat_auto_sync, "
+    "created_at, updated_at"
+)
+
+
 @router.get("/api/user/profile")
 async def get_user_profile(
     user_id: str,
@@ -286,13 +293,13 @@ async def get_user_profile(
     """
     verify_user_access(user_id, auth_user_id)
     
-    pooled_profile = await fetch_one("SELECT * FROM profiles WHERE id = $1", user_id)
+    pooled_profile = await fetch_one(f"SELECT {_PROFILE_COLUMNS} FROM profiles WHERE id = $1", user_id)
     if pooled_profile is not None:
         if not pooled_profile:
             raise HTTPException(status_code=404, detail="User profile not found.")
         return {"status": "success", "profile": pooled_profile}
 
-    res = db.table("profiles").select("*").eq("id", user_id).execute()
+    res = db.table("profiles").select(_PROFILE_COLUMNS).eq("id", user_id).execute()
     if not res.data:
         raise HTTPException(status_code=404, detail="User profile not found.")
     return {"status": "success", "profile": res.data[0]}
@@ -323,13 +330,15 @@ def register_device(
             update_data["alert_sensitivity"] = sens
     if req.execution_mode is not None:
         mode = req.execution_mode.upper()
-        if mode in ["INSTANT", "CONFIRM"]:
+        if mode in ["INSTANT", "CONFIRM", "PAPER_TRADING", "SEMI_AUTOMATED"]:
             update_data["execution_mode"] = mode
     if req.demat_auto_sync is not None:
         update_data["demat_auto_sync"] = req.demat_auto_sync
     if req.tnc_accepted is not None:
         update_data["tnc_accepted"] = req.tnc_accepted
         update_data["tnc_accepted_at"] = "now()"
+    if req.max_daily_loss_inr is not None and req.max_daily_loss_inr >= 0:
+        update_data["max_daily_loss_inr"] = round(float(req.max_daily_loss_inr), 2)
         
     update_data["updated_at"] = "now()"
     
@@ -395,7 +404,7 @@ def get_user_credentials(
     adapter = get_broker(broker)
     login_url = adapter.get_login_url()
 
-    cred_res = db.table("user_credentials").select("*").eq("user_id", user_id).execute()
+    cred_res = db.table("user_credentials").select("broker_id, token_date").eq("user_id", user_id).execute()
     if not cred_res.data:
         return {
             "has_credentials": False,
@@ -435,11 +444,14 @@ def save_user_credentials(
         db=db,
         vault=vault,
         user_id=req.user_id,
-        session_token=req.session_token
+        session_token=req.session_token,
+        client_id=req.client_id or "",
+        client_code=req.client_id or "",
+        api_key=req.api_key or "",
     )
     try:
         from app.engine.ticker_stream import ticker_manager
-        background_tasks.add_task(ticker_manager.start)
+        background_tasks.add_task(ticker_manager.ensure_connected)
     except Exception as tm_err:
         logger.debug(f"Note on starting ticker_manager upon credentials save: {tm_err}")
     return save_res
@@ -511,7 +523,9 @@ def get_user_portfolio(
         if cached and (now - cached.get("timestamp", 0) < _USER_PORTFOLIO_CACHE_TTL):
             return cached["data"]
 
-    cred_res = db.table("user_credentials").select("*").eq("user_id", user_id).execute()
+    cred_res = db.table("user_credentials").select(
+        "broker_id, token_date, encrypted_session_token, encrypted_app_key"
+    ).eq("user_id", user_id).execute()
     if not cred_res.data:
         return {"has_credentials": False, "is_expired": False, "holdings": [], "total_portfolio_value": None}
 
@@ -534,8 +548,10 @@ def get_user_portfolio(
 
     raw_session_token = cred.get("encrypted_session_token")
     session_token = (vault.decrypt(raw_session_token) if raw_session_token else "").strip().strip('"').strip("'")
+    raw_app_key = cred.get("encrypted_app_key")
+    decrypted_app_key = vault.decrypt(raw_app_key) if raw_app_key else ""
 
-    app_key = (getattr(settings, "ICICI_MASTER_APP_KEY", "") or "").strip().strip('"').strip("'")
+    app_key = decrypted_app_key or (getattr(settings, "ICICI_MASTER_APP_KEY", "") or "").strip().strip('"').strip("'")
     secret_key = (getattr(settings, "ICICI_MASTER_SECRET_KEY", "") or "").strip().strip('"').strip("'")
 
     broker_id = cred.get("broker_id") or "icici"
@@ -543,10 +559,16 @@ def get_user_portfolio(
     raw_holdings = adapter.fetch_holdings({
         "app_key": app_key,
         "secret_key": secret_key,
-        "session_token": session_token
+        "session_token": session_token,
+        "access_token": session_token,
+        "client_id": decrypted_app_key,
+        "client_code": decrypted_app_key,
     })
     if raw_holdings:
         update_demat_portfolio_cache(user_id, raw_holdings)
+        holding_syms = [h.get("symbol", "") for h in raw_holdings if h.get("symbol")]
+        if holding_syms:
+            market_cache.sync_hydrate_symbols_from_db(holding_syms, max_age_seconds=900)
 
     def _price_single_holding(h: Dict[str, Any]) -> Dict[str, Any]:
         sym = h['symbol']
@@ -795,4 +817,112 @@ async def get_user_accuracy_stats(
         "high_conviction_count": high_conviction,
         "trailing_sl_count": trailing_sl,
         "sample_size": f"Computed over {total} real-time surveillance alerts with verified price tracking"
+    }
+
+
+@router.get("/api/v1/bootstrap")
+async def bootstrap_user_workspace(
+    user_id: str,
+    auth_user_id: Optional[str] = Depends(get_current_user_id),
+    db: Client = Depends(get_supabase),
+):
+    """
+    Single-RTT Workspace Bootstrap Aggregator (Zero client DB caching).
+    Fetches profile, broker session status, Demat portfolio, watchlist rows,
+    recent alerts, paper portfolio, and open/recent orders concurrently in 1 HTTP call.
+    """
+    verify_user_access(user_id, auth_user_id)
+
+    async def _load_profile():
+        try:
+            row = await fetch_one(f"SELECT {_PROFILE_COLUMNS} FROM profiles WHERE id = $1", user_id)
+            if row is not None:
+                return row
+            res = await asyncio.to_thread(lambda: db.table("profiles").select(_PROFILE_COLUMNS).eq("id", user_id).execute())
+            return (getattr(res, "data", None) or [None])[0]
+        except Exception:
+            return None
+
+    async def _load_credentials():
+        try:
+            return await asyncio.to_thread(get_user_credentials, user_id, "icici", auth_user_id, db)
+        except Exception:
+            return {"has_credentials": False, "token_date": "", "is_expired": False}
+
+    async def _load_portfolio():
+        try:
+            return await asyncio.to_thread(get_user_portfolio, user_id, False, BackgroundTasks(), auth_user_id, db)
+        except Exception:
+            return {"has_credentials": False, "holdings": [], "total_portfolio_value": None}
+
+    async def _load_watchlist():
+        try:
+            rows = await fetch_all(
+                "SELECT id, user_id, symbol, isin, company_name, average_buy_price, quantity, is_auto_synced, last_synced_at, created_at "
+                "FROM user_watchlists WHERE user_id = $1 ORDER BY created_at DESC",
+                user_id,
+            )
+            if rows is not None:
+                return rows
+            res = await asyncio.to_thread(
+                lambda: db.table("user_watchlists")
+                .select("id, user_id, symbol, isin, company_name, average_buy_price, quantity, is_auto_synced, last_synced_at, created_at")
+                .eq("user_id", user_id)
+                .order("created_at", desc=True)
+                .execute()
+            )
+            return getattr(res, "data", None) or []
+        except Exception:
+            return []
+
+    async def _load_alerts():
+        try:
+            rows = await fetch_all("SELECT * FROM stok_alerts WHERE user_id = $1 ORDER BY created_at DESC LIMIT 25", user_id)
+            if rows is not None:
+                return rows
+            res = await asyncio.to_thread(
+                lambda: db.table("stok_alerts").select("*").eq("user_id", user_id).order("created_at", desc=True).limit(25).execute()
+            )
+            return getattr(res, "data", None) or []
+        except Exception:
+            return []
+
+    async def _load_paper():
+        try:
+            from app.engine.paper_trading import get_paper_portfolio
+            return await asyncio.to_thread(get_paper_portfolio, db, user_id)
+        except Exception:
+            return None
+
+    async def _load_orders():
+        try:
+            rows = await fetch_all("SELECT * FROM trade_orders WHERE user_id = $1 ORDER BY created_at DESC LIMIT 50", user_id)
+            if rows is not None:
+                return rows
+            res = await asyncio.to_thread(
+                lambda: db.table("trade_orders").select("*").eq("user_id", user_id).order("created_at", desc=True).limit(50).execute()
+            )
+            return getattr(res, "data", None) or []
+        except Exception:
+            return []
+
+    profile, creds, portfolio, watchlist, alerts, paper, orders = await asyncio.gather(
+        _load_profile(),
+        _load_credentials(),
+        _load_portfolio(),
+        _load_watchlist(),
+        _load_alerts(),
+        _load_paper(),
+        _load_orders(),
+    )
+
+    return {
+        "status": "success",
+        "profile": profile,
+        "credentials": creds,
+        "portfolio": portfolio,
+        "watchlist": watchlist,
+        "alerts": alerts,
+        "paper_portfolio": paper,
+        "orders": orders,
     }

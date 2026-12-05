@@ -130,6 +130,40 @@ class TestCandlestickPatterns(unittest.TestCase):
         self.assertFalse(res["has_actionable_signal"])
         self.assertTrue(any("Wick Rejection Veto" in d for d in res["confluence_drivers"]))
 
+    def test_hammer_anchored_at_vwap(self):
+        """Bullish Hammer forming at VWAP is confirmed as location-valid with score boost."""
+        df = pd.DataFrame({
+            "Open":   [100.0, 100.2, 100.1, 100.0, 99.8, 99.0],
+            "High":   [100.5, 100.4, 100.3, 100.2, 100.0, 99.2],
+            "Low":    [99.8,  99.9,  99.8,  99.6,  99.4, 96.0],
+            "Close":  [100.2, 100.1, 100.0, 99.8,  99.5, 99.1],
+            "Volume": [1000,  1200,  1100,  1050,  1300, 3500],
+        })
+        anchors = {"vwap": 96.2, "l3": 95.0, "l4": 94.0}
+        res = evaluate_candlestick_patterns(df, timeframe="15m", anchor_levels=anchors)
+        self.assertIn("BULLISH_HAMMER_PINBAR", res["detected_patterns"])
+        self.assertTrue(res["is_location_valid"])
+        self.assertFalse(res["is_unanchored_churn"])
+        self.assertIsNotNone(res["anchored_level"])
+        self.assertIn("VWAP", res["anchored_level"])
+        self.assertGreater(res["pattern_score_boost"], 0)
+
+    def test_hammer_floating_unanchored_churn(self):
+        """Hammer floating far from structural anchors is neutralized as unanchored churn."""
+        df = pd.DataFrame({
+            "Open":   [100.0, 100.2, 100.1, 100.0, 99.8, 99.0],
+            "High":   [100.5, 100.4, 100.3, 100.2, 100.0, 99.2],
+            "Low":    [99.8,  99.9,  99.8,  99.6,  99.4, 96.0],
+            "Close":  [100.2, 100.1, 100.0, 99.8,  99.5, 99.1],
+            "Volume": [1000,  1200,  1100,  1050,  1300, 3500],
+        })
+        anchors = {"vwap": 90.0, "l3": 88.0, "l4": 86.0}
+        res = evaluate_candlestick_patterns(df, timeframe="15m", anchor_levels=anchors)
+        self.assertIn("BULLISH_HAMMER_PINBAR", res["detected_patterns"])
+        self.assertFalse(res["is_location_valid"])
+        self.assertTrue(res["is_unanchored_churn"])
+        self.assertEqual(res["pattern_score_boost"], 0)
+
 
 if __name__ == "__main__":
     unittest.main()

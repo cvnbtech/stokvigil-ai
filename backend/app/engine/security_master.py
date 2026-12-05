@@ -416,3 +416,191 @@ def resolve_security(identifier: str, exchange: Optional[str] = None) -> Dict[st
         "company_name": clean_code,
         "exchange": "NSE"
     }
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Broker EQ & NFO Scrip Master Auto-Resolution (Dhan HQ & Angel One SmartAPI)
+# ─────────────────────────────────────────────────────────────────────────────
+_DHAN_SCRIP_MASTER_FILE = os.path.join(_DATA_DIR, "scrip_master_dhan.csv")
+_ANGEL_SCRIP_MASTER_FILE = os.path.join(_DATA_DIR, "scrip_master_angel.json")
+_DHAN_TOKEN_INDEX: Dict[str, str] = {}
+_ANGEL_TOKEN_INDEX: Dict[str, Dict[str, str]] = {}
+_BROKER_MASTER_INIT_TS: float = 0.0
+_BROKER_MASTER_TTL_SEC = 86400.0
+
+
+def _norm_strike_key(strike: Optional[float]) -> str:
+    if strike is None:
+        return ""
+    val = float(strike)
+    return str(int(val)) if val.is_integer() else f"{val:.2f}".rstrip("0").rstrip(".")
+
+
+def index_dhan_scrip_master_csv(csv_content: str) -> int:
+    """Indexes Dhan v2 CSV rows into O(1) lookup keys for EQ & NFO contracts."""
+    global _DHAN_TOKEN_INDEX
+    if not csv_content:
+        return 0
+    count = 0
+    reader = csv.DictReader(io.StringIO(csv_content))
+    with _MASTER_LOCK:
+        for row in reader:
+            sym = str(row.get("SEM_TRADING_SYMBOL") or row.get("SEM_CUSTOM_SYMBOL") or "").strip().upper()
+            sec_id = str(row.get("SEM_SMST_SECURITY_ID") or "").strip()
+            exch = str(row.get("SEM_EXM_EXCH_ID") or "NSE").strip().upper()
+            inst = str(row.get("SEM_INSTRUMENT_NAME") or "EQUITY").strip().upper()
+            if not sym or not sec_id:
+                continue
+            bare = sym.split("-")[0].replace(".NS", "").replace(".BO", "").strip()
+            if "OPT" in inst:
+                exp = str(row.get("SEM_EXPIRY_DATE") or "").strip()[:10]
+                strike = str(row.get("SEM_STRIKE_PRICE") or "").strip()
+                opt_t = str(row.get("SEM_OPTION_TYPE") or "").strip().upper()
+                try:
+                    k_strike = _norm_strike_key(float(strike))
+                except Exception:
+                    k_strike = strike
+                if exp and k_strike and opt_t:
+                    _DHAN_TOKEN_INDEX[f"NFO:{bare}:{exp}:{k_strike}:{opt_t}"] = sec_id
+                _DHAN_TOKEN_INDEX[f"NFO:{sym}"] = sec_id
+            else:
+                _DHAN_TOKEN_INDEX[f"{exch}:EQ:{bare}"] = sec_id
+                _DHAN_TOKEN_INDEX.setdefault(f"EQ:{bare}", sec_id)
+            count += 1
+    return count
+
+
+def index_angel_scrip_master_json(json_content: str) -> int:
+    """Indexes Angel SmartAPI JSON rows into O(1) symbol/token lookup keys."""
+    global _ANGEL_TOKEN_INDEX
+    if not json_content:
+        return 0
+    import json as _json
+    rows = _json.loads(json_content)
+    if not isinstance(rows, list):
+        return 0
+    count = 0
+    with _MASTER_LOCK:
+        for row in rows:
+            if not isinstance(row, dict):
+                continue
+            tsym = str(row.get("symbol") or "").strip().upper()
+            token = str(row.get("token") or "").strip()
+            exch_seg = str(row.get("exch_seg") or "NSE").strip().upper()
+            name = str(row.get("name") or "").strip().upper()
+            if not tsym or not token:
+                continue
+            entry = {
+                "token": token,
+                "symbol": tsym,
+                "lot_size": str(row.get("lotsize") or "1"),
+                "exchange": exch_seg,
+            }
+            if exch_seg in ("NFO", "BFO") or row.get("instrumenttype") in ("OPTIDX", "OPTSTK", "FUTIDX", "FUTSTK"):
+                exp = str(row.get("expiry") or "").strip().upper()
+                opt_t = "CE" if tsym.endswith("CE") else ("PE" if tsym.endswith("PE") else "")
+                raw_strike = row.get("strike")
+                try:
+                    s_val = float(raw_strike)
+                    # SmartAPI JSON often scales strikes * 100
+                    if s_val > 100000 and name in ("NIFTY", "BANKNIFTY", "FINNIFTY", "MIDCPNIFTY"):
+                        s_val = s_val / 100.0
+                    k_strike = _norm_strike_key(s_val)
+                except Exception:
+                    k_strike = ""
+                if name and exp and k_strike and opt_t:
+                    _ANGEL_TOKEN_INDEX[f"NFO:{name}:{exp}:{k_strike}:{opt_t}"] = entry
+                if name and k_strike and opt_t:
+                    _ANGEL_TOKEN_INDEX.setdefault(f"NFO:{name}::{k_strike}:{opt_t}", entry)
+                _ANGEL_TOKEN_INDEX[f"NFO:{tsym}"] = entry
+            else:
+                bare = tsym.replace("-EQ", "").replace("-BE", "").strip()
+                _ANGEL_TOKEN_INDEX[f"{exch_seg}:EQ:{bare}"] = entry
+                _ANGEL_TOKEN_INDEX.setdefault(f"EQ:{bare}", entry)
+            count += 1
+    return count
+
+
+def init_broker_scrip_masters(force_refresh: bool = False) -> bool:
+    """Loads cached Dhan/Angel scrip masters from disk or fetches daily snapshots."""
+    global _BROKER_MASTER_INIT_TS
+    now = time.time()
+    if not force_refresh and _DHAN_TOKEN_INDEX and _ANGEL_TOKEN_INDEX and (now - _BROKER_MASTER_INIT_TS) < _BROKER_MASTER_TTL_SEC:
+        return True
+
+    os.makedirs(_DATA_DIR, exist_ok=True)
+    from app.config import settings
+    if settings.ENVIRONMENT != "test" and force_refresh:
+        try:
+            from app.brokers.http_pool import get_broker_http_client
+            client = get_broker_http_client()
+            d_resp = client.get("https://images.dhan.co/api-data/api-scrip-master.csv", timeout=15.0)
+            if d_resp.status_code == 200 and len(d_resp.text) > 1000:
+                with open(_DHAN_SCRIP_MASTER_FILE, "w", encoding="utf-8") as f:
+                    f.write(d_resp.text)
+            a_resp = client.get("https://margincalculator.angelbroking.com/OpenAPI_File/files/OpenAPIScripMaster.json", timeout=15.0)
+            if a_resp.status_code == 200 and len(a_resp.text) > 1000:
+                with open(_ANGEL_SCRIP_MASTER_FILE, "w", encoding="utf-8") as f:
+                    f.write(a_resp.text)
+        except Exception as net_err:
+            logger.debug(f"Broker scrip master fetch skipped: {net_err}")
+
+    if os.path.exists(_DHAN_SCRIP_MASTER_FILE):
+        try:
+            with open(_DHAN_SCRIP_MASTER_FILE, "r", encoding="utf-8", errors="ignore") as f:
+                index_dhan_scrip_master_csv(f.read())
+        except Exception:
+            pass
+    if os.path.exists(_ANGEL_SCRIP_MASTER_FILE):
+        try:
+            with open(_ANGEL_SCRIP_MASTER_FILE, "r", encoding="utf-8", errors="ignore") as f:
+                index_angel_scrip_master_json(f.read())
+        except Exception:
+            pass
+
+    _BROKER_MASTER_INIT_TS = now
+    return bool(_DHAN_TOKEN_INDEX or _ANGEL_TOKEN_INDEX)
+
+
+def resolve_dhan_security_id(
+    symbol: str,
+    exchange: str = "NSE",
+    segment: str = "EQ",
+    expiry: Optional[str] = None,
+    strike: Optional[float] = None,
+    option_type: Optional[str] = None,
+) -> Optional[str]:
+    init_broker_scrip_masters(force_refresh=False)
+    clean = str(symbol or "").replace(".NS", "").replace(".BO", "").strip().upper()
+    exch = str(exchange or "NSE").strip().upper()
+    if segment.upper() in ("FNO", "NFO") or (strike and option_type):
+        ks = _norm_strike_key(strike)
+        opt = str(option_type or "").upper()
+        exp = str(expiry or "")[:10]
+        return (
+            _DHAN_TOKEN_INDEX.get(f"NFO:{clean}:{exp}:{ks}:{opt}")
+            or _DHAN_TOKEN_INDEX.get(f"NFO:{clean}")
+        )
+    return _DHAN_TOKEN_INDEX.get(f"{exch}:EQ:{clean}") or _DHAN_TOKEN_INDEX.get(f"EQ:{clean}")
+
+
+def resolve_angel_symbol_token(
+    symbol: str,
+    exchange: str = "NSE",
+    expiry: Optional[str] = None,
+    strike: Optional[float] = None,
+    option_type: Optional[str] = None,
+) -> Optional[Dict[str, str]]:
+    init_broker_scrip_masters(force_refresh=False)
+    clean = str(symbol or "").replace("-EQ", "").replace(".NS", "").replace(".BO", "").strip().upper()
+    exch = str(exchange or "NSE").strip().upper()
+    if exch in ("NFO", "BFO") or (strike and option_type):
+        ks = _norm_strike_key(strike)
+        opt = str(option_type or "").upper()
+        exp = str(expiry or "").upper()
+        return (
+            _ANGEL_TOKEN_INDEX.get(f"NFO:{clean}:{exp}:{ks}:{opt}")
+            or _ANGEL_TOKEN_INDEX.get(f"NFO:{clean}::{ks}:{opt}")
+            or _ANGEL_TOKEN_INDEX.get(f"NFO:{clean}")
+        )
+    return _ANGEL_TOKEN_INDEX.get(f"{exch}:EQ:{clean}") or _ANGEL_TOKEN_INDEX.get(f"EQ:{clean}")

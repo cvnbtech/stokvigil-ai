@@ -94,8 +94,12 @@ async def close_telegram_client() -> None:
     """Gracefully closes persistent telegram HTTP client connections."""
     global _telegram_http_client
     if _telegram_http_client is not None and not _telegram_http_client.is_closed:
-        await _telegram_http_client.aclose()
-        _telegram_http_client = None
+        try:
+            await _telegram_http_client.aclose()
+        except RuntimeError:
+            pass
+        finally:
+            _telegram_http_client = None
 
 _TELEGRAM_LOCK = asyncio.Lock()
 _TELEGRAM_LAST_SEND_TIME: float = 0.0

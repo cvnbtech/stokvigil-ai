@@ -92,7 +92,7 @@ class MockSupabaseClient:
         return self._tables[table_name]
 
 
-class TestPhase2Features(unittest.TestCase):
+class TestInstitutionalFlowsAndCandles(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.mock_db = MockSupabaseClient()

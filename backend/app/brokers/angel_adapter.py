@@ -1,12 +1,13 @@
-import logging
 import json
-import time
-import urllib.parse
-import urllib.request
+import logging
+import threading
 from datetime import date
-from typing import Dict, Any, List, Optional
-from app.config import settings
+from typing import Dict, Any, List, Optional, Callable
+
+import httpx
+
 from app.brokers.base import BaseBrokerAdapter
+from app.brokers.http_pool import get_broker_http_client
 
 logger = logging.getLogger("stokvigil.brokers.angelone")
 
@@ -14,20 +15,24 @@ logger = logging.getLogger("stokvigil.brokers.angelone")
 class AngelBrokerAdapter(BaseBrokerAdapter):
     """
     Angel One SmartAPI Broker Adapter.
-    Angel One provides a 100% free SmartAPI for retail investors with TOTP-based authentication.
-    Documentation: https://smartapi.angelbroking.com/docs
+    Uses persistent HTTP/2 httpx connection pooling and supports SmartWebSocket v2 streaming.
     """
     broker_id: str = "angelone"
     display_name: str = "Angel One"
     is_active: bool = True
-    auth_type: str = "totp"  # Client Code + Password/MPIN + TOTP
+    auth_type: str = "totp"
 
     BASE_URL: str = "https://apiconnect.angelbroking.com"
+    WS_URL: str = "wss://smartapisocket.angelone.in/smart-stream"
+
+    def __init__(self) -> None:
+        self._ws_active: bool = False
+        self._ws_stop_event = threading.Event()
+        self._ws_thread: Optional[threading.Thread] = None
+        self._on_tick_cb: Optional[Callable[[Any], None]] = None
+        self._subscribed_symbols: List[str] = []
 
     def get_login_url(self, redirect_uri: Optional[str] = None) -> str:
-        """
-        Returns Angel One SmartAPI publisher login URL.
-        """
         return "https://smartapi.angelbroking.com/publisher-login"
 
     def save_credentials(
@@ -38,9 +43,6 @@ class AngelBrokerAdapter(BaseBrokerAdapter):
         session_token: str,
         **kwargs
     ) -> Dict[str, Any]:
-        """
-        Encrypts Angel One JWT / Session Token, Client Code, and API Key in user_credentials.
-        """
         clean_token = session_token.strip()
         client_code = str(kwargs.get("client_code") or kwargs.get("client_id") or "").strip()
         api_key = str(kwargs.get("api_key") or "").strip()
@@ -72,21 +74,10 @@ class AngelBrokerAdapter(BaseBrokerAdapter):
             "broker": self.broker_id
         }
 
-    def fetch_holdings(self, decrypted_creds: Dict[str, str]) -> List[Dict[str, Any]]:
-        """
-        Fetches holdings via Angel One SmartAPI:
-        GET /rest/secure/angelbroking/portfolio/v1/getAllHolding
-        Normalizes into StokVigil institutional holding schema.
-        """
+    def _angel_headers(self, decrypted_creds: Dict[str, str]) -> Dict[str, str]:
         jwt_token = (decrypted_creds.get("session_token") or decrypted_creds.get("jwt_token") or "").strip()
         api_key = (decrypted_creds.get("api_key") or decrypted_creds.get("app_key") or "").strip()
-
-        if not jwt_token:
-            logger.warning("Missing Angel One JWT token for holdings fetch.")
-            return []
-
-        url = f"{self.BASE_URL}/rest/secure/angelbroking/portfolio/v1/getAllHolding"
-        headers = {
+        return {
             "Authorization": f"Bearer {jwt_token}",
             "Content-Type": "application/json",
             "Accept": "application/json",
@@ -95,77 +86,72 @@ class AngelBrokerAdapter(BaseBrokerAdapter):
             "X-ClientLocalIP": "127.0.0.1",
             "X-ClientPublicIP": "127.0.0.1",
             "X-MACAddress": "MAC",
-            "X-PrivateKey": api_key or "smartapi_default"
+            "X-PrivateKey": api_key or "smartapi_default",
         }
 
+    def fetch_holdings(self, decrypted_creds: Dict[str, str]) -> List[Dict[str, Any]]:
+        headers = self._angel_headers(decrypted_creds)
+        if headers["Authorization"] == "Bearer ":
+            logger.warning("Missing Angel One JWT token for holdings fetch.")
+            return []
+
+        url = f"{self.BASE_URL}/rest/secure/angelbroking/portfolio/v1/getAllHolding"
         try:
-            req = urllib.request.Request(url, headers=headers, method="GET")
-            with urllib.request.urlopen(req, timeout=5.0) as resp:
-                if resp.status == 200:
-                    raw_data = json.loads(resp.read().decode("utf-8"))
-                    holdings_list = []
-                    if isinstance(raw_data, dict):
-                        data_field = raw_data.get("data")
-                        if isinstance(data_field, dict):
-                            holdings_list = data_field.get("holdings", [])
-                        elif isinstance(data_field, list):
-                            holdings_list = data_field
-                    elif isinstance(raw_data, list):
-                        holdings_list = raw_data
+            client = get_broker_http_client()
+            resp = client.get(url, headers=headers)
+            if resp.status_code == 200:
+                raw_data = resp.json()
+                holdings_list = []
+                if isinstance(raw_data, dict):
+                    data_field = raw_data.get("data")
+                    if isinstance(data_field, dict):
+                        holdings_list = data_field.get("holdings", [])
+                    elif isinstance(data_field, list):
+                        holdings_list = data_field
+                elif isinstance(raw_data, list):
+                    holdings_list = raw_data
 
-                    normalized: List[Dict[str, Any]] = []
-                    for h in holdings_list:
-                        sym = str(h.get("tradingsymbol") or h.get("symbolname") or "").strip().upper()
-                        if not sym:
-                            continue
-                        clean_s = sym.replace("-EQ", "").replace(".NS", "").replace(".BO", "").strip().upper()
-                        exch = str(h.get("exchange", "NSE")).upper()
-                        if "BSE" in exch or clean_s.isdigit():
-                            exch = "BSE"
-                        else:
-                            exch = "NSE"
+                normalized: List[Dict[str, Any]] = []
+                for h in holdings_list:
+                    sym = str(h.get("tradingsymbol") or h.get("symbolname") or "").strip().upper()
+                    if not sym:
+                        continue
+                    clean_s = sym.replace("-EQ", "").replace(".NS", "").replace(".BO", "").strip().upper()
+                    exch = str(h.get("exchange", "NSE")).upper()
+                    exch = "BSE" if ("BSE" in exch or clean_s.isdigit()) else "NSE"
 
-                        qty = float(h.get("totalholdingqty") or h.get("quantity") or 0.0)
-                        avg_p = float(h.get("averageprice") or h.get("avgprice") or 0.0)
-                        curr_p = float(h.get("ltp") or h.get("close") or 0.0)
-                        curr_val = qty * curr_p
-                        pnl = qty * (curr_p - avg_p) if avg_p > 0 else float(h.get("profitandloss", 0.0))
-                        pnl_pct = round(((curr_p - avg_p) / avg_p) * 100.0, 2) if avg_p > 0 else float(h.get("pnlpercentage", 0.0))
+                    qty = float(h.get("totalholdingqty") or h.get("quantity") or 0.0)
+                    avg_p = float(h.get("averageprice") or h.get("avgprice") or 0.0)
+                    curr_p = float(h.get("ltp") or h.get("close") or 0.0)
+                    curr_val = qty * curr_p
+                    pnl = qty * (curr_p - avg_p) if avg_p > 0 else float(h.get("profitandloss", 0.0))
+                    pnl_pct = round(((curr_p - avg_p) / avg_p) * 100.0, 2) if avg_p > 0 else float(h.get("pnlpercentage", 0.0))
 
-                        normalized.append({
-                            "symbol": clean_s,
-                            "clean_symbol": clean_s,
-                            "stock_code": clean_s,
-                            "exchange": exch,
-                            "quantity": qty,
-                            "average_price": avg_p,
-                            "current_price": curr_p,
-                            "current_value": curr_val,
-                            "pnl": round(pnl, 2),
-                            "pnl_percent": pnl_pct,
-                            "broker": self.broker_id
-                        })
-                    return normalized
+                    normalized.append({
+                        "symbol": clean_s,
+                        "clean_symbol": clean_s,
+                        "stock_code": clean_s,
+                        "exchange": exch,
+                        "quantity": qty,
+                        "average_price": avg_p,
+                        "current_price": curr_p,
+                        "current_value": curr_val,
+                        "pnl": round(pnl, 2),
+                        "pnl_percent": pnl_pct,
+                        "broker": self.broker_id
+                    })
+                return normalized
         except Exception as e:
             logger.error(f"Error fetching Angel One holdings: {e}")
-            return []
+        return []
 
     def place_order(
         self,
         decrypted_creds: Dict[str, str],
         order_params: Dict[str, Any]
     ) -> Dict[str, Any]:
-        """
-        Translates standardized order parameters into Angel One SmartAPI:
-        POST /rest/secure/angelbroking/order/v1/placeOrder.
-        SEBI MANDATORY COMPLIANCE:
-        Strictly enforces LIMIT or STOPLOSS_LIMIT orders.
-        Rejects SL-M / STOPLOSS_MARKET per SEBI ban.
-        """
-        jwt_token = (decrypted_creds.get("session_token") or decrypted_creds.get("jwt_token") or "").strip()
-        api_key = (decrypted_creds.get("api_key") or decrypted_creds.get("app_key") or "").strip()
-
-        if not jwt_token:
+        headers = self._angel_headers(decrypted_creds)
+        if headers["Authorization"] == "Bearer ":
             return {"status": "error", "message": "Missing Angel One JWT token."}
 
         req_order_type = str(order_params.get("order_type", "LIMIT")).upper()
@@ -176,7 +162,7 @@ class AngelBrokerAdapter(BaseBrokerAdapter):
             )
 
         angel_order_type = "LIMIT"
-        if req_order_type in ["STOP_LOSS", "SL", "STOPLOSS_LIMIT"]:
+        if req_order_type in ["STOP_LOSS", "SL", "SL-L", "STOPLOSS", "STOPLOSS_LIMIT"]:
             angel_order_type = "STOPLOSS_LIMIT"
         elif req_order_type == "MARKET":
             angel_order_type = "MARKET"
@@ -187,10 +173,28 @@ class AngelBrokerAdapter(BaseBrokerAdapter):
         prod = str(order_params.get("product", "cash")).lower()
         product_type = "INTRADAY" if prod in ["intraday", "mis"] else "DELIVERY"
 
+        trading_sym = str(order_params.get("stock_code", ""))
+        sym_tok = str(order_params.get("symbol_token") or "").strip()
+        if not sym_tok:
+            try:
+                from app.engine.security_master import resolve_angel_symbol_token
+                resolved = resolve_angel_symbol_token(
+                    trading_sym,
+                    exchange=exch_code,
+                    expiry=order_params.get("expiry"),
+                    strike=order_params.get("strike"),
+                    option_type=order_params.get("option_type"),
+                )
+                if resolved:
+                    sym_tok = resolved.get("token", "")
+                    trading_sym = resolved.get("symbol", trading_sym)
+            except Exception:
+                pass
+
         angel_payload = {
             "variety": "NORMAL",
-            "tradingsymbol": str(order_params.get("stock_code", "")),
-            "symboltoken": str(order_params.get("symbol_token", "")),
+            "tradingsymbol": trading_sym,
+            "symboltoken": sym_tok,
             "transactiontype": trans_type,
             "exchange": exch_code,
             "ordertype": angel_order_type,
@@ -201,40 +205,290 @@ class AngelBrokerAdapter(BaseBrokerAdapter):
             "quantity": str(int(order_params.get("quantity", 1)))
         }
 
-        url = f"{self.BASE_URL}/rest/secure/angelbroking/order/v1/placeOrder"
-        headers = {
-            "Authorization": f"Bearer {jwt_token}",
-            "Content-Type": "application/json",
-            "Accept": "application/json",
-            "X-UserType": "USER",
-            "X-SourceID": "WEB",
-            "X-ClientLocalIP": "127.0.0.1",
-            "X-ClientPublicIP": "127.0.0.1",
-            "X-MACAddress": "MAC",
-            "X-PrivateKey": api_key or "smartapi_default"
-        }
-
         try:
-            req_data = json.dumps(angel_payload).encode("utf-8")
-            req = urllib.request.Request(url, data=req_data, headers=headers, method="POST")
-            with urllib.request.urlopen(req, timeout=5.0) as resp:
-                resp_json = json.loads(resp.read().decode("utf-8"))
-                return {
-                    "status": "success" if resp_json.get("status") else "error",
-                    "broker": self.broker_id,
-                    "order_id": resp_json.get("data", {}).get("orderid"),
-                    "message": resp_json.get("message", "Order submitted"),
-                    "raw_response": resp_json
-                }
-        except urllib.error.HTTPError as http_err:
-            err_body = http_err.read().decode("utf-8") if http_err.fp else str(http_err)
-            logger.error(f"Angel One order placement HTTP error {http_err.code}: {err_body}")
+            client = get_broker_http_client()
+            resp = client.post(
+                f"{self.BASE_URL}/rest/secure/angelbroking/order/v1/placeOrder",
+                json=angel_payload,
+                headers=headers,
+            )
+            resp.raise_for_status()
+            resp_json = resp.json()
+            return {
+                "status": "success" if resp_json.get("status") else "error",
+                "broker": self.broker_id,
+                "order_id": resp_json.get("data", {}).get("orderid"),
+                "message": resp_json.get("message", "Order submitted"),
+                "raw_response": resp_json
+            }
+        except httpx.HTTPStatusError as http_err:
+            err_body = http_err.response.text if http_err.response is not None else str(http_err)
+            logger.error(f"Angel One order placement HTTP error {http_err.response.status_code}: {err_body}")
             return {
                 "status": "error",
                 "broker": self.broker_id,
-                "error_code": http_err.code,
+                "error_code": http_err.response.status_code,
                 "message": err_body
             }
         except Exception as e:
             logger.error(f"Angel One order placement failed: {e}")
             return {"status": "error", "broker": self.broker_id, "message": str(e)}
+
+    def fetch_order_book(self, decrypted_creds: Dict[str, str]) -> List[Dict[str, Any]]:
+        headers = self._angel_headers(decrypted_creds)
+        if headers["Authorization"] == "Bearer ":
+            return []
+        try:
+            client = get_broker_http_client()
+            resp = client.get(f"{self.BASE_URL}/rest/secure/angelbroking/order/v1/getOrderBook", headers=headers)
+            resp.raise_for_status()
+            data = resp.json()
+            rows = data.get("data", []) if isinstance(data, dict) else []
+            return rows if isinstance(rows, list) else []
+        except Exception as e:
+            logger.debug(f"Angel One order book note: {e}")
+            return []
+
+    def modify_order(
+        self,
+        decrypted_creds: Dict[str, str],
+        broker_order_id: str,
+        order_params: Dict[str, Any]
+    ) -> Dict[str, Any]:
+        req_ot = str(order_params.get("order_type", "LIMIT")).upper()
+        if req_ot in ["SL-M", "STOP_LOSS_MARKET", "STOPLOSS_MARKET"]:
+            raise ValueError("SEBI COMPLIANCE VIOLATION: Stop-Loss Market (SL-M) orders are banned by SEBI.")
+        headers = self._angel_headers(decrypted_creds)
+        if headers["Authorization"] == "Bearer ":
+            return {"status": "error", "message": "Missing Angel One JWT token."}
+        angel_ot = "STOPLOSS_LIMIT" if req_ot in ["STOP_LOSS", "SL", "SL-L", "STOPLOSS", "STOPLOSS_LIMIT"] else "LIMIT"
+        payload = {
+            "variety": "NORMAL",
+            "orderid": broker_order_id,
+            "ordertype": angel_ot,
+            "producttype": "INTRADAY" if str(order_params.get("product", "cash")).lower() in ["intraday", "mis"] else "DELIVERY",
+            "duration": "DAY",
+            "price": str(order_params.get("price", "0")),
+            "triggerprice": str(order_params.get("stoploss", "0")),
+            "quantity": str(int(order_params.get("quantity", 1))),
+            "tradingsymbol": str(order_params.get("stock_code", "")),
+            "symboltoken": str(order_params.get("symbol_token", "")),
+            "exchange": str(order_params.get("exchange_code", "NSE")).upper(),
+        }
+        try:
+            client = get_broker_http_client()
+            resp = client.post(
+                f"{self.BASE_URL}/rest/secure/angelbroking/order/v1/modifyOrder",
+                json=payload,
+                headers=headers,
+            )
+            resp.raise_for_status()
+            data = resp.json()
+            return {"status": "success" if data.get("status") else "error", "broker": self.broker_id, "order_id": broker_order_id, "raw_response": data}
+        except Exception as e:
+            return {"status": "error", "broker": self.broker_id, "message": str(e)}
+
+    def cancel_order(self, decrypted_creds: Dict[str, str], broker_order_id: str) -> Dict[str, Any]:
+        headers = self._angel_headers(decrypted_creds)
+        if headers["Authorization"] == "Bearer ":
+            return {"status": "error", "message": "Missing Angel One JWT token."}
+        payload = {"variety": "NORMAL", "orderid": broker_order_id}
+        try:
+            client = get_broker_http_client()
+            resp = client.post(
+                f"{self.BASE_URL}/rest/secure/angelbroking/order/v1/cancelOrder",
+                json=payload,
+                headers=headers,
+            )
+            resp.raise_for_status()
+            data = resp.json()
+            return {"status": "success" if data.get("status") else "error", "broker": self.broker_id, "order_id": broker_order_id, "raw_response": data}
+        except Exception as e:
+            return {"status": "error", "broker": self.broker_id, "message": str(e)}
+
+    @staticmethod
+    def _resolve_token(clean_sym: str, exch: str, decrypted_creds: Dict[str, str]) -> str:
+        explicit = str(decrypted_creds.get("symbol_token") or "").strip()
+        if explicit:
+            return explicit
+        try:
+            from app.engine.security_master import resolve_angel_symbol_token
+            resolved = resolve_angel_symbol_token(clean_sym, exchange=exch)
+            if resolved and resolved.get("token"):
+                return str(resolved["token"])
+        except Exception:
+            pass
+        return clean_sym
+
+    def fetch_quote_depth(
+        self,
+        decrypted_creds: Dict[str, str],
+        symbol: str,
+        exchange: str = "NSE",
+    ) -> Optional[Dict[str, Any]]:
+        """Fetches L1 + 5-level DOM depth from Angel SmartAPI /market/v1/quote."""
+        headers = self._angel_headers(decrypted_creds)
+        if headers["Authorization"] == "Bearer ":
+            return None
+        clean_s = symbol.replace(".NS", "").replace(".BO", "").strip().upper()
+        exch_u = exchange.upper()
+        tok = self._resolve_token(clean_s, exch_u, decrypted_creds)
+        payload = {"mode": "FULL", "exchangeTokens": {exch_u: [tok]}}
+        try:
+            client = get_broker_http_client()
+            resp = client.post(
+                f"{self.BASE_URL}/rest/secure/angelbroking/market/v1/quote/",
+                json=payload,
+                headers=headers,
+            )
+            if resp.status_code != 200:
+                return None
+            body = resp.json()
+            fetched = ((body.get("data") or {}).get("fetched") or [])
+            if not fetched:
+                return None
+            q = fetched[0]
+            ltp = float(q.get("ltp") or 0.0)
+            if ltp <= 0:
+                return None
+            depth = q.get("depth") or {}
+            bids = [
+                {
+                    "price": round(float(lvl.get("price") or 0.0), 2),
+                    "quantity": int(lvl.get("quantity") or 0),
+                    "orders": int(lvl.get("orders") or 0),
+                }
+                for lvl in (depth.get("buy") or [])[:5]
+                if float(lvl.get("price") or 0.0) > 0
+            ]
+            asks = [
+                {
+                    "price": round(float(lvl.get("price") or 0.0), 2),
+                    "quantity": int(lvl.get("quantity") or 0),
+                    "orders": int(lvl.get("orders") or 0),
+                }
+                for lvl in (depth.get("sell") or [])[:5]
+                if float(lvl.get("price") or 0.0) > 0
+            ]
+            best_bid = bids[0]["price"] if bids else None
+            best_ask = asks[0]["price"] if asks else None
+            spread_pct = round(((best_ask - best_bid) / ltp) * 100.0, 3) if (best_bid and best_ask and best_ask >= best_bid) else None
+            vol = int(q.get("tradeVolume") or 0)
+            return {
+                "symbol": clean_s,
+                "exchange": exch_u,
+                "price": round(ltp, 2),
+                "day_high": float(q.get("high") or ltp),
+                "day_low": float(q.get("low") or ltp),
+                "prev_close": float(q.get("close") or ltp),
+                "volume": vol,
+                "turnover_cr": round((ltp * vol) / 1e7, 2) if vol > 0 else None,
+                "best_bid": best_bid,
+                "best_ask": best_ask,
+                "bid_ask_spread_pct": spread_pct,
+                "bids": bids,
+                "asks": asks,
+                "depth_source": "ANGEL_SMARTAPI_L2",
+            }
+        except Exception as e:
+            logger.debug(f"Angel One quote depth note for {symbol}: {e}")
+            return None
+
+    @staticmethod
+    def _parse_angel_ws_packet(raw_packet: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+        """Normalizes SmartWebSocket v2 decoded payload into StokVigil tick format."""
+        if not isinstance(raw_packet, dict):
+            return None
+        sym = str(raw_packet.get("trading_symbol") or raw_packet.get("symbol") or raw_packet.get("token") or "").strip().upper().replace("-EQ", "")
+        raw_ltp = raw_packet.get("last_traded_price") or raw_packet.get("ltp")
+        if not sym or raw_ltp is None:
+            return None
+        # SmartWebSocket v2 encodes paise * 100 when integer
+        ltp_val = float(raw_ltp) / 100.0 if isinstance(raw_ltp, int) and raw_ltp > 100000 else float(raw_ltp)
+        return {
+            "stock_code": sym,
+            "last": round(ltp_val, 2),
+            "high": float(raw_packet.get("high_price_of_the_day") or ltp_val),
+            "low": float(raw_packet.get("low_price_of_the_day") or ltp_val),
+            "volume": int(raw_packet.get("volume_trade_for_the_day") or 0),
+        }
+
+    def start_ticker_stream(
+        self,
+        decrypted_creds: Dict[str, str],
+        symbols: List[str],
+        on_tick_callback: Callable[[Any], None],
+    ) -> bool:
+        jwt_token = (decrypted_creds.get("session_token") or decrypted_creds.get("jwt_token") or "").strip()
+        api_key = (decrypted_creds.get("api_key") or decrypted_creds.get("app_key") or "").strip()
+        client_code = (decrypted_creds.get("client_id") or decrypted_creds.get("client_code") or "").strip()
+        feed_token = (decrypted_creds.get("feed_token") or "").strip()
+        if not (jwt_token and api_key and client_code and feed_token):
+            return False
+
+        self._on_tick_cb = on_tick_callback
+        self._subscribed_symbols = list(symbols or [])
+        self._ws_stop_event.clear()
+
+        try:
+            import websockets.sync.client as ws_sync  # noqa: F401
+        except Exception:
+            logger.debug("websockets.sync not available; Angel One stream using fallback.")
+            return False
+
+        def _runner():
+            import websockets.sync.client as ws_client
+            ws_headers = {
+                "Authorization": f"Bearer {jwt_token}",
+                "x-api-key": api_key,
+                "x-client-code": client_code,
+                "x-feed-token": feed_token,
+            }
+            try:
+                with ws_client.connect(self.WS_URL, additional_headers=ws_headers, open_timeout=5) as ws:
+                    self._ws_active = True
+                    sub_msg = {
+                        "correlationID": "stokvigil_smartws",
+                        "action": 1,
+                        "params": {
+                            "mode": 2,
+                            "tokenList": [
+                                {
+                                    "exchangeType": 1,
+                                    "tokens": [
+                                        self._resolve_token(
+                                            str(s).replace(".NS", "").replace(".BO", "").strip().upper(),
+                                            "NSE",
+                                            decrypted_creds,
+                                        )
+                                        for s in self._subscribed_symbols[:50]
+                                    ],
+                                }
+                            ],
+                        },
+                    }
+                    ws.send(json.dumps(sub_msg))
+                    while not self._ws_stop_event.is_set():
+                        msg = ws.recv(timeout=2.0)
+                        if isinstance(msg, str) and msg != "pong":
+                            parsed = self._parse_angel_ws_packet(json.loads(msg))
+                            if parsed and self._on_tick_cb:
+                                self._on_tick_cb(parsed)
+            except Exception as e:
+                logger.debug(f"Angel SmartWebSocket stream ended: {e}")
+            finally:
+                self._ws_active = False
+
+        self._ws_thread = threading.Thread(target=_runner, daemon=True, name="angel-ws-feed")
+        self._ws_thread.start()
+        self._ws_active = True
+        return True
+
+    def subscribe_symbols(self, symbols: List[str]) -> None:
+        for s in symbols or []:
+            if s not in self._subscribed_symbols:
+                self._subscribed_symbols.append(s)
+
+    def stop_ticker_stream(self) -> None:
+        self._ws_stop_event.set()
+        self._ws_active = False

@@ -262,18 +262,24 @@ def calculate_delta_oi_velocity(chain_rows: List[Dict[str, Any]]) -> Dict[str, A
         "net_oi_bias": net_oi_bias
     }
 
-def fetch_nse_option_chain(symbol: str) -> Optional[Dict[str, Any]]:
+def fetch_nse_option_chain(
+    symbol: str,
+    expiry: Optional[str] = None,
+    include_chain: bool = False,
+) -> Optional[Dict[str, Any]]:
     """
     Fetches official real-time Option Chain from NSE India.
-    Computes total Put/Call Open Interest, true PCR, Max Pain Strike, and Major Support/Resistance levels.
+    Computes total Put/Call Open Interest, true PCR, Max Pain Strike, Major Support/Resistance,
+    and (when include_chain=True) returns ATM +/- 12 strike rows for Option Chain strategy selection.
     """
     clean_sym = symbol.replace(".NS", "").replace(".BO", "").strip().upper()
     if not is_fo_symbol(clean_sym):
         return None
 
     now = time.time()
-    if clean_sym in _OPTION_CHAIN_CACHE:
-        entry = _OPTION_CHAIN_CACHE[clean_sym]
+    cache_key = f"{clean_sym}:{expiry or ''}"
+    if not include_chain and cache_key in _OPTION_CHAIN_CACHE:
+        entry = _OPTION_CHAIN_CACHE[cache_key]
         if (now - entry.get("timestamp", 0)) < _OPTION_CHAIN_TTL:
             return entry.get("data")
 
@@ -285,7 +291,7 @@ def fetch_nse_option_chain(symbol: str) -> Optional[Dict[str, Any]]:
     headers = {
         "Accept": "application/json, text/plain, */*",
         "Accept-Language": "en-US,en;q=0.9",
-        "Referer": f"https://www.nseindia.com/option-chain",
+        "Referer": "https://www.nseindia.com/option-chain",
     }
 
     raw_json = None
@@ -310,14 +316,13 @@ def fetch_nse_option_chain(symbol: str) -> Optional[Dict[str, Any]]:
         try:
             records = raw_json.get("records", {})
             data_rows = records.get("data", [])
-                
+
             if not data_rows:
                 return None
 
-            # Granular Expiry Filtering: Filter strictly for near-month / weekly current expiry
-            # Eliminates far-month illiquid options from distorting PCR and Max Pain
             expiry_dates = records.get("expiryDates", [])
-            current_expiry = expiry_dates[0] if expiry_dates else None
+            spot_price = float(records.get("underlyingValue") or 0.0)
+            current_expiry = (expiry if (expiry and expiry in expiry_dates) else None) or (expiry_dates[0] if expiry_dates else None)
 
             filtered_rows = []
             for row in data_rows:
@@ -329,6 +334,7 @@ def fetch_nse_option_chain(symbol: str) -> Optional[Dict[str, Any]]:
             data_rows = filtered_rows if filtered_rows else data_rows
 
             strikes_data = []
+            full_rows: List[Dict[str, Any]] = []
             total_ce_oi = 0
             total_pe_oi = 0
             max_ce_oi = -1
@@ -341,15 +347,31 @@ def fetch_nse_option_chain(symbol: str) -> Optional[Dict[str, Any]]:
 
             for row in data_rows:
                 strike = float(row.get("strikePrice", 0.0))
-                ce = row.get("CE", {})
-                pe = row.get("PE", {})
-                ce_oi = int(ce.get("openInterest", 0))
-                pe_oi = int(pe.get("openInterest", 0))
+                ce = row.get("CE", {}) or {}
+                pe = row.get("PE", {}) or {}
+                ce_oi = int(ce.get("openInterest", 0) or 0)
+                pe_oi = int(pe.get("openInterest", 0) or 0)
                 ce_change = int(ce.get("changeinOpenInterest", 0) or ce.get("pchangeinOpenInterest", 0) or 0)
                 pe_change = int(pe.get("changeinOpenInterest", 0) or pe.get("pchangeinOpenInterest", 0) or 0)
 
                 if strike > 0:
                     strikes_data.append((strike, ce_oi, pe_oi))
+                    if include_chain:
+                        full_rows.append({
+                            "strike": strike,
+                            "ce_ltp": float(ce.get("lastPrice") or 0.0),
+                            "ce_oi": ce_oi,
+                            "ce_chg_oi": ce_change,
+                            "ce_iv": float(ce.get("impliedVolatility") or 0.0),
+                            "ce_bid": float(ce.get("bidprice") or 0.0),
+                            "ce_ask": float(ce.get("askPrice") or 0.0),
+                            "pe_ltp": float(pe.get("lastPrice") or 0.0),
+                            "pe_oi": pe_oi,
+                            "pe_chg_oi": pe_change,
+                            "pe_iv": float(pe.get("impliedVolatility") or 0.0),
+                            "pe_bid": float(pe.get("bidprice") or 0.0),
+                            "pe_ask": float(pe.get("askPrice") or 0.0),
+                        })
                     total_ce_oi += ce_oi
                     total_pe_oi += pe_oi
                     total_ce_change_oi += ce_change
@@ -367,7 +389,7 @@ def fetch_nse_option_chain(symbol: str) -> Optional[Dict[str, Any]]:
 
             pcr = round(total_pe_oi / max(1, total_ce_oi), 2)
             net_oi_change = total_pe_change_oi - total_ce_change_oi
-            
+
             if total_ce_change_oi < 0 and total_pe_change_oi >= 0:
                 net_oi_bias = "CALL_UNWINDING_SHORT_COVERING"
             elif total_pe_change_oi > total_ce_change_oi * 1.5 and total_pe_change_oi > 0:
@@ -381,8 +403,6 @@ def fetch_nse_option_chain(symbol: str) -> Optional[Dict[str, Any]]:
             else:
                 net_oi_bias = "NEUTRAL_OI_CHANGE"
 
-            # Vectorized / In-Memory Max Pain Calculation
-            # Max Pain = Strike K that minimizes total payout across all Call and Put writers
             candidate_strikes = [s[0] for s in strikes_data]
             min_loss = float("inf")
             max_pain_strike = candidate_strikes[0]
@@ -396,8 +416,11 @@ def fetch_nse_option_chain(symbol: str) -> Optional[Dict[str, Any]]:
                     min_loss = loss_k
                     max_pain_strike = k
 
-            result = {
+            result: Dict[str, Any] = {
+                "symbol": clean_sym,
+                "spot_price": round(spot_price, 2) if spot_price > 0 else None,
                 "expiry_date": current_expiry,
+                "expiries": expiry_dates[:6],
                 "pcr": pcr,
                 "max_pain_strike": max_pain_strike,
                 "major_support_strike": sup_strike,
@@ -408,10 +431,19 @@ def fetch_nse_option_chain(symbol: str) -> Optional[Dict[str, Any]]:
                 "total_put_change_oi": total_pe_change_oi,
                 "net_oi_change": net_oi_change,
                 "net_oi_bias": net_oi_bias,
-                "source": "NSE_OFFICIAL_OPTION_CHAIN"
+                "source": "NSE_OFFICIAL_OPTION_CHAIN",
             }
+            if include_chain and full_rows:
+                full_rows.sort(key=lambda r: r["strike"])
+                if spot_price > 0 and len(full_rows) > 25:
+                    atm_idx = min(range(len(full_rows)), key=lambda i: abs(full_rows[i]["strike"] - spot_price))
+                    lo = max(0, atm_idx - 12)
+                    hi = min(len(full_rows), atm_idx + 13)
+                    full_rows = full_rows[lo:hi]
+                result["chain"] = full_rows
 
-            _OPTION_CHAIN_CACHE[clean_sym] = {"data": result, "timestamp": now}
+            if not include_chain:
+                _OPTION_CHAIN_CACHE[cache_key] = {"data": result, "timestamp": now}
             return result
         except Exception as e:
             logger.debug(f"Direct NSE option chain query skipped/unavailable for {clean_sym}: {e}")

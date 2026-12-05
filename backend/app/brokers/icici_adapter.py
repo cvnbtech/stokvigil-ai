@@ -217,3 +217,113 @@ class IciciBrokerAdapter(BaseBrokerAdapter):
             finally:
                 self._breeze_ws = None
                 self._subscribed_codes = set()
+
+    def _init_breeze(self, decrypted_creds: Dict[str, str]):
+        app_key = (settings.ICICI_MASTER_APP_KEY or decrypted_creds.get("app_key") or "").strip().strip('"').strip("'")
+        secret_key = (settings.ICICI_MASTER_SECRET_KEY or decrypted_creds.get("secret_key") or "").strip().strip('"').strip("'")
+        session_token = (decrypted_creds.get("session_token") or "").strip().strip('"').strip("'")
+        if not app_key or not secret_key or not session_token:
+            return None
+        from breeze_connect import BreezeConnect
+        breeze = BreezeConnect(api_key=app_key)
+        breeze.generate_session(api_secret=secret_key, session_token=session_token)
+        return breeze
+
+    def get_order_status(self, decrypted_creds: Dict[str, str], broker_order_id: str) -> Dict[str, Any]:
+        try:
+            breeze = self._init_breeze(decrypted_creds)
+            if not breeze:
+                return {"status": "error", "message": "Missing ICICI credentials."}
+            res = breeze.get_order_detail(exchange_code="NSE", order_id=broker_order_id)
+            return {"status": "success", "broker": self.broker_id, "raw_response": res}
+        except Exception as e:
+            return {"status": "error", "broker": self.broker_id, "message": str(e)}
+
+    def fetch_order_book(self, decrypted_creds: Dict[str, str]) -> List[Dict[str, Any]]:
+        try:
+            breeze = self._init_breeze(decrypted_creds)
+            if not breeze:
+                return []
+            today_iso = date.today().strftime("%Y-%m-%dT00:00:00.000Z")
+            res = breeze.get_order_list(exchange_code="NSE", from_date=today_iso, to_date=today_iso)
+            rows = res.get("Success", []) if isinstance(res, dict) else []
+            return rows if isinstance(rows, list) else []
+        except Exception as e:
+            logger.debug(f"ICICI order book fetch note: {e}")
+            return []
+
+    def modify_order(
+        self,
+        decrypted_creds: Dict[str, str],
+        broker_order_id: str,
+        order_params: Dict[str, Any]
+    ) -> Dict[str, Any]:
+        req_ot = str(order_params.get("order_type", "limit")).upper()
+        if req_ot in ["SL-M", "STOPLOSS_MARKET", "STOP_LOSS_MARKET"]:
+            raise ValueError("SEBI COMPLIANCE VIOLATION: Stop-Loss Market (SL-M) orders are prohibited. Use SL-L.")
+        try:
+            breeze = self._init_breeze(decrypted_creds)
+            if not breeze:
+                return {"status": "error", "message": "Missing ICICI credentials."}
+            res = breeze.modify_order(
+                order_id=broker_order_id,
+                exchange_code=order_params.get("exchange_code", "NSE"),
+                order_type=order_params.get("order_type", "stoploss"),
+                stoploss=str(order_params.get("stoploss", "0")),
+                quantity=str(order_params.get("quantity", "1")),
+                price=str(order_params.get("price", "0")),
+                validity=order_params.get("validity", "day"),
+            )
+            return {"status": "success", "broker": self.broker_id, "order_id": broker_order_id, "raw_response": res}
+        except Exception as e:
+            return {"status": "error", "broker": self.broker_id, "message": str(e)}
+
+    def cancel_order(self, decrypted_creds: Dict[str, str], broker_order_id: str) -> Dict[str, Any]:
+        try:
+            breeze = self._init_breeze(decrypted_creds)
+            if not breeze:
+                return {"status": "error", "message": "Missing ICICI credentials."}
+            res = breeze.cancel_order(exchange_code="NSE", order_id=broker_order_id)
+            return {"status": "success", "broker": self.broker_id, "order_id": broker_order_id, "raw_response": res}
+        except Exception as e:
+            return {"status": "error", "broker": self.broker_id, "message": str(e)}
+
+    def fetch_quote_depth(self, decrypted_creds: Dict[str, str], symbol: str, exchange: str = "NSE") -> Optional[Dict[str, Any]]:
+        try:
+            breeze = self._init_breeze(decrypted_creds)
+            if not breeze:
+                return None
+            clean_s = symbol.replace(".NS", "").replace(".BO", "").strip().upper()
+            res = breeze.get_quotes(stock_code=clean_s, exchange_code=exchange.upper(), product_type="cash")
+            rows = res.get("Success", []) if isinstance(res, dict) else []
+            if not rows or not isinstance(rows, list):
+                return None
+            q = rows[0]
+            ltp = float(q.get("ltp") or 0.0)
+            if ltp <= 0:
+                return None
+            best_bid = float(q.get("best_bid_price") or 0.0)
+            best_ask = float(q.get("best_offer_price") or q.get("best_ask_price") or 0.0)
+            best_bid_qty = int(float(q.get("best_bid_quantity") or 0))
+            best_ask_qty = int(float(q.get("best_offer_quantity") or q.get("best_ask_quantity") or 0))
+            vol = float(q.get("total_quantity_traded") or 0.0)
+            spread_pct = round(((best_ask - best_bid) / ltp) * 100.0, 3) if (best_bid > 0 and best_ask > 0 and best_ask >= best_bid) else None
+            return {
+                "symbol": clean_s,
+                "exchange": exchange.upper(),
+                "price": round(ltp, 2),
+                "day_high": float(q.get("high") or ltp),
+                "day_low": float(q.get("low") or ltp),
+                "prev_close": float(q.get("previous_close") or ltp),
+                "volume": int(vol),
+                "turnover_cr": round((ltp * vol) / 1e7, 2) if vol > 0 else None,
+                "best_bid": best_bid if best_bid > 0 else None,
+                "best_ask": best_ask if best_ask > 0 else None,
+                "bid_ask_spread_pct": spread_pct,
+                "bids": [{"price": best_bid, "quantity": best_bid_qty, "orders": 1}] if best_bid > 0 else [],
+                "asks": [{"price": best_ask, "quantity": best_ask_qty, "orders": 1}] if best_ask > 0 else [],
+                "depth_source": "ICICI_BREEZE_L1",
+            }
+        except Exception as e:
+            logger.debug(f"ICICI quote depth note for {symbol}: {e}")
+            return None

@@ -81,3 +81,16 @@ async def test_dynamic_subscription_update():
     assert item["price"] == 3955.0
 
     tick_broadcaster.unregister(sub_id)
+
+
+def test_tick_broadcaster_incremental_add_remove():
+    """TickBroadcaster add_symbols and remove_symbols update filters without reconnect."""
+    sub_id, q = tick_broadcaster.register({"RELIANCE"})
+    tick_broadcaster.add_symbols(sub_id, {"TCS"})
+    tick_broadcaster.broadcast_tick("TCS", {"price": 4100.0})
+    assert q.get_nowait()["symbol"] == "TCS"
+
+    tick_broadcaster.remove_symbols(sub_id, {"TCS"})
+    tick_broadcaster.broadcast_tick("TCS", {"price": 4105.0})
+    assert q.empty()
+    tick_broadcaster.unregister(sub_id)

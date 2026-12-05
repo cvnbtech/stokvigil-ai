@@ -17,8 +17,31 @@ from urllib3.util.retry import Retry
 import pandas as pd
 import yfinance as yf
 
+try:
+    import orjson
+except ImportError:
+    orjson = None
+
+
+def _fast_dumps(obj: Any) -> str:
+    """Fast C-level JSON serialization for SSE/WS tick frames with stdlib fallback."""
+    if orjson is not None:
+        try:
+            return orjson.dumps(obj, option=orjson.OPT_NON_STR_KEYS).decode("utf-8")
+        except TypeError:
+            pass
+    return json.dumps(obj, separators=(",", ":"))
+
+
+def _fast_loads(raw: str) -> Any:
+    """Fast C-level JSON deserialization with stdlib fallback."""
+    if orjson is not None:
+        return orjson.loads(raw)
+    return json.loads(raw)
+
 from app.core.rate_limiter import check_rate_limit
-from app.core.dependencies import is_indian_market_open
+from app.core.dependencies import is_indian_market_open, get_supabase
+from app.auth import get_optional_user_id
 from app.market_cache import market_cache
 from app.engine.tick_broadcaster import tick_broadcaster
 from app.engine.deterministic import compute_tactical_levels
@@ -71,10 +94,22 @@ _STOCK_QUOTE_EXECUTOR = concurrent.futures.ThreadPoolExecutor(
 )
 
 
+def _get_quote_executor() -> concurrent.futures.ThreadPoolExecutor:
+    """Returns an active ThreadPoolExecutor, recreating it if previously shut down."""
+    global _STOCK_QUOTE_EXECUTOR
+    if _STOCK_QUOTE_EXECUTOR is None or getattr(_STOCK_QUOTE_EXECUTOR, "_shutdown", False):
+        _STOCK_QUOTE_EXECUTOR = concurrent.futures.ThreadPoolExecutor(
+            max_workers=20,
+            thread_name_prefix="stokvigil_quote_worker"
+        )
+    return _STOCK_QUOTE_EXECUTOR
+
+
 def shutdown_quote_executor():
     """Gracefully drains and terminates the persistent quote worker pool."""
     try:
-        _STOCK_QUOTE_EXECUTOR.shutdown(wait=False, cancel_futures=True)
+        if _STOCK_QUOTE_EXECUTOR is not None:
+            _STOCK_QUOTE_EXECUTOR.shutdown(wait=False, cancel_futures=True)
     except Exception as e:
         logger.debug(f"Note on shutting down quote executor: {e}")
 
@@ -179,6 +214,40 @@ def _fetch_single_stock_quote(sym: str) -> Optional[Dict[str, Any]]:
                     "is_realtime": bool(cached_stock.get("is_realtime", False)) if cached_stock else False,
                     "disclaimer": "Mathematical volatility benchmarks (1.5x / 2.5x ATR). Not an advisory target or price promise."
                 }
+
+    # Step 1.5: Authorized Broker L1/L2 Market Data Provider (ICICI Breeze / Dhan HQ) when session is active
+    try:
+        from app.config import settings
+        if str(getattr(settings, "MARKET_DATA_PROVIDER", "broker")).lower() in ("broker", "truedata") and settings.ENVIRONMENT != "test":
+            from app.engine.market_data_provider import market_data_provider
+            exch_pref = "BSE" if is_explicit_bse else "NSE"
+            broker_depth = market_data_provider.broker_provider.fetch_quote_with_depth(clean_sym, exchange=exch_pref)
+            if broker_depth and broker_depth.get("price") and float(broker_depth["price"]) > 0:
+                bp = float(broker_depth["price"])
+                prev_c = float(broker_depth.get("prev_close") or bp)
+                b_chg = round(((bp - prev_c) / prev_c) * 100, 2) if prev_c > 0 else 0.0
+                return {
+                    "symbol": clean_sym,
+                    "full_symbol": f"{clean_sym}.BO" if exch_pref == "BSE" else f"{clean_sym}.NS",
+                    "clean_symbol": clean_sym,
+                    "name": f"{clean_sym} ({exch_pref})",
+                    "exchange": exch_pref,
+                    "price": round(bp, 2),
+                    "change_pct": b_chg,
+                    "is_positive": b_chg >= 0,
+                    "day_high": broker_depth.get("day_high"),
+                    "day_low": broker_depth.get("day_low"),
+                    "best_bid": broker_depth.get("best_bid"),
+                    "best_ask": broker_depth.get("best_ask"),
+                    "bid_ask_spread_pct": broker_depth.get("bid_ask_spread_pct"),
+                    "turnover_cr": broker_depth.get("turnover_cr"),
+                    "data_source_mode": "REALTIME_BROKER_FEED",
+                    "is_realtime": True,
+                    "depth_source": broker_depth.get("depth_source"),
+                    "disclaimer": "Mathematical volatility benchmarks (1.5x / 2.5x ATR). Not an advisory target or price promise.",
+                }
+    except Exception as mdp_err:
+        logger.debug(f"Authorized broker depth fallback note for {clean_sym}: {mdp_err}")
 
     # Step 2: Fetch via Yahoo Finance Chart API with pooled Keep-Alive session & dual-host fallbacks
     for suffix, exch in candidate_suffixes:
@@ -765,7 +834,11 @@ async def stream_stock_ticks(
         raw_symbols = [s.strip().upper() for s in symbols.split(",") if s.strip()]
         requested_symbols = {s for s in raw_symbols if STOCK_SYMBOL_REGEX.match(s)}
 
-    sub_id, q = tick_broadcaster.register(requested_symbols)
+    try:
+        active_loop = asyncio.get_running_loop()
+    except RuntimeError:
+        active_loop = None
+    sub_id, q = tick_broadcaster.register(requested_symbols, loop=active_loop)
 
     async def event_generator():
         try:
@@ -814,14 +887,14 @@ async def stream_stock_ticks(
                     initial_snapshots.append(cached_data)
 
             if initial_snapshots:
-                yield f"event: snapshot\ndata: {json.dumps(initial_snapshots)}\n\n"
+                yield f"event: snapshot\ndata: {_fast_dumps(initial_snapshots)}\n\n"
 
             # 2. Main event loop: stream incoming ticks with 15s heartbeat
             last_heartbeat = time.time()
             while True:
                 try:
                     tick_data = await asyncio.wait_for(q.get(), timeout=2.0)
-                    yield f"event: tick\ndata: {json.dumps(tick_data)}\n\n"
+                    yield f"event: tick\ndata: {_fast_dumps(tick_data)}\n\n"
                 except asyncio.TimeoutError:
                     now = time.time()
                     if (now - last_heartbeat) >= 15.0:
@@ -850,15 +923,17 @@ async def websocket_quotes_endpoint(websocket: WebSocket):
     Supports dynamic subscription changes via JSON frames:
     - {"action": "subscribe", "symbols": ["RELIANCE", "TCS"]}
     - {"action": "unsubscribe", "symbols": ["TCS"]}
+    - {"action": "ping"}
     """
     await websocket.accept()
-    sub_id, q = await asyncio.to_thread(tick_broadcaster.register, set())
+    active_loop = asyncio.get_running_loop()
+    sub_id, q = tick_broadcaster.register(set(), loop=active_loop)
 
     async def sender():
         try:
             while True:
                 tick_data = await q.get()
-                await websocket.send_text(json.dumps({"event": "tick", "data": tick_data}))
+                await websocket.send_text(_fast_dumps({"event": "tick", "data": tick_data}))
         except (asyncio.CancelledError, Exception):
             pass
 
@@ -868,11 +943,17 @@ async def websocket_quotes_endpoint(websocket: WebSocket):
         while True:
             text = await websocket.receive_text()
             try:
-                msg = json.loads(text)
+                msg = _fast_loads(text)
                 action = msg.get("action")
                 symbols = msg.get("symbols", [])
-                if action == "subscribe" and isinstance(symbols, list):
-                    norm = {s.strip().upper() for s in symbols if isinstance(s, str)}
+                if action == "ping":
+                    await websocket.send_text(_fast_dumps({"event": "pong", "timestamp": time.time()}))
+                elif action == "unsubscribe" and isinstance(symbols, list):
+                    norm = {s.strip().upper() for s in symbols if isinstance(s, str) and s.strip()}
+                    if norm:
+                        tick_broadcaster.remove_symbols(sub_id, norm)
+                elif action == "subscribe" and isinstance(symbols, list):
+                    norm = {s.strip().upper() for s in symbols if isinstance(s, str) and s.strip()}
                     tick_broadcaster.update_subscription(sub_id, norm)
                     # Send instant snapshot
                     for sym in norm:
@@ -881,15 +962,20 @@ async def websocket_quotes_endpoint(websocket: WebSocket):
                         if pack:
                             p = pack.get("current_price")
                             if p and float(p) > 0:
-                                await websocket.send_text(json.dumps({
+                                tech_ws = pack.get("technicals") or {}
+                                await websocket.send_text(_fast_dumps({
                                     "event": "tick",
                                     "data": {
                                         "symbol": clean_s,
                                         "price": round(float(p), 2),
-                                        "change_pct": pack.get("technicals", {}).get("change_pct", 0.0),
-                                        "is_positive": pack.get("technicals", {}).get("change_pct", 0.0) >= 0,
+                                        "change_pct": tech_ws.get("change_pct", 0.0),
+                                        "is_positive": tech_ws.get("change_pct", 0.0) >= 0,
                                         "day_high": pack.get("day_high"),
                                         "day_low": pack.get("day_low"),
+                                        "best_bid": tech_ws.get("best_bid") or pack.get("best_bid"),
+                                        "best_ask": tech_ws.get("best_ask") or pack.get("best_ask"),
+                                        "bid_ask_spread_pct": tech_ws.get("bid_ask_spread_pct") or pack.get("bid_ask_spread_pct"),
+                                        "is_realtime": bool(pack.get("is_realtime")),
                                         "timestamp": time.time()
                                     }
                                 }))
@@ -941,7 +1027,10 @@ def get_batch_stock_quotes(symbols: str = Query(..., description="Comma-separate
             missing_symbols.append(sym)
 
     if missing_symbols:
-        future_to_sym = {_STOCK_QUOTE_EXECUTOR.submit(_fetch_single_stock_quote, sym): sym for sym in missing_symbols}
+        # Hydrate any missing symbols from Tier-2 UNLOGGED market_memory_cache in a single batch
+        market_cache.sync_hydrate_symbols_from_db(missing_symbols, max_age_seconds=900)
+        executor = _get_quote_executor()
+        future_to_sym = {executor.submit(_fetch_single_stock_quote, sym): sym for sym in missing_symbols}
         for future in concurrent.futures.as_completed(future_to_sym):
                 sym = future_to_sym[future]
                 try:
@@ -1037,6 +1126,65 @@ def get_batch_stock_quotes(symbols: str = Query(..., description="Comma-separate
                 q_dict["overnight_risk"] = ovn_risk
 
     return {"quotes": results}
+
+
+@router.get("/api/stocks/{symbol}/depth", dependencies=[Depends(check_rate_limit)])
+def get_stock_quote_depth(
+    symbol: str = Path(..., description="Stock symbol (e.g. RELIANCE, TCS)"),
+    exchange: str = Query("NSE", description="Exchange code (NSE or BSE)"),
+    auth_user_id: Optional[str] = Depends(get_optional_user_id),
+    db: Any = Depends(get_supabase),
+):
+    """
+    Returns L1/5-level DOM Bid/Ask market depth using the active authorized broker adapter
+    (ICICI Breeze, Dhan HQ, or Angel One). Zero-Default Policy: never synthesizes fake bid/ask queues.
+    """
+    clean_sym = symbol.replace(".NS", "").replace(".BO", "").strip().upper()
+    exch = "BSE" if (exchange.upper() == "BSE" or symbol.upper().endswith(".BO") or (clean_sym.isdigit() and len(clean_sym) == 6)) else "NSE"
+
+    decrypted_creds: Optional[Dict[str, str]] = None
+    if auth_user_id and db is not None:
+        try:
+            cred_res = db.table("user_credentials").select(
+                "broker_id, encrypted_session_token, encrypted_app_key"
+            ).eq("user_id", auth_user_id).execute()
+            rows = getattr(cred_res, "data", None) or []
+            if rows:
+                from app.vault import vault
+                row = rows[0]
+                raw_tok = row.get("encrypted_session_token")
+                raw_app = row.get("encrypted_app_key")
+                tok = (vault.decrypt(raw_tok) if raw_tok else "").strip()
+                dec_app = (vault.decrypt(raw_app) if raw_app else "").strip()
+                if tok:
+                    decrypted_creds = {
+                        "broker_id": row.get("broker_id") or "icici",
+                        "session_token": tok,
+                        "access_token": tok,
+                        "app_key": dec_app or (getattr(settings, "ICICI_MASTER_APP_KEY", None) or ""),
+                        "secret_key": getattr(settings, "ICICI_MASTER_SECRET_KEY", None) or "",
+                        "client_id": dec_app,
+                        "client_code": dec_app,
+                        "api_key": dec_app,
+                    }
+        except Exception as cred_err:
+            logger.debug(f"Depth credential lookup note: {cred_err}")
+
+    from app.engine.market_data_provider import market_data_provider
+    depth = market_data_provider.broker_provider.fetch_quote_with_depth(
+        clean_sym, exchange=exch, decrypted_creds=decrypted_creds
+    )
+    if depth and (depth.get("bids") or depth.get("asks") or depth.get("best_bid") or depth.get("best_ask")):
+        return {"status": "success", **depth}
+
+    return {
+        "status": "unavailable",
+        "symbol": clean_sym,
+        "exchange": exch,
+        "bids": [],
+        "asks": [],
+        "message": "Live L1/L2 Bid-Ask depth requires an active broker session during market hours.",
+    }
 
 
 @router.get("/api/stocks/{symbol}/analysis", dependencies=[Depends(check_rate_limit)])
@@ -1141,24 +1289,35 @@ def _parse_v8_chart_to_df(chart_data: Dict[str, Any]) -> pd.DataFrame:
 
 def _fetch_v8_candles_df(clean_sym: str, interval: str, period: str) -> Tuple[pd.DataFrame, Optional[str]]:
     """
-    Fetches OHLCV candlestick data directly from Yahoo Finance v8 chart API using persistent Keep-Alive
-    HTTP connection pooling (_QUOTE_HTTP_SESSION) with automatic host failover (query1 -> query2)
-    and dual-exchange suffix resolution (.NS / .BO).
-    Strictly avoids heavy, blocking yfinance dependencies.
+    Fetches OHLCV candlestick data directly from Yahoo Finance v8 chart API using persistent
+    HTTP/2-capable connection pooling (get_broker_http_client) with security_master primary exchange
+    short-circuiting and host failover (query1 -> query2).
     """
+    from app.brokers.http_pool import get_broker_http_client
+    from app.engine.security_master import resolve_security
+
     clean = clean_sym.strip().upper()
     if clean.endswith(".NS") or clean.endswith(".BO"):
         candidates = [clean]
     elif clean.isdigit():
         candidates = [f"{clean}.BO", f"{clean}.NS"]
     else:
-        candidates = [f"{clean}.NS", f"{clean}.BO"]
+        meta = resolve_security(clean)
+        primary_exch = (meta.get("exchange") or "NSE").upper()
+        candidates = [f"{clean}.BO", f"{clean}.NS"] if primary_exch == "BSE" else [f"{clean}.NS", f"{clean}.BO"]
+
+    http_client = get_broker_http_client()
+    headers = {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+        "Accept": "application/json, text/plain, */*",
+        "Referer": "https://finance.yahoo.com/",
+    }
 
     for target_sym in candidates:
         for host in ["query1.finance.yahoo.com", "query2.finance.yahoo.com"]:
             try:
                 url = f"https://{host}/v8/finance/chart/{target_sym}?range={period}&interval={interval}"
-                res = _QUOTE_HTTP_SESSION.get(url, timeout=3.5)
+                res = http_client.get(url, headers=headers, timeout=3.0)
                 if res.status_code == 404:
                     # Symbol not found on this exchange, avoid trying query2
                     break

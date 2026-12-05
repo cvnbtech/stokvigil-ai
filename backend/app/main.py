@@ -4,6 +4,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi.responses import RedirectResponse
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 
 from app.config import settings
 from app.db_pool import init_db_pool, close_db_pool, get_db_pool
@@ -21,6 +22,7 @@ from app.routers import (
     market as market_router,
     auth as auth_router,
     cron as cron_router,
+    rules as rules_router,
 )
 
 logging.basicConfig(level=logging.INFO)
@@ -41,14 +43,46 @@ async def lifespan(app: FastAPI):
     Eliminates deprecated on_event handlers in compliance with Starlette lifespan protocol.
     """
     await init_db_pool()
+    try:
+        from app.engine.tick_broadcaster import tick_broadcaster
+        tick_broadcaster.set_main_loop(asyncio.get_running_loop())
+    except Exception:
+        pass
+    try:
+        from app.engine.pg_tick_bus import pg_tick_bus
+        from app.engine.tick_broadcaster import tick_broadcaster
+        await pg_tick_bus.start(lambda sym, tick: tick_broadcaster.broadcast_tick(sym, tick, emit_pg=False))
+    except Exception as pg_err:
+        logger.debug(f"Note on PG tick bus startup: {pg_err}")
+    try:
+        from app.market_cache import market_cache
+        await asyncio.wait_for(market_cache.async_hydrate_all_from_db(max_age_seconds=900), timeout=3.0)
+    except Exception as hyd_err:
+        logger.debug(f"Note on cold-start cache hydration: {hyd_err}")
+    try:
+        if settings.ENVIRONMENT != "test" and settings.SUPABASE_URL and settings.SUPABASE_SERVICE_ROLE_KEY:
+            from app.engine.oms_trigger_index import oms_trigger_index
+            await asyncio.to_thread(oms_trigger_index.refresh_from_db, get_supabase())
+    except Exception:
+        pass
     start_telegram_worker()
     ticker_task = asyncio.create_task(ticker_manager.start())
     yield
     ticker_manager.stop()
     ticker_task.cancel()
+    try:
+        from app.engine.pg_tick_bus import pg_tick_bus
+        await pg_tick_bus.stop()
+    except Exception:
+        pass
     await stop_telegram_worker()
     await close_db_pool()
     await close_telegram_client()
+    try:
+        from app.brokers.http_pool import close_broker_http_client
+        close_broker_http_client()
+    except Exception:
+        pass
     try:
         from app.routers.stocks import shutdown_quote_executor
         shutdown_quote_executor()
@@ -80,7 +114,8 @@ async def add_security_headers(request: Request, call_next):
         response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
     return response
 
-# CORS Setup - Whitelisted Origins
+# Compression & CORS Setup - Whitelisted Origins
+app.add_middleware(GZipMiddleware, minimum_size=1024)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.allowed_origins_list,
@@ -95,6 +130,7 @@ app.include_router(orders_router.router)
 app.include_router(stocks_router.router)
 app.include_router(market_router.router)
 app.include_router(cron_router.router)
+app.include_router(rules_router.router)
 
 
 # ==========================================

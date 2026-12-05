@@ -1,4 +1,5 @@
 import asyncio
+import concurrent.futures
 import logging
 import time
 from collections import defaultdict
@@ -21,6 +22,30 @@ logger = logging.getLogger("stokvigil.engine.ticker_stream")
 
 # Hysteresis Latch TTL: 15 minutes (900 seconds) to prevent alert flooding on tick oscillation
 _BREACH_LATCH_TTL_SECONDS: float = 900.0
+# Non-blocking worker pool for matched OMS triggers / trailing SL-L modifications
+_OMS_ASYNC_EXECUTOR = concurrent.futures.ThreadPoolExecutor(
+    max_workers=4,
+    thread_name_prefix="stokvigil_oms_trigger"
+)
+
+
+def _dispatch_matched_oms_actions(symbol: str, ltp: float, atr_val: float, run_trail: bool, run_paper: bool) -> None:
+    """Runs matched OMS DB/broker mutations off the broker WebSocket callback thread."""
+    try:
+        from app.core.dependencies import get_supabase
+        from app.engine.oms_trailing_engine import evaluate_trailing_sl_ratchets
+        from app.engine.tick_strategy_evaluator import evaluate_paper_triggers_on_tick
+        from app.engine.oms_trigger_index import oms_trigger_index
+
+        db_cli = get_supabase()
+        if run_trail and atr_val > 0:
+            evaluate_trailing_sl_ratchets(db_cli, symbol, ltp, atr_val)
+        if run_paper:
+            evaluate_paper_triggers_on_tick(db_cli, symbol, ltp)
+        # Keep in-memory index synchronized after state mutation
+        oms_trigger_index.refresh_from_db(db_cli)
+    except Exception as exc:
+        logger.debug(f"Async OMS trigger dispatch note for {symbol}: {exc}")
 
 
 class LiveTickerStreamManager:
@@ -42,6 +67,8 @@ class LiveTickerStreamManager:
         if cls._instance is None:
             cls._instance = super(LiveTickerStreamManager, cls).__new__(cls)
             cls._instance._is_running = False
+            cls._instance._is_stream_connected = False
+            cls._instance._last_connect_attempt_ts: float = 0.0
             cls._instance._active_broker_id: Optional[str] = None
             cls._instance._active_broker_adapter = None
             cls._instance._subscribed_symbols: Set[str] = set()
@@ -60,6 +87,7 @@ class LiveTickerStreamManager:
         """Telemetry diagnostics for WebSocket stream health."""
         return {
             "is_running": self._is_running,
+            "is_stream_connected": self._is_stream_connected,
             "broker": self._active_broker_id,
             "subscribed_symbols_count": len(self._subscribed_symbols),
             "tracked_users_count": len(self._user_holdings_map),
@@ -219,6 +247,26 @@ class LiveTickerStreamManager:
 
                 # 3. Real-Time Breach Evaluation
                 self._evaluate_tick_breach(clean_sym, ltp, high, low, vol)
+
+                # 4. O(1) RAM OMS Trigger & Trailing SL-L Check (Zero Sync DB I/O on WS thread)
+                if settings.ENVIRONMENT != "test" and settings.SUPABASE_URL and settings.SUPABASE_SERVICE_ROLE_KEY:
+                    try:
+                        from app.engine.oms_trigger_index import oms_trigger_index
+
+                        pack = market_cache.get_stock(clean_sym) or {}
+                        atr_val = float((pack.get("technicals") or {}).get("atr_14") or 0.0)
+                        flags = oms_trigger_index.evaluate_candidates(clean_sym, float(ltp), atr=atr_val)
+                        if flags.get("trailing_ratchet") or flags.get("paper_trigger"):
+                            _OMS_ASYNC_EXECUTOR.submit(
+                                _dispatch_matched_oms_actions,
+                                clean_sym,
+                                float(ltp),
+                                atr_val,
+                                bool(flags.get("trailing_ratchet")),
+                                bool(flags.get("paper_trigger")),
+                            )
+                    except Exception:
+                        pass
 
         except Exception as e:
             logger.error(f"Error processing live tick packet: {e}")
@@ -517,16 +565,22 @@ class LiveTickerStreamManager:
         except Exception as exec_err:
             logger.error(f"Error in breach workflow execution for {symbol}: {exec_err}")
 
-    async def start(self) -> bool:
+    async def start(self, force_reconnect: bool = False) -> bool:
         """
-        Starts the persistent broker WebSocket feed on application launch.
+        Starts the persistent broker WebSocket feed on application launch or credential refresh.
         Authenticates via server Master Credentials or today's active session.
-        ZERO-DEFAULT: Enters graceful standby mode if exchange is closed or credentials absent.
+        ZERO-DEFAULT: Enters graceful standby mode if exchange is closed or credentials absent,
+        while remaining re-entrant once a user saves a valid session token.
         """
-        if self._is_running:
+        if self._is_stream_connected and not force_reconnect:
             return True
 
-        self._loop = asyncio.get_event_loop()
+        now = time.time()
+        if not force_reconnect and (now - getattr(self, "_last_connect_attempt_ts", 0.0)) < 10.0:
+            return self._is_stream_connected
+        self._last_connect_attempt_ts = now
+
+        self._loop = asyncio.get_running_loop()
 
         # Gather tracked symbols across user watchlists to pre-populate stream
         all_symbols = set()
@@ -538,63 +592,95 @@ class LiveTickerStreamManager:
         except Exception as sym_err:
             logger.debug(f"Note on fetching initial symbols: {sym_err}")
 
-        # Check for active broker credentials across today's sessions or master settings
-        adapter = get_broker("icici")
-        self._active_broker_adapter = adapter
-        self._active_broker_id = "icici"
+        # Include dynamically registered portfolio/watchlist symbols
+        all_symbols.update(self._symbol_to_users_map.keys())
+        symbols_list = list(all_symbols)
 
-        active_creds = None
+        # Check for active broker credentials across today's sessions (with multi-user failover)
+        candidate_creds = []
         try:
             from app.db_pool import fetch_all
             today_str = str(date.today())
-            cred_rows = await fetch_all("SELECT * FROM user_credentials WHERE token_date = $1 ORDER BY updated_at DESC", today_str)
+            cred_rows = await fetch_all(
+                "SELECT broker_id, encrypted_session_token, encrypted_app_key "
+                "FROM user_credentials WHERE token_date = $1 ORDER BY updated_at DESC",
+                today_str,
+            )
+            if not cred_rows:
+                from app.config import settings as _cfg
+                if _cfg.SUPABASE_URL and _cfg.SUPABASE_SERVICE_ROLE_KEY and _cfg.ENVIRONMENT != "test":
+                    from app.core.dependencies import get_supabase
+                    sb = get_supabase()
+                    res = sb.table("user_credentials").select(
+                        "broker_id, encrypted_session_token, encrypted_app_key"
+                    ).eq("token_date", today_str).order("updated_at", desc=True).execute()
+                    cred_rows = getattr(res, "data", None) or []
+
             if cred_rows:
                 from app.vault import vault
                 for crow in cred_rows:
                     raw_tok = crow.get("encrypted_session_token")
-                    if raw_tok:
-                        session_tok = vault.decrypt(raw_tok)
-                        if session_tok:
-                            b_id = crow.get("broker_id") or "icici"
-                            active_adapter = get_broker(b_id)
-                            raw_app_key = crow.get("encrypted_app_key")
-                            decrypted_app_key = vault.decrypt(raw_app_key) if raw_app_key else ""
-                            active_creds = {
-                                "app_key": decrypted_app_key or settings.ICICI_MASTER_APP_KEY,
-                                "secret_key": settings.ICICI_MASTER_SECRET_KEY,
-                                "session_token": session_tok,
-                                "access_token": session_tok,
-                                "client_id": decrypted_app_key,
-                                "client_code": decrypted_app_key,
-                            }
-                            adapter = active_adapter
-                            self._active_broker_adapter = adapter
-                            self._active_broker_id = b_id
-                            break
+                    if not raw_tok:
+                        continue
+                    session_tok = vault.decrypt(raw_tok)
+                    if not session_tok:
+                        continue
+                    b_id = crow.get("broker_id") or "icici"
+                    raw_app_key = crow.get("encrypted_app_key")
+                    decrypted_app_key = vault.decrypt(raw_app_key) if raw_app_key else ""
+                    candidate_creds.append((
+                        b_id,
+                        {
+                            "app_key": decrypted_app_key or settings.ICICI_MASTER_APP_KEY,
+                            "secret_key": settings.ICICI_MASTER_SECRET_KEY,
+                            "session_token": session_tok,
+                            "access_token": session_tok,
+                            "client_id": decrypted_app_key,
+                            "client_code": decrypted_app_key,
+                        },
+                    ))
         except Exception as cred_err:
             logger.debug(f"Note on fetching active session for WebSocket stream: {cred_err}")
 
-        if not active_creds or not active_creds.get("session_token"):
+        if not candidate_creds:
+            self._active_broker_adapter = get_broker("icici")
+            self._active_broker_id = "icici"
             logger.info("ℹ️ No active broker session token found for today. LiveTickerStreamManager in Standby Mode (awaits morning user authentication).")
             self._is_running = True
+            self._is_stream_connected = False
             return False
 
-        symbols_list = list(all_symbols)
-        connected = adapter.start_ticker_stream(
-            decrypted_creds=active_creds,
-            symbols=symbols_list,
-            on_tick_callback=self.on_tick_received
-        )
+        for b_id, creds in candidate_creds:
+            adapter = get_broker(b_id)
+            try:
+                connected = adapter.start_ticker_stream(
+                    decrypted_creds=creds,
+                    symbols=symbols_list,
+                    on_tick_callback=self.on_tick_received
+                )
+            except Exception as conn_err:
+                logger.debug(f"Broker stream connection attempt failed for {b_id}: {conn_err}")
+                connected = False
 
-        if connected:
-            self._is_running = True
-            self._subscribed_symbols.update(symbols_list)
-            logger.info(f"🚀 LiveTickerStreamManager active with {len(symbols_list)} initial tracked symbols.")
+            if connected:
+                self._active_broker_adapter = adapter
+                self._active_broker_id = b_id
+                self._is_running = True
+                self._is_stream_connected = True
+                self._subscribed_symbols.update(symbols_list)
+                logger.info(f"🚀 LiveTickerStreamManager active ({b_id}) with {len(symbols_list)} initial tracked symbols.")
+                return True
+
+        logger.info("LiveTickerStreamManager entered Standby Mode (all credential stream attempts deferred).")
+        self._is_running = True
+        self._is_stream_connected = False
+        return False
+
+    async def ensure_connected(self) -> bool:
+        """Attempts to promote Standby Mode into an active live WebSocket feed."""
+        if self._is_stream_connected:
             return True
-        else:
-            logger.info("LiveTickerStreamManager entered Standby Mode.")
-            self._is_running = True
-            return False
+        return await self.start(force_reconnect=True)
 
     def stop(self) -> None:
         """Gracefully terminates broker WebSocket connection on application shutdown."""
@@ -605,6 +691,7 @@ class LiveTickerStreamManager:
             except Exception as e:
                 logger.debug(f"Note on stop_ticker_stream: {e}")
         self._is_running = False
+        self._is_stream_connected = False
         self._subscribed_symbols.clear()
         self._symbol_to_users_map.clear()
         self._user_holdings_map.clear()

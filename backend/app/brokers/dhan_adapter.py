@@ -1,33 +1,40 @@
-import logging
 import json
+import logging
+import threading
 import time
-import urllib.parse
-import urllib.request
 from datetime import date
-from typing import Dict, Any, List, Optional
-from app.config import settings
+from typing import Dict, Any, List, Optional, Callable
+
+import httpx
+
 from app.brokers.base import BaseBrokerAdapter
+from app.brokers.http_pool import get_broker_http_client
 
 logger = logging.getLogger("stokvigil.brokers.dhan")
 
 
 class DhanBrokerAdapter(BaseBrokerAdapter):
     """
-    Dhan HQ Developer API Broker Adapter.
-    Dhan provides a 100% free trading API with zero subscription fees for retail and algorithmic traders.
-    Documentation: https://dhanhq.co/docs/v2/
+    Dhan HQ Developer API Broker Adapter (v2).
+    Uses persistent HTTP/2 httpx connection pooling for sub-100ms REST order/depth routing
+    and supports DhanHQ WebSocket Feed v2 ticker streaming.
     """
     broker_id: str = "dhan"
     display_name: str = "Dhan HQ"
     is_active: bool = True
-    auth_type: str = "access_token"  # Dhan Personal Access Token (60-day or daily)
+    auth_type: str = "access_token"
 
     BASE_URL: str = "https://api.dhan.co/v2"
+    WS_URL: str = "wss://api-feed.dhan.co"
+
+    def __init__(self) -> None:
+        self._ws_active: bool = False
+        self._ws_thread: Optional[threading.Thread] = None
+        self._ws_stop_event = threading.Event()
+        self._on_tick_cb: Optional[Callable[[Any], None]] = None
+        self._subscribed_symbols: List[str] = []
 
     def get_login_url(self, redirect_uri: Optional[str] = None) -> str:
-        """
-        Returns Dhan login / token generation portal URL.
-        """
         return "https://login.dhan.co/"
 
     def save_credentials(
@@ -38,9 +45,6 @@ class DhanBrokerAdapter(BaseBrokerAdapter):
         session_token: str,
         **kwargs
     ) -> Dict[str, Any]:
-        """
-        Encrypts Dhan Client ID and Access Token and stores them in user_credentials.
-        """
         clean_token = session_token.strip()
         client_id = str(kwargs.get("client_id") or kwargs.get("dhan_client_id") or "").strip()
         today_str = str(date.today())
@@ -70,93 +74,80 @@ class DhanBrokerAdapter(BaseBrokerAdapter):
             "broker": self.broker_id
         }
 
-    def fetch_holdings(self, decrypted_creds: Dict[str, str]) -> List[Dict[str, Any]]:
-        """
-        Fetches holdings via Dhan HQ API: GET /v2/holdings
-        Normalizes into StokVigil institutional holding schema.
-        """
+    def _dhan_headers(self, decrypted_creds: Dict[str, str]) -> Dict[str, str]:
         access_token = (decrypted_creds.get("session_token") or decrypted_creds.get("access_token") or "").strip()
         client_id = (decrypted_creds.get("app_key") or decrypted_creds.get("client_id") or "").strip()
-
-        if not access_token:
-            logger.warning("Missing Dhan access token for holdings fetch.")
-            return []
-
-        url = f"{self.BASE_URL}/holdings"
-        headers = {
+        return {
             "access-token": access_token,
             "client-id": client_id,
             "Content-Type": "application/json",
-            "Accept": "application/json"
+            "Accept": "application/json",
         }
 
-        try:
-            req = urllib.request.Request(url, headers=headers, method="GET")
-            with urllib.request.urlopen(req, timeout=5.0) as resp:
-                if resp.status == 200:
-                    raw_data = json.loads(resp.read().decode("utf-8"))
-                    holdings_list = raw_data if isinstance(raw_data, list) else raw_data.get("data", [])
-                    
-                    normalized: List[Dict[str, Any]] = []
-                    for h in holdings_list:
-                        sym = str(h.get("tradingSymbol") or h.get("securityId") or "").strip().upper()
-                        if not sym:
-                            continue
-                        clean_s = sym.replace(".NS", "").replace(".BO", "").strip().upper()
-                        exch_seg = str(h.get("exchangeSegment", "NSE_EQ")).upper()
-                        exch = "BSE" if "BSE" in exch_seg or clean_s.isdigit() else "NSE"
-                        
-                        qty = float(h.get("totalQty") or h.get("quantity") or 0.0)
-                        avg_p = float(h.get("avgCostPrice") or h.get("averagePrice") or 0.0)
-                        curr_p = float(h.get("lastTradedPrice") or h.get("currentPrice") or 0.0)
-                        curr_val = qty * curr_p
-                        pnl = qty * (curr_p - avg_p) if avg_p > 0 else 0.0
-                        pnl_pct = round(((curr_p - avg_p) / avg_p) * 100.0, 2) if avg_p > 0 else 0.0
+    def fetch_holdings(self, decrypted_creds: Dict[str, str]) -> List[Dict[str, Any]]:
+        headers = self._dhan_headers(decrypted_creds)
+        if not headers["access-token"]:
+            logger.warning("Missing Dhan access token for holdings fetch.")
+            return []
 
-                        normalized.append({
-                            "symbol": clean_s,
-                            "clean_symbol": clean_s,
-                            "stock_code": clean_s,
-                            "exchange": exch,
-                            "quantity": qty,
-                            "average_price": avg_p,
-                            "current_price": curr_p,
-                            "current_value": curr_val,
-                            "pnl": round(pnl, 2),
-                            "pnl_percent": pnl_pct,
-                            "broker": self.broker_id
-                        })
-                    return normalized
+        try:
+            client = get_broker_http_client()
+            resp = client.get(f"{self.BASE_URL}/holdings", headers=headers)
+            if resp.status_code == 200:
+                raw_data = resp.json()
+                holdings_list = raw_data if isinstance(raw_data, list) else raw_data.get("data", [])
+                normalized: List[Dict[str, Any]] = []
+                for h in holdings_list:
+                    sym = str(h.get("tradingSymbol") or h.get("securityId") or "").strip().upper()
+                    if not sym:
+                        continue
+                    clean_s = sym.replace(".NS", "").replace(".BO", "").strip().upper()
+                    exch_seg = str(h.get("exchangeSegment", "NSE_EQ")).upper()
+                    exch = "BSE" if "BSE" in exch_seg or clean_s.isdigit() else "NSE"
+
+                    qty = float(h.get("totalQty") or h.get("quantity") or 0.0)
+                    avg_p = float(h.get("avgCostPrice") or h.get("averagePrice") or 0.0)
+                    curr_p = float(h.get("lastTradedPrice") or h.get("currentPrice") or 0.0)
+                    curr_val = qty * curr_p
+                    pnl = qty * (curr_p - avg_p) if avg_p > 0 else 0.0
+                    pnl_pct = round(((curr_p - avg_p) / avg_p) * 100.0, 2) if avg_p > 0 else 0.0
+
+                    normalized.append({
+                        "symbol": clean_s,
+                        "clean_symbol": clean_s,
+                        "stock_code": clean_s,
+                        "exchange": exch,
+                        "quantity": qty,
+                        "average_price": avg_p,
+                        "current_price": curr_p,
+                        "current_value": curr_val,
+                        "pnl": round(pnl, 2),
+                        "pnl_percent": pnl_pct,
+                        "broker": self.broker_id
+                    })
+                return normalized
         except Exception as e:
             logger.error(f"Error fetching Dhan holdings: {e}")
-            return []
+        return []
 
     def place_order(
         self,
         decrypted_creds: Dict[str, str],
         order_params: Dict[str, Any]
     ) -> Dict[str, Any]:
-        """
-        Translates standardized order parameters into Dhan HQ API: POST /v2/orders.
-        SEBI MANDATORY COMPLIANCE:
-        Strictly enforces LIMIT or STOP_LOSS_LIMIT orders.
-        Rejects SL-M (Stop Loss Market) per SEBI circular on Stop Loss Market Orders.
-        """
-        access_token = (decrypted_creds.get("session_token") or decrypted_creds.get("access_token") or "").strip()
-        client_id = (decrypted_creds.get("app_key") or decrypted_creds.get("client_id") or "").strip()
-
-        if not access_token:
+        headers = self._dhan_headers(decrypted_creds)
+        if not headers["access-token"]:
             return {"status": "error", "message": "Missing Dhan access token."}
 
         req_order_type = str(order_params.get("order_type", "LIMIT")).upper()
-        if req_order_type in ["SL-M", "STOP_LOSS_MARKET"]:
+        if req_order_type in ["SL-M", "STOP_LOSS_MARKET", "STOPLOSS_MARKET"]:
             raise ValueError(
                 "SEBI COMPLIANCE VIOLATION: Stop-Loss Market (SL-M) orders are banned by SEBI on equity & options. "
                 "You must specify a Limit Price using STOP_LOSS_LIMIT."
             )
 
         dhan_order_type = "LIMIT"
-        if req_order_type in ["STOP_LOSS", "SL", "STOPLOSS_LIMIT"]:
+        if req_order_type in ["STOP_LOSS", "SL", "SL-L", "STOPLOSS", "STOPLOSS_LIMIT"]:
             dhan_order_type = "STOP_LOSS"
         elif req_order_type == "MARKET":
             dhan_order_type = "MARKET"
@@ -164,53 +155,310 @@ class DhanBrokerAdapter(BaseBrokerAdapter):
         action = str(order_params.get("action", "BUY")).upper()
         trans_type = "BUY" if action == "BUY" else "SELL"
         exch_code = str(order_params.get("exchange_code", "NSE")).upper()
-        exchange_segment = "BSE_EQ" if exch_code == "BSE" else "NSE_EQ"
+        is_fno = exch_code in ("NFO", "NSE_FNO") or bool(order_params.get("strike") and order_params.get("option_type"))
+        if is_fno:
+            exchange_segment = "NSE_FNO"
+        elif exch_code == "BSE":
+            exchange_segment = "BSE_EQ"
+        else:
+            exchange_segment = "NSE_EQ"
         prod = str(order_params.get("product", "cash")).lower()
         product_type = "INTRADAY" if prod in ["intraday", "mis"] else "CNC"
 
+        sec_id = str(order_params.get("security_id") or "").strip()
+        if not sec_id:
+            try:
+                from app.engine.security_master import resolve_dhan_security_id
+                sec_id = resolve_dhan_security_id(
+                    str(order_params.get("stock_code", "")),
+                    exchange="NFO" if is_fno else exch_code,
+                    segment="FNO" if is_fno else "EQ",
+                    expiry=order_params.get("expiry"),
+                    strike=order_params.get("strike"),
+                    option_type=order_params.get("option_type"),
+                ) or ""
+            except Exception:
+                sec_id = ""
+        if not sec_id:
+            sec_id = str(order_params.get("stock_code", ""))
+
         dhan_payload = {
-            "dhanClientId": client_id,
+            "dhanClientId": headers["client-id"],
             "correlationId": str(order_params.get("correlation_id", f"stok_{int(time.time())}")),
             "transactionType": trans_type,
             "exchangeSegment": exchange_segment,
             "productType": product_type,
             "orderType": dhan_order_type,
             "validity": "DAY",
-            "securityId": str(order_params.get("security_id") or order_params.get("stock_code", "")),
+            "securityId": sec_id,
             "quantity": int(order_params.get("quantity", 1)),
             "price": float(order_params.get("price", 0.0)),
             "triggerPrice": float(order_params.get("stoploss", 0.0))
         }
 
-        url = f"{self.BASE_URL}/orders"
-        headers = {
-            "access-token": access_token,
-            "client-id": client_id,
-            "Content-Type": "application/json",
-            "Accept": "application/json"
-        }
-
         try:
-            req_data = json.dumps(dhan_payload).encode("utf-8")
-            req = urllib.request.Request(url, data=req_data, headers=headers, method="POST")
-            with urllib.request.urlopen(req, timeout=5.0) as resp:
-                resp_json = json.loads(resp.read().decode("utf-8"))
-                return {
-                    "status": "success",
-                    "broker": self.broker_id,
-                    "order_id": resp_json.get("orderId"),
-                    "order_status": resp_json.get("orderStatus", "TRANSIT"),
-                    "raw_response": resp_json
-                }
-        except urllib.error.HTTPError as http_err:
-            err_body = http_err.read().decode("utf-8") if http_err.fp else str(http_err)
-            logger.error(f"Dhan order placement HTTP error {http_err.code}: {err_body}")
+            client = get_broker_http_client()
+            resp = client.post(f"{self.BASE_URL}/orders", json=dhan_payload, headers=headers)
+            resp.raise_for_status()
+            resp_json = resp.json()
+            return {
+                "status": "success",
+                "broker": self.broker_id,
+                "order_id": resp_json.get("orderId"),
+                "order_status": resp_json.get("orderStatus", "TRANSIT"),
+                "raw_response": resp_json
+            }
+        except httpx.HTTPStatusError as http_err:
+            err_body = http_err.response.text if http_err.response is not None else str(http_err)
+            logger.error(f"Dhan order placement HTTP error {http_err.response.status_code}: {err_body}")
             return {
                 "status": "error",
                 "broker": self.broker_id,
-                "error_code": http_err.code,
+                "error_code": http_err.response.status_code,
                 "message": err_body
             }
         except Exception as e:
             logger.error(f"Dhan order placement failed: {e}")
             return {"status": "error", "broker": self.broker_id, "message": str(e)}
+
+    def fetch_order_book(self, decrypted_creds: Dict[str, str]) -> List[Dict[str, Any]]:
+        headers = self._dhan_headers(decrypted_creds)
+        if not headers["access-token"]:
+            return []
+        try:
+            client = get_broker_http_client()
+            resp = client.get(f"{self.BASE_URL}/orders", headers=headers)
+            resp.raise_for_status()
+            data = resp.json()
+            return data if isinstance(data, list) else data.get("data", [])
+        except Exception as e:
+            logger.debug(f"Dhan order book fetch note: {e}")
+            return []
+
+    def get_order_status(self, decrypted_creds: Dict[str, str], broker_order_id: str) -> Dict[str, Any]:
+        headers = self._dhan_headers(decrypted_creds)
+        if not headers["access-token"]:
+            return {"status": "error", "message": "Missing Dhan access token."}
+        try:
+            client = get_broker_http_client()
+            resp = client.get(f"{self.BASE_URL}/orders/{broker_order_id}", headers=headers)
+            resp.raise_for_status()
+            return {"status": "success", "broker": self.broker_id, "raw_response": resp.json()}
+        except Exception as e:
+            return {"status": "error", "broker": self.broker_id, "message": str(e)}
+
+    def modify_order(
+        self,
+        decrypted_creds: Dict[str, str],
+        broker_order_id: str,
+        order_params: Dict[str, Any]
+    ) -> Dict[str, Any]:
+        req_ot = str(order_params.get("order_type", "LIMIT")).upper()
+        if req_ot in ["SL-M", "STOP_LOSS_MARKET", "STOPLOSS_MARKET"]:
+            raise ValueError("SEBI COMPLIANCE VIOLATION: Stop-Loss Market (SL-M) orders are banned by SEBI.")
+        headers = self._dhan_headers(decrypted_creds)
+        if not headers["access-token"]:
+            return {"status": "error", "message": "Missing Dhan access token."}
+        dhan_ot = "STOP_LOSS" if req_ot in ["STOP_LOSS", "SL", "SL-L", "STOPLOSS", "STOPLOSS_LIMIT"] else "LIMIT"
+        payload = {
+            "dhanClientId": headers["client-id"],
+            "orderId": broker_order_id,
+            "orderType": dhan_ot,
+            "quantity": int(order_params.get("quantity", 1)),
+            "price": float(order_params.get("price", 0.0)),
+            "triggerPrice": float(order_params.get("stoploss", 0.0)),
+            "validity": "DAY",
+        }
+        try:
+            client = get_broker_http_client()
+            resp = client.put(f"{self.BASE_URL}/orders/{broker_order_id}", json=payload, headers=headers)
+            resp.raise_for_status()
+            return {"status": "success", "broker": self.broker_id, "order_id": broker_order_id, "raw_response": resp.json()}
+        except Exception as e:
+            return {"status": "error", "broker": self.broker_id, "message": str(e)}
+
+    def cancel_order(self, decrypted_creds: Dict[str, str], broker_order_id: str) -> Dict[str, Any]:
+        headers = self._dhan_headers(decrypted_creds)
+        if not headers["access-token"]:
+            return {"status": "error", "message": "Missing Dhan access token."}
+        try:
+            client = get_broker_http_client()
+            resp = client.delete(f"{self.BASE_URL}/orders/{broker_order_id}", headers=headers)
+            resp.raise_for_status()
+            return {"status": "success", "broker": self.broker_id, "order_id": broker_order_id, "raw_response": resp.json()}
+        except Exception as e:
+            return {"status": "error", "broker": self.broker_id, "message": str(e)}
+
+    @staticmethod
+    def _resolve_sec_id(clean_sym: str, exch: str, decrypted_creds: Dict[str, str]) -> str:
+        explicit = str(decrypted_creds.get("security_id") or "").strip()
+        if explicit:
+            return explicit
+        try:
+            from app.engine.security_master import resolve_dhan_security_id
+            resolved = resolve_dhan_security_id(
+                clean_sym,
+                exchange=exch,
+                segment="FNO" if exch in ("NFO", "NSE_FNO") else "EQ",
+            )
+            if resolved:
+                return resolved
+        except Exception:
+            pass
+        return clean_sym
+
+    def fetch_quote_depth(
+        self,
+        decrypted_creds: Dict[str, str],
+        symbol: str,
+        exchange: str = "NSE",
+    ) -> Optional[Dict[str, Any]]:
+        """Fetches L1 + 5-level DOM Bid/Ask depth from Dhan v2 /marketfeed/quote."""
+        headers = self._dhan_headers(decrypted_creds)
+        if not headers["access-token"] or not headers["client-id"]:
+            return None
+        clean_s = symbol.replace(".NS", "").replace(".BO", "").strip().upper()
+        exch_u = exchange.upper()
+        seg_key = "BSE_EQ" if exch_u == "BSE" else ("NSE_FNO" if exch_u in ("NFO", "NSE_FNO") else "NSE_EQ")
+        sec_id = self._resolve_sec_id(clean_s, exch_u, decrypted_creds)
+        payload = {seg_key: [sec_id]}
+        try:
+            client = get_broker_http_client()
+            resp = client.post(f"{self.BASE_URL}/marketfeed/quote", json=payload, headers=headers)
+            if resp.status_code != 200:
+                return None
+            body = resp.json()
+            seg_data = ((body.get("data") or {}).get(seg_key) or {})
+            entry = seg_data.get(sec_id) or (next(iter(seg_data.values()), None) if isinstance(seg_data, dict) else None)
+            if not isinstance(entry, dict):
+                return None
+            ltp = float(entry.get("last_price") or entry.get("ltp") or 0.0)
+            if ltp <= 0:
+                return None
+            depth = entry.get("depth") or {}
+            bids = [
+                {
+                    "price": round(float(lvl.get("price") or 0.0), 2),
+                    "quantity": int(lvl.get("quantity") or 0),
+                    "orders": int(lvl.get("orders") or 0),
+                }
+                for lvl in (depth.get("buy") or [])[:5]
+                if float(lvl.get("price") or 0.0) > 0
+            ]
+            asks = [
+                {
+                    "price": round(float(lvl.get("price") or 0.0), 2),
+                    "quantity": int(lvl.get("quantity") or 0),
+                    "orders": int(lvl.get("orders") or 0),
+                }
+                for lvl in (depth.get("sell") or [])[:5]
+                if float(lvl.get("price") or 0.0) > 0
+            ]
+            best_bid = bids[0]["price"] if bids else None
+            best_ask = asks[0]["price"] if asks else None
+            spread_pct = round(((best_ask - best_bid) / ltp) * 100.0, 3) if (best_bid and best_ask and best_ask >= best_bid) else None
+            ohlc = entry.get("ohlc") or {}
+            vol = int(entry.get("volume") or 0)
+            return {
+                "symbol": clean_s,
+                "exchange": exchange.upper(),
+                "price": round(ltp, 2),
+                "day_high": float(ohlc.get("high") or ltp),
+                "day_low": float(ohlc.get("low") or ltp),
+                "prev_close": float(ohlc.get("close") or ltp),
+                "volume": vol,
+                "turnover_cr": round((ltp * vol) / 1e7, 2) if vol > 0 else None,
+                "best_bid": best_bid,
+                "best_ask": best_ask,
+                "bid_ask_spread_pct": spread_pct,
+                "bids": bids,
+                "asks": asks,
+                "depth_source": "DHAN_HQ_L2",
+            }
+        except Exception as e:
+            logger.debug(f"Dhan quote depth note for {symbol}: {e}")
+            return None
+
+    @staticmethod
+    def _parse_dhan_ws_packet(raw_packet: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+        """Normalizes Dhan v2 WebSocket JSON/decoded packet into StokVigil tick format."""
+        if not isinstance(raw_packet, dict):
+            return None
+        sym = str(raw_packet.get("trading_symbol") or raw_packet.get("symbol") or raw_packet.get("security_id") or "").strip().upper()
+        ltp = raw_packet.get("LTP") or raw_packet.get("last_price") or raw_packet.get("ltp")
+        if not sym or ltp is None:
+            return None
+        return {
+            "stock_code": sym,
+            "last": float(ltp),
+            "high": float(raw_packet.get("high") or ltp),
+            "low": float(raw_packet.get("low") or ltp),
+            "volume": int(raw_packet.get("volume") or 0),
+        }
+
+    def start_ticker_stream(
+        self,
+        decrypted_creds: Dict[str, str],
+        symbols: List[str],
+        on_tick_callback: Callable[[Any], None],
+    ) -> bool:
+        access_token = (decrypted_creds.get("session_token") or decrypted_creds.get("access_token") or "").strip()
+        client_id = (decrypted_creds.get("app_key") or decrypted_creds.get("client_id") or "").strip()
+        if not access_token or not client_id:
+            return False
+        self._on_tick_cb = on_tick_callback
+        self._subscribed_symbols = list(symbols or [])
+        self._ws_stop_event.clear()
+
+        try:
+            import websockets.sync.client as ws_sync  # noqa: F401
+        except Exception:
+            logger.debug("websockets.sync not available; Dhan ticker stream staying in REST fallback.")
+            return False
+
+        def _runner():
+            import websockets.sync.client as ws_client
+            ws_uri = f"{self.WS_URL}?version=2&token={access_token}&clientId={client_id}&authType=2"
+            try:
+                with ws_client.connect(ws_uri, open_timeout=5) as ws:
+                    self._ws_active = True
+                    req_sub = {
+                        "RequestCode": 15,
+                        "InstrumentCount": len(self._subscribed_symbols[:100]),
+                        "InstrumentList": [
+                            {
+                                "ExchangeSegment": "BSE_EQ" if str(s).upper().endswith(".BO") else "NSE_EQ",
+                                "SecurityId": self._resolve_sec_id(
+                                    str(s).replace(".NS", "").replace(".BO", "").strip().upper(),
+                                    "BSE" if str(s).upper().endswith(".BO") else "NSE",
+                                    decrypted_creds,
+                                ),
+                            }
+                            for s in self._subscribed_symbols[:100]
+                        ],
+                    }
+                    ws.send(json.dumps(req_sub))
+                    while not self._ws_stop_event.is_set():
+                        msg = ws.recv(timeout=2.0)
+                        if isinstance(msg, str):
+                            parsed = self._parse_dhan_ws_packet(json.loads(msg))
+                            if parsed and self._on_tick_cb:
+                                self._on_tick_cb(parsed)
+            except Exception as e:
+                logger.debug(f"Dhan WS stream ended: {e}")
+            finally:
+                self._ws_active = False
+
+        self._ws_thread = threading.Thread(target=_runner, daemon=True, name="dhan-ws-feed")
+        self._ws_thread.start()
+        self._ws_active = True
+        return True
+
+    def subscribe_symbols(self, symbols: List[str]) -> None:
+        for s in symbols or []:
+            if s not in self._subscribed_symbols:
+                self._subscribed_symbols.append(s)
+
+    def stop_ticker_stream(self) -> None:
+        self._ws_stop_event.set()
+        self._ws_active = False

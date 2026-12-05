@@ -1,6 +1,6 @@
 import math
 import threading
-from typing import Optional, Dict, Any
+from typing import Optional, Dict, Any, List
 from pydantic import BaseModel, Field, model_validator
 
 
@@ -14,6 +14,13 @@ class PlaceOrderRequest(BaseModel):
     trigger_price: Optional[float] = Field(default=None, ge=0.0)
     product: Optional[str] = Field(default=None, pattern=r'^(cash|margin|CASH|MARGIN)?$')
     idempotency_key: Optional[str] = Field(default=None, max_length=128)
+    is_paper: bool = False
+    auto_trail_sl: bool = False
+    parent_order_id: Optional[str] = None
+    trailing_sl_rule: Optional[Dict[str, Any]] = None
+    target_price: Optional[float] = Field(default=None, gt=0.0)
+    stop_loss_price: Optional[float] = Field(default=None, gt=0.0)
+    create_oco_bracket: bool = False
 
     @model_validator(mode="after")
     def validate_order_parameters(self):
@@ -32,6 +39,54 @@ class PlaceOrderRequest(BaseModel):
             if self.trigger_price is None or float(self.trigger_price) <= 0.0:
                 raise ValueError("Stop-Loss Limit (SL-L) orders strictly require a positive non-zero trigger price (stoploss).")
         return self
+
+
+class ModifyOrderRequest(BaseModel):
+    user_id: str
+    order_type: Optional[str] = Field(default=None, pattern=r'^(LIMIT|limit|STOPLOSS_LIMIT|STOPLOSS|SL|SL-L|sl-l|sl|stoploss|SL-M|sl-m|STOPLOSS_MARKET)?$')
+    price: Optional[float] = Field(default=None, gt=0.0)
+    trigger_price: Optional[float] = Field(default=None, ge=0.0)
+    quantity: Optional[int] = Field(default=None, gt=0, le=100000)
+
+    @model_validator(mode="after")
+    def validate_modify_parameters(self):
+        if self.order_type and self.order_type.upper() in ["SL-M", "STOPLOSS_MARKET"]:
+            raise ValueError("Stop-Loss Market (SL-M) orders are strictly prohibited under SEBI rules. Use SL-L.")
+        return self
+
+
+class CancelOrderRequest(BaseModel):
+    user_id: str
+
+
+class BasketLegOrder(BaseModel):
+    symbol: str = Field(..., min_length=1, max_length=25)
+    exchange: str = Field(default="NFO", pattern=r'^(NSE|BSE|NFO|BFO|nse|bse|nfo|bfo)$')
+    action: str = Field(..., pattern=r'^(BUY|SELL|buy|sell)$')
+    order_type: str = Field(default="LIMIT", pattern=r'^(MARKET|LIMIT|market|limit|STOPLOSS_LIMIT|STOPLOSS|SL|SL-L|sl-l|sl|stoploss|SL-M|sl-m|STOPLOSS_MARKET)$')
+    quantity: int = Field(..., gt=0, le=100000)
+    price: Optional[float] = Field(default=0.0, ge=0.0)
+    trigger_price: Optional[float] = Field(default=None, ge=0.0)
+    product: str = Field(default="margin", pattern=r'^(cash|margin|CASH|MARGIN)$')
+    expiry: Optional[str] = None
+    strike: Optional[float] = Field(default=None, gt=0.0)
+    option_type: Optional[str] = Field(default=None, pattern=r'^(CE|PE|ce|pe)?$')
+
+    @model_validator(mode="after")
+    def validate_leg_sebi(self):
+        ot = self.order_type.upper()
+        if ot in ("SL-M", "STOPLOSS_MARKET") or (ot == "MARKET" and self.trigger_price is not None and float(self.trigger_price) > 0.0):
+            raise ValueError("Stop-Loss Market (SL-M) legs are prohibited under SEBI rules. Use LIMIT or SL-L.")
+        if ot == "LIMIT" and (self.price is None or float(self.price) <= 0.0):
+            raise ValueError("LIMIT basket leg requires price > 0.0.")
+        return self
+
+
+class PlaceBasketOrderRequest(BaseModel):
+    user_id: str
+    is_paper: bool = True
+    strategy_name: Optional[str] = Field(default="Strategy Basket", max_length=64)
+    legs: List[BasketLegOrder] = Field(..., min_length=1, max_length=12)
 
 
 def get_exchange_tick_size(price: Optional[float], is_fno: bool = False) -> float:

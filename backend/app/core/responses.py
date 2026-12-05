@@ -3,6 +3,11 @@ import math
 from typing import Any
 from starlette.responses import JSONResponse
 
+try:
+    import orjson
+except ImportError:
+    orjson = None
+
 
 def sanitize_non_compliant_floats(obj: Any) -> Any:
     """
@@ -26,10 +31,16 @@ def sanitize_non_compliant_floats(obj: Any) -> Any:
 class SafeJSONResponse(JSONResponse):
     """
     RFC 8259 Compliant JSONResponse that automatically sanitizes NaN and Inf to null.
+    Uses C-level orjson serialization when available for sub-millisecond response encoding.
     Guarantees zero 500 crashes when financial, scientific, or technical indicators produce out-of-range floats.
     """
     def render(self, content: Any) -> bytes:
         sanitized = sanitize_non_compliant_floats(content)
+        if orjson is not None:
+            try:
+                return orjson.dumps(sanitized, option=orjson.OPT_NON_STR_KEYS)
+            except TypeError:
+                pass
         return json.dumps(
             sanitized,
             ensure_ascii=False,
