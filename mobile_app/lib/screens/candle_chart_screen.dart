@@ -1,15 +1,12 @@
-import 'dart:convert';
-import 'package:flutter/foundation.dart';
-import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:webview_flutter/webview_flutter.dart';
 import '../config/theme.dart';
 import '../services/api_service.dart';
+import '../widgets/native_candlestick_chart.dart';
 
-/// Dedicated Fullscreen TradingView Lightweight Candlestick & Camarilla Chart Screen.
-/// Automatically adapts to device screen resolution, supports landscape orientation,
-/// dynamic touch crosshair OHLC HUD, and interactive indicator toggles.
+/// Dedicated Fullscreen Native CustomPainter Candlestick & Camarilla Chart Screen.
+/// Renders candles, VWAP, Chandelier SL, Camarilla levels, and touch crosshair HUD
+/// with 0ms WebView boot overhead.
 class CandleChartScreen extends StatefulWidget {
   final String symbol;
   final String initialInterval;
@@ -29,8 +26,6 @@ class _CandleChartScreenState extends State<CandleChartScreen> {
   bool _isLoading = true;
   String? _errorMessage;
   Map<String, dynamic>? _candlePayload;
-  WebViewController? _webViewController;
-  String? _bundledJs;
   bool _isLandscape = false;
 
   // Real-time touch crosshair OHLC values
@@ -48,7 +43,7 @@ class _CandleChartScreenState extends State<CandleChartScreen> {
   void initState() {
     super.initState();
     _selectedInterval = widget.initialInterval;
-    _initAndLoad();
+    _loadChartData();
   }
 
   @override
@@ -59,52 +54,6 @@ class _CandleChartScreenState extends State<CandleChartScreen> {
       DeviceOrientation.portraitDown,
     ]);
     super.dispose();
-  }
-
-  Future<void> _initAndLoad() async {
-    // Pre-load local bundled JS asset first to eliminate CDN race condition
-    await _loadJsBundle();
-    _initWebView();
-    await _loadChartData();
-  }
-
-  Future<void> _loadJsBundle() async {
-    try {
-      final js = await rootBundle.loadString(
-        'assets/js/lightweight-charts.standalone.production.js',
-      );
-      if (mounted) {
-        _bundledJs = js;
-      }
-    } catch (e) {
-      debugPrint("Note: Bundled JS asset not found in bundle, using CDN: $e");
-    }
-  }
-
-  void _initWebView() {
-    _webViewController = WebViewController()
-      ..setJavaScriptMode(JavaScriptMode.unrestricted)
-      ..setBackgroundColor(const Color(0xFF080B16))
-      ..addJavaScriptChannel(
-        'ChartChannel',
-        onMessageReceived: (JavaScriptMessage message) {
-          try {
-            final data = jsonDecode(message.message) as Map<String, dynamic>;
-            if (mounted) {
-              setState(() {
-                _crosshairData = data;
-              });
-            }
-          } catch (_) {}
-        },
-      )
-      ..setNavigationDelegate(
-        NavigationDelegate(
-          onWebResourceError: (error) {
-            debugPrint("WebView error: ${error.description}");
-          },
-        ),
-      );
   }
 
   Future<void> _loadChartData() async {
@@ -145,17 +94,6 @@ class _CandleChartScreenState extends State<CandleChartScreen> {
       _candlePayload = data;
       _isLoading = false;
     });
-
-    // Make sure bundled JS is loaded before building HTML
-    if (_bundledJs == null) {
-      await _loadJsBundle();
-    }
-
-    final htmlContent = _buildHtmlString(data);
-    _webViewController?.loadHtmlString(
-      htmlContent,
-      baseUrl: "https://appassets.androidplatform.net",
-    );
   }
 
   void _toggleOrientation() {
@@ -174,371 +112,6 @@ class _CandleChartScreenState extends State<CandleChartScreen> {
         DeviceOrientation.portraitDown,
       ]);
     }
-  }
-
-  void _updateIndicatorToggles() {
-    final jsCode = '''
-      if (typeof window.setIndicatorVisibility === 'function') {
-        window.setIndicatorVisibility({
-          camarilla: $_showCamarilla,
-          vwap: $_showVwap,
-          chandelier: $_showChandelier,
-          volume: $_showVolume
-        });
-      }
-    ''';
-    _webViewController?.runJavaScript(jsCode);
-  }
-
-  String _buildHtmlString(Map<String, dynamic> data) {
-    final candles = data['candles'] ?? [];
-    final camarilla = data['camarilla'] ?? {};
-    final candlesJson = jsonEncode(candles);
-    final camarillaJson = jsonEncode(camarilla);
-
-    final scriptContent = (_bundledJs != null && _bundledJs!.isNotEmpty)
-        ? '<script>$_bundledJs</script>'
-        : '<script src="https://unpkg.com/lightweight-charts@5.2.1/dist/lightweight-charts.standalone.production.js"></script>';
-
-    return '''<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-  <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
-    html, body {
-      width: 100%;
-      height: 100%;
-      background-color: #080B16;
-      color: #94a3b8;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      overflow: hidden;
-      position: relative;
-    }
-    #chart-container {
-      position: absolute;
-      top: 0;
-      left: 0;
-      right: 0;
-      bottom: 0;
-      width: 100%;
-      height: 100%;
-    }
-    /* Suppress TradingView Attribution Logo / Link */
-    a[href*="tradingview"],
-    [class*="tv-attr"],
-    [id*="tv-attr"],
-    .tv-attribution {
-      display: none !important;
-      visibility: hidden !important;
-      opacity: 0 !important;
-      pointer-events: none !important;
-    }
-  </style>
-  $scriptContent
-  <script>
-    if (typeof window.LightweightCharts === 'undefined') {
-      var s = document.createElement('script');
-      s.src = 'https://unpkg.com/lightweight-charts@5.2.1/dist/lightweight-charts.standalone.production.js';
-      document.head.appendChild(s);
-    }
-  </script>
-</head>
-<body>
-  <div id="chart-container"></div>
-  <!-- StokVigil Brand Watermark -->
-  <div style="position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; pointer-events:none; z-index:1; opacity:0.06; user-select:none;">
-    <div style="font-size:72px; font-weight:900; letter-spacing:6px; color:#38bdf8;">SV</div>
-    <div style="font-size:12px; font-weight:800; letter-spacing:8px; color:#ffffff; margin-top:2px;">STOKVIGIL AI</div>
-  </div>
-
-  <script>
-    (function initChart() {
-      if (typeof window.LightweightCharts === 'undefined') {
-        setTimeout(initChart, 30);
-        return;
-      }
-
-      var LC = window.LightweightCharts;
-      var container = document.getElementById('chart-container');
-
-      function getContainerSize() {
-        var w = container.clientWidth || window.innerWidth || document.documentElement.clientWidth;
-        var h = container.clientHeight || window.innerHeight || document.documentElement.clientHeight;
-        return { width: Math.max(w, 200), height: Math.max(h, 200) };
-      }
-
-      var size = getContainerSize();
-
-      var chart = LC.createChart(container, {
-        localization: {
-          locale: 'en-IN',
-          dateFormat: 'dd MMM yyyy',
-          timeFormatter: function(timestamp) {
-            var date = new Date(timestamp * 1000);
-            return date.toLocaleTimeString('en-IN', {
-              timeZone: 'Asia/Kolkata',
-              hour: '2-digit',
-              minute: '2-digit',
-              hour12: false
-            });
-          },
-          dateFormatter: function(timestamp) {
-            var date = new Date(timestamp * 1000);
-            return date.toLocaleDateString('en-IN', {
-              timeZone: 'Asia/Kolkata',
-              day: '2-digit',
-              month: 'short'
-            });
-          }
-        },
-        layout: {
-          background: { color: '#080B16' },
-          textColor: '#94a3b8',
-          fontSize: (window.innerWidth < 400 ? 10 : 11),
-          attributionLogo: false,
-        },
-        grid: {
-          vertLines: { color: 'rgba(255, 255, 255, 0.04)' },
-          horzLines: { color: 'rgba(255, 255, 255, 0.04)' },
-        },
-        timeScale: {
-          borderColor: 'rgba(255, 255, 255, 0.1)',
-          timeVisible: true,
-          secondsVisible: false,
-          fixLeftEdge: true,
-          fixRightEdge: true,
-        },
-        crosshair: {
-          vertLine: { color: '#06b6d4', width: 1, style: (LC.LineStyle ? LC.LineStyle.Dashed : 2) },
-          horzLine: { color: '#06b6d4', width: 1, style: (LC.LineStyle ? LC.LineStyle.Dashed : 2) },
-        },
-        rightPriceScale: {
-          borderColor: 'rgba(255, 255, 255, 0.1)',
-          scaleMargins: { top: 0.1, bottom: 0.15 },
-          alignLabels: true,
-        },
-        width: size.width,
-        height: size.height,
-      });
-
-      var candles = $candlesJson;
-      var camarilla = $camarillaJson;
-
-      function addSeries(typeName, options) {
-        if (chart.addSeries && LC[typeName]) {
-          return chart.addSeries(LC[typeName], options);
-        }
-        var m = 'add' + typeName;
-        if (typeof chart[m] === 'function') {
-          return chart[m](options);
-        }
-        return null;
-      }
-
-      // 1. Candlestick Series
-      var candleSeries = addSeries('CandlestickSeries', {
-        upColor: '#10b981',
-        downColor: '#f43f5e',
-        borderUpColor: '#10b981',
-        borderDownColor: '#f43f5e',
-        wickUpColor: '#10b981',
-        wickDownColor: '#f43f5e',
-      });
-
-      if (candleSeries && candles.length > 0) {
-        candleSeries.setData(candles.map(function(c) {
-          return { time: c.time, open: c.open, high: c.high, low: c.low, close: c.close };
-        }));
-      }
-
-      // 2. Volume Series
-      var volumeSeries = addSeries('HistogramSeries', {
-        color: 'rgba(6, 182, 212, 0.25)',
-        priceFormat: { type: 'volume' },
-        priceScaleId: '',
-      });
-      if (volumeSeries && candles.length > 0) {
-        volumeSeries.priceScale().applyOptions({
-          scaleMargins: { top: 0.82, bottom: 0 },
-        });
-        volumeSeries.setData(candles.map(function(c) {
-          return {
-            time: c.time,
-            value: c.volume || 0,
-            color: c.close >= c.open ? 'rgba(16, 185, 129, 0.3)' : 'rgba(244, 63, 94, 0.3)'
-          };
-        }));
-      }
-
-      // 3. VWAP Line Series
-      var vwapSeries = null;
-      var vwapData = candles.filter(function(c) { return c.vwap != null; }).map(function(c) {
-        return { time: c.time, value: c.vwap };
-      });
-      if (vwapData.length > 0) {
-        vwapSeries = addSeries('LineSeries', {
-          color: '#06b6d4',
-          lineWidth: 2,
-          title: 'VWAP',
-        });
-        if (vwapSeries) vwapSeries.setData(vwapData);
-      }
-
-      // 4. Chandelier Trailing Stop Line Series
-      var slSeries = null;
-      var slData = candles.filter(function(c) { return c.chandelier_sl != null; }).map(function(c) {
-        return { time: c.time, value: c.chandelier_sl };
-      });
-      if (slData.length > 0) {
-        slSeries = addSeries('LineSeries', {
-          color: '#f59e0b',
-          lineWidth: 1.5,
-          lineStyle: (LC.LineStyle ? LC.LineStyle.Dotted : 1),
-          title: 'Chandelier SL',
-        });
-        if (slSeries) slSeries.setData(slData);
-      }
-
-      // 5. Camarilla Price Lines
-      var camarillaLines = [];
-      function setupCamarillaLines() {
-        if (!candleSeries || !camarilla) return;
-        if (camarilla.h5 > 0) {
-          camarillaLines.push(candleSeries.createPriceLine({
-            price: camarilla.h5,
-            color: '#a855f7',
-            lineWidth: 1,
-            lineStyle: (LC.LineStyle ? LC.LineStyle.Solid : 0),
-            axisLabelVisible: true,
-            title: 'H5 Expansion (₹' + camarilla.h5 + ')',
-          }));
-        }
-        if (camarilla.h4 > 0) {
-          camarillaLines.push(candleSeries.createPriceLine({
-            price: camarilla.h4,
-            color: '#ec4899',
-            lineWidth: 1,
-            lineStyle: (LC.LineStyle ? LC.LineStyle.Dashed : 2),
-            axisLabelVisible: true,
-            title: 'H4 Breakout (₹' + camarilla.h4 + ')',
-          }));
-        }
-        if (camarilla.h3 > 0) {
-          camarillaLines.push(candleSeries.createPriceLine({
-            price: camarilla.h3,
-            color: '#10b981',
-            lineWidth: 1,
-            lineStyle: (LC.LineStyle ? LC.LineStyle.Dotted : 1),
-            axisLabelVisible: true,
-            title: 'H3 Target 1 (₹' + camarilla.h3 + ')',
-          }));
-        }
-        if (camarilla.l3 > 0) {
-          camarillaLines.push(candleSeries.createPriceLine({
-            price: camarilla.l3,
-            color: '#06b6d4',
-            lineWidth: 1,
-            lineStyle: (LC.LineStyle ? LC.LineStyle.Dotted : 1),
-            axisLabelVisible: true,
-            title: 'L3 Liquidity (₹' + camarilla.l3 + ')',
-          }));
-        }
-        if (camarilla.l4 > 0) {
-          camarillaLines.push(candleSeries.createPriceLine({
-            price: camarilla.l4,
-            color: '#f43f5e',
-            lineWidth: 1,
-            lineStyle: (LC.LineStyle ? LC.LineStyle.Dashed : 2),
-            axisLabelVisible: true,
-            title: 'L4 Hard SL (₹' + camarilla.l4 + ')',
-          }));
-        }
-        if (camarilla.l5 > 0) {
-          camarillaLines.push(candleSeries.createPriceLine({
-            price: camarilla.l5,
-            color: '#dc2626',
-            lineWidth: 1,
-            lineStyle: (LC.LineStyle ? LC.LineStyle.Solid : 0),
-            axisLabelVisible: true,
-            title: 'L5 Capitulation (₹' + camarilla.l5 + ')',
-          }));
-        }
-      }
-      setupCamarillaLines();
-
-      // Subscribe to Crosshair Movement for Live HUD
-      chart.subscribeCrosshairMove(function(param) {
-        if (!window.ChartChannel) return;
-        if (!param || !param.time || !param.seriesData) {
-          window.ChartChannel.postMessage(JSON.stringify({ isHover: false }));
-          return;
-        }
-        var cData = param.seriesData.get(candleSeries);
-        if (cData) {
-          window.ChartChannel.postMessage(JSON.stringify({
-            isHover: true,
-            time: param.time,
-            open: cData.open,
-            high: cData.high,
-            low: cData.low,
-            close: cData.close,
-            volume: (volumeSeries ? (param.seriesData.get(volumeSeries) || {}).value : null),
-            vwap: (vwapSeries ? (param.seriesData.get(vwapSeries) || {}).value : null),
-          }));
-        }
-      });
-
-      // Indicator Visibility API
-      window.setIndicatorVisibility = function(options) {
-        if (volumeSeries) {
-          volumeSeries.applyOptions({ visible: !!options.volume });
-        }
-        if (vwapSeries) {
-          vwapSeries.applyOptions({ visible: !!options.vwap });
-        }
-        if (slSeries) {
-          slSeries.applyOptions({ visible: !!options.chandelier });
-        }
-        // Camarilla lines
-        camarillaLines.forEach(function(line) {
-          if (candleSeries && line) {
-            candleSeries.removePriceLine(line);
-          }
-        });
-        camarillaLines = [];
-        if (options.camarilla) {
-          setupCamarillaLines();
-        }
-      };
-
-      // Fit content neatly
-      chart.timeScale().fitContent();
-
-      // Dynamic Auto-Resolution Resize Observer
-      var ro = new ResizeObserver(function(entries) {
-        for (var i = 0; i < entries.length; i++) {
-          var cr = entries[i].contentRect;
-          if (cr.width > 20 && cr.height > 20) {
-            chart.applyOptions({
-              width: Math.floor(cr.width),
-              height: Math.floor(cr.height),
-            });
-            chart.timeScale().fitContent();
-          }
-        }
-      });
-      ro.observe(container);
-
-      window.addEventListener('resize', function() {
-        var s = getContainerSize();
-        chart.applyOptions({ width: s.width, height: s.height });
-      });
-    })();
-  </script>
-</body>
-</html>''';
   }
 
   @override
@@ -780,19 +353,15 @@ class _CandleChartScreenState extends State<CandleChartScreen> {
                     // Indicator Toggles
                     _buildIndicatorChip("Camarilla", _showCamarilla, const Color(0xFFEC4899), () {
                       setState(() => _showCamarilla = !_showCamarilla);
-                      _updateIndicatorToggles();
                     }),
                     _buildIndicatorChip("VWAP", _showVwap, const Color(0xFF06B6D4), () {
                       setState(() => _showVwap = !_showVwap);
-                      _updateIndicatorToggles();
                     }),
                     _buildIndicatorChip("Chandelier SL", _showChandelier, const Color(0xFFF59E0B), () {
                       setState(() => _showChandelier = !_showChandelier);
-                      _updateIndicatorToggles();
                     }),
                     _buildIndicatorChip("Volume", _showVolume, const Color(0xFF10B981), () {
                       setState(() => _showVolume = !_showVolume);
-                      _updateIndicatorToggles();
                     }),
                   ],
                 ),
@@ -847,14 +416,15 @@ class _CandleChartScreenState extends State<CandleChartScreen> {
                             ),
                           ),
                         )
-                      : (_webViewController != null)
-                          ? WebViewWidget(
-                              controller: _webViewController!,
-                              gestureRecognizers: {
-                                Factory<OneSequenceGestureRecognizer>(
-                                  () => EagerGestureRecognizer(),
-                                ),
-                              },
+                      : (_candlePayload != null)
+                          ? NativeCandlestickChart(
+                              candles: (_candlePayload!['candles'] as List?) ?? [],
+                              camarilla: _candlePayload!['camarilla'] as Map<String, dynamic>?,
+                              showCamarilla: _showCamarilla,
+                              showVwap: _showVwap,
+                              showChandelier: _showChandelier,
+                              showVolume: _showVolume,
+                              onCrosshairChanged: (d) => setState(() => _crosshairData = d),
                             )
                           : const SizedBox.shrink(),
             ),

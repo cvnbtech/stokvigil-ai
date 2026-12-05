@@ -24,14 +24,20 @@ class WatchlistProvider extends ChangeNotifier {
 
   StreamSubscription<List<Map<String, dynamic>>>? _watchlistSub;
   StreamSubscription<Map<String, dynamic>>? _quoteStreamSub;
+  final Map<String, Map<String, dynamic>> _pendingTicks = {};
+  Timer? _coalesceTimer;
   final Map<String, Timer> _flashTimers = {};
   bool _isStreamActive = false;
+  String _activeStreamSymbolsKey = '';
+  int _streamReconnectAttempts = 0;
+  Timer? _streamReconnectTimer;
   Timer? _refreshTimer;
 
   List<Map<String, dynamic>> get watchlist => _watchlist;
   bool get isLoading => _isLoading;
   bool get autoSync => _autoSync;
   bool get isMarketOpen => isIndianMarketOpen();
+  bool get isStreamActive => _isStreamActive;
 
   void _scheduleNextPoll() {
     _refreshTimer?.cancel();
@@ -76,10 +82,14 @@ class WatchlistProvider extends ChangeNotifier {
     _watchlistSub?.cancel();
     _refreshTimer?.cancel();
     _quoteStreamSub?.cancel();
+    _streamReconnectTimer?.cancel();
     _watchlistSub = null;
     _refreshTimer = null;
     _quoteStreamSub = null;
+    _streamReconnectTimer = null;
     _isStreamActive = false;
+    _activeStreamSymbolsKey = '';
+    _streamReconnectAttempts = 0;
     for (final t in _flashTimers.values) {
       t.cancel();
     }
@@ -337,34 +347,67 @@ class WatchlistProvider extends ChangeNotifier {
     await SupabaseService().updateProfile({'demat_auto_sync': enabled});
   }
 
+  void _scheduleStreamReconnect() {
+    _streamReconnectTimer?.cancel();
+    if (_currentUserId == null || _watchlist.isEmpty) return;
+    final delaySecs = (2 << _streamReconnectAttempts).clamp(2, 30);
+    _streamReconnectAttempts = (_streamReconnectAttempts + 1).clamp(0, 4);
+    _streamReconnectTimer = Timer(Duration(seconds: delaySecs), () {
+      _activeStreamSymbolsKey = '';
+      _startQuoteStream();
+    });
+  }
+
   void _startQuoteStream() {
+    if (_currentUserId == null || _watchlist.isEmpty) {
+      _quoteStreamSub?.cancel();
+      _quoteStreamSub = null;
+      _streamReconnectTimer?.cancel();
+      _isStreamActive = false;
+      _activeStreamSymbolsKey = '';
+      return;
+    }
+
+    final symbols = _watchlist
+        .map((item) => (item['symbol']?.toString() ?? '').trim().toUpperCase())
+        .where((s) => s.isNotEmpty)
+        .toSet()
+        .toList()
+      ..sort();
+
+    if (symbols.isEmpty) return;
+
+    final nextKey = symbols.join(',');
+    if (_quoteStreamSub != null && _activeStreamSymbolsKey == nextKey) {
+      return;
+    }
+
     _quoteStreamSub?.cancel();
     _quoteStreamSub = null;
+    _streamReconnectTimer?.cancel();
     _isStreamActive = false;
-
-    if (_currentUserId == null || _watchlist.isEmpty) return;
-    final symbols = _watchlist
-        .map((item) => (item['symbol']?.toString() ?? '').toUpperCase())
-        .where((s) => s.isNotEmpty)
-        .toList();
-    if (symbols.isEmpty) return;
+    _activeStreamSymbolsKey = nextKey;
 
     try {
       _quoteStreamSub = ApiService().streamStockQuotes(symbols).listen(
         (tick) {
           _isStreamActive = true;
+          _streamReconnectAttempts = 0;
           _applyStreamTick(tick);
         },
         onError: (e) {
           _isStreamActive = false;
+          _scheduleStreamReconnect();
         },
         onDone: () {
           _isStreamActive = false;
+          _scheduleStreamReconnect();
         },
         cancelOnError: false,
       );
     } catch (_) {
       _isStreamActive = false;
+      _scheduleStreamReconnect();
     }
   }
 
@@ -372,28 +415,37 @@ class WatchlistProvider extends ChangeNotifier {
     final sym = (tick['symbol']?.toString() ?? '').toUpperCase();
     if (sym.isEmpty) return;
     final cleanSym = sym.replaceAll(RegExp(r'\.(BO|NS)$'), '');
+    _pendingTicks[cleanSym] = tick;
+    _coalesceTimer ??= Timer(const Duration(milliseconds: 150), _flushPendingTicks);
+  }
+
+  void _flushPendingTicks() {
+    _coalesceTimer = null;
+    if (_pendingTicks.isEmpty) return;
+    final batch = Map<String, Map<String, dynamic>>.from(_pendingTicks);
+    _pendingTicks.clear();
 
     bool modified = false;
     for (final item in _watchlist) {
       final itemSym = (item['symbol']?.toString() ?? '').toUpperCase();
       final itemClean = itemSym.replaceAll(RegExp(r'\.(BO|NS)$'), '');
+      final tick = batch[itemClean] ?? batch[itemSym];
+      if (tick == null) continue;
 
-      if (itemClean == cleanSym || itemSym == sym) {
-        final newPrice = (tick['price'] as num? ?? 0.0).toDouble();
-        final oldPrice = (item['price'] as num? ?? 0.0).toDouble();
+      final newPrice = (tick['price'] as num? ?? 0.0).toDouble();
+      final oldPrice = (item['price'] as num? ?? 0.0).toDouble();
 
-        if (oldPrice > 0 && newPrice > 0 && oldPrice != newPrice) {
-          item['tick_direction'] = newPrice > oldPrice ? 'up' : 'down';
-          _flashTimers[cleanSym]?.cancel();
-          _flashTimers[cleanSym] = Timer(const Duration(milliseconds: 800), () {
-            item.remove('tick_direction');
-            notifyListeners();
-          });
-        }
-
-        _applyQuoteToItem(item, tick);
-        modified = true;
+      if (oldPrice > 0 && newPrice > 0 && oldPrice != newPrice) {
+        item['tick_direction'] = newPrice > oldPrice ? 'up' : 'down';
+        _flashTimers[itemClean]?.cancel();
+        _flashTimers[itemClean] = Timer(const Duration(milliseconds: 800), () {
+          item.remove('tick_direction');
+          notifyListeners();
+        });
       }
+
+      _applyQuoteToItem(item, tick);
+      modified = true;
     }
 
     if (modified) {
@@ -406,6 +458,9 @@ class WatchlistProvider extends ChangeNotifier {
     _watchlistSub?.cancel();
     _refreshTimer?.cancel();
     _quoteStreamSub?.cancel();
+    _streamReconnectTimer?.cancel();
+    _coalesceTimer?.cancel();
+    _pendingTicks.clear();
     for (final t in _flashTimers.values) {
       t.cancel();
     }

@@ -7,9 +7,11 @@ import '../services/fcm_service.dart';
 import '../services/supabase_service.dart';
 import '../utils/error_handler.dart';
 import '../widgets/custom_widgets.dart';
+import '../widgets/orders_ledger_sheet.dart';
 import 'icici_credentials_screen.dart';
 import 'audit_ledger_screen.dart';
 import 'backtest_screen.dart';
+import 'options_payoff_screen.dart';
 
 class NotificationSettingsScreen extends StatefulWidget {
   const NotificationSettingsScreen({super.key});
@@ -937,6 +939,44 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
                     ),
                   ],
                 ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _telegramChatIdController,
+                        style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w700),
+                        decoration: InputDecoration(
+                          hintText: "Telegram Chat ID (e.g. 123456789)",
+                          hintStyle: TextStyle(color: Colors.white.withOpacity(0.35), fontSize: 11.5),
+                          filled: true,
+                          fillColor: const Color(0xFF080B16),
+                          isDense: true,
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(10),
+                            borderSide: BorderSide(color: Colors.white.withOpacity(0.12)),
+                          ),
+                          focusedBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(10),
+                            borderSide: const BorderSide(color: AppTheme.cyan),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppTheme.cyan,
+                        foregroundColor: Colors.black,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                      ),
+                      onPressed: _isSaving ? null : _saveSettingsSilently,
+                      child: const Text("Save ID", style: TextStyle(fontWeight: FontWeight.w900, fontSize: 11.5)),
+                    ),
+                  ],
+                ),
                 const SizedBox(height: 16),
                 const Divider(color: AppTheme.cardBorder),
                 const SizedBox(height: 8),
@@ -968,6 +1008,60 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
                   value: _fcmEnabled,
                   onChanged: (val) => _toggleFcm(val),
                 ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 20),
+
+          // ─────────────────────────────────────────────
+          // SECTION 3: ORDERS & PAPER SANDBOX OMS
+          // ─────────────────────────────────────────────
+          _buildSectionHeader("📒 ORDERS & PAPER OMS"),
+          const SizedBox(height: 8),
+
+          GlassCard(
+            onTap: () => OrdersLedgerSheet.show(context),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Expanded(
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 38,
+                        height: 38,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF8B5CF6).withOpacity(0.14),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: const Color(0xFF8B5CF6).withOpacity(0.4)),
+                        ),
+                        child: const Center(
+                          child: Text("📒", style: TextStyle(fontSize: 18)),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      const Flexible(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              "Orders & Paper Sandbox Ledger",
+                              style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 13.5),
+                            ),
+                            SizedBox(height: 2),
+                            Text(
+                              "Manage open SL-L orders, paper ₹2L cash & fills",
+                              style: TextStyle(color: AppTheme.textSecondary, fontSize: 10.5),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                const Icon(Icons.arrow_forward_ios_rounded, color: Color(0xFFC4B5FD), size: 14),
               ],
             ),
           ),
@@ -1074,6 +1168,58 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
                             SizedBox(height: 2),
                             Text(
                               "Institutional backtesting on historical bars with 1% risk",
+                              style: TextStyle(color: AppTheme.textSecondary, fontSize: 10.5),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                const Icon(Icons.arrow_forward_ios_rounded, color: AppTheme.cyan, size: 14),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+
+          GlassCard(
+            onTap: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const OptionsPayoffScreen()),
+              );
+            },
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Expanded(
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 38,
+                        height: 38,
+                        decoration: BoxDecoration(
+                          color: AppTheme.cyan.withOpacity(0.12),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: AppTheme.borderCyan),
+                        ),
+                        child: const Center(
+                          child: Text("📐", style: TextStyle(fontSize: 18)),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Flexible(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: const [
+                            Text(
+                              "F&O Payoff & Black-Scholes Greeks",
+                              style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 13.5),
+                            ),
+                            SizedBox(height: 2),
+                            Text(
+                              "Option chain legs, Delta/Gamma/Theta/Vega & SPAN est.",
                               style: TextStyle(color: AppTheme.textSecondary, fontSize: 10.5),
                             ),
                           ],

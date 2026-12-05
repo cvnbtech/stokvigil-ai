@@ -20,6 +20,8 @@ class IciciCredentialsScreen extends StatefulWidget {
 
 class _IciciCredentialsScreenState extends State<IciciCredentialsScreen> with WidgetsBindingObserver {
   final _sessionTokenController = TextEditingController();
+  final _clientIdController = TextEditingController();
+  final _apiKeyController = TextEditingController();
   String _selectedBroker = 'icici';
   String _loginUrl = '';
   bool _isLoading = false;
@@ -37,6 +39,8 @@ class _IciciCredentialsScreenState extends State<IciciCredentialsScreen> with Wi
       _sessionTokenController.text = widget.initialSessionToken!;
     }
     _sessionTokenController.addListener(_onFieldChanged);
+    _clientIdController.addListener(_onFieldChanged);
+    _apiKeyController.addListener(_onFieldChanged);
     _loadBrokerAndCredentials();
   }
 
@@ -44,16 +48,40 @@ class _IciciCredentialsScreenState extends State<IciciCredentialsScreen> with Wi
     if (mounted) setState(() {});
   }
 
-  bool get _isFormValid => _sessionTokenController.text.trim().isNotEmpty;
+  bool get _isFormValid {
+    if (_sessionTokenController.text.trim().isEmpty) return false;
+    if (_selectedBroker == 'dhan') return _clientIdController.text.trim().isNotEmpty;
+    if (_selectedBroker == 'angel') {
+      return _clientIdController.text.trim().isNotEmpty && _apiKeyController.text.trim().isNotEmpty;
+    }
+    return true;
+  }
+
+  Future<void> _selectBroker(String broker) async {
+    if (broker == 'zerodha') return;
+    setState(() {
+      _selectedBroker = broker;
+      _loginUrl = '';
+      _isSuccess = false;
+    });
+    try {
+      final url = await ApiService().fetchBrokerLoginUrl(broker);
+      if (url != null && url.isNotEmpty && mounted) {
+        setState(() => _loginUrl = url);
+      }
+    } catch (_) {}
+  }
 
   Future<void> _loadBrokerAndCredentials() async {
     // 1. Directly fetch official broker login URL (public endpoint, works immediately)
     try {
       final directUrl = await ApiService().fetchBrokerLoginUrl(_selectedBroker);
-      if (directUrl != null && directUrl.isNotEmpty && directUrl.contains("api_key=") && !directUrl.endsWith("api_key=") && mounted) {
-        setState(() {
-          _loginUrl = directUrl;
-        });
+      if (directUrl != null && directUrl.isNotEmpty && mounted) {
+        if (_selectedBroker != 'icici' || (directUrl.contains("api_key=") && !directUrl.endsWith("api_key="))) {
+          setState(() {
+            _loginUrl = directUrl;
+          });
+        }
       }
     } catch (e) {
       debugPrint("Could not fetch direct broker login URL: $e");
@@ -65,17 +93,19 @@ class _IciciCredentialsScreenState extends State<IciciCredentialsScreen> with Wi
       final creds = await ApiService().fetchUserCredentials(user.id);
       if (creds != null && mounted) {
         final url = creds['login_url']?.toString();
-        if (url != null && url.isNotEmpty && url.contains("api_key=") && !url.endsWith("api_key=")) {
+        if (url != null && url.isNotEmpty && (_selectedBroker != 'icici' || (url.contains("api_key=") && !url.endsWith("api_key=")))) {
           _loginUrl = url;
         }
 
         final todayStr = DateTime.now().toIso8601String().split('T')[0];
         final tokenDate = creds['token_date']?.toString();
         final hasCreds = creds['has_credentials'] == true;
+        final activeBroker = (creds['broker'] ?? 'icici').toString().toLowerCase();
 
         setState(() {
           _lastTokenDate = tokenDate;
           _hasExistingValidSession = hasCreds && (tokenDate == todayStr);
+          if (activeBroker.isNotEmpty) _selectedBroker = activeBroker;
         });
       }
     } catch (e) {
@@ -87,7 +117,11 @@ class _IciciCredentialsScreenState extends State<IciciCredentialsScreen> with Wi
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _sessionTokenController.removeListener(_onFieldChanged);
+    _clientIdController.removeListener(_onFieldChanged);
+    _apiKeyController.removeListener(_onFieldChanged);
     _sessionTokenController.dispose();
+    _clientIdController.dispose();
+    _apiKeyController.dispose();
     super.dispose();
   }
 
@@ -165,15 +199,15 @@ class _IciciCredentialsScreenState extends State<IciciCredentialsScreen> with Wi
   }
 
   void _openBrokerLogin() async {
-    if (_loginUrl.isEmpty || !_loginUrl.contains("api_key=") || _loginUrl.endsWith("api_key=")) {
+    if (_loginUrl.isEmpty || (_selectedBroker == 'icici' && (!_loginUrl.contains("api_key=") || _loginUrl.endsWith("api_key=")))) {
       if (mounted) {
         ErrorHandler.showErrorSnackBar(
           context,
-          "⚠️ Broker login URL is loading or server ICICI Master App Key is unconfigured. Re-checking backend...",
+          "⚠️ Broker login URL is loading. Re-checking backend...",
         );
       }
       await _loadBrokerAndCredentials();
-      if (_loginUrl.isEmpty || !_loginUrl.contains("api_key=") || _loginUrl.endsWith("api_key=")) {
+      if (_loginUrl.isEmpty) {
         return;
       }
     }
@@ -231,6 +265,8 @@ class _IciciCredentialsScreenState extends State<IciciCredentialsScreen> with Wi
         userId: user.id,
         sessionToken: sessionToken,
         broker: _selectedBroker,
+        clientId: _clientIdController.text.trim().isNotEmpty ? _clientIdController.text.trim() : null,
+        apiKey: _apiKeyController.text.trim().isNotEmpty ? _apiKeyController.text.trim() : null,
       );
 
       setState(() {
@@ -380,9 +416,13 @@ class _IciciCredentialsScreenState extends State<IciciCredentialsScreen> with Wi
                   style: TextStyle(color: AppTheme.cyan, fontWeight: FontWeight.w900, fontSize: 11, letterSpacing: 0.5),
                 ),
                 const SizedBox(height: 6),
-                const Text(
-                  "Opens the official, secure ICICI Direct authentication portal in your browser.",
-                  style: TextStyle(color: AppTheme.textSecondary, fontSize: 12, height: 1.4),
+                Text(
+                  _selectedBroker == 'dhan'
+                      ? "Generate or copy your Dhan Access Token from web.dhan.co -> My Profile -> DhanHQ Trading APIs."
+                      : (_selectedBroker == 'angel'
+                          ? "Enter your Angel One Client Code, SmartAPI API Key & daily JWT session token."
+                          : "Opens the official, secure ICICI Direct authentication portal in your browser."),
+                  style: const TextStyle(color: AppTheme.textSecondary, fontSize: 12, height: 1.4),
                 ),
                 const SizedBox(height: 12),
 
@@ -403,12 +443,21 @@ class _IciciCredentialsScreenState extends State<IciciCredentialsScreen> with Wi
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            const IciciDirectLogo(size: 18),
+                            if (_selectedBroker == 'dhan')
+                              const DhanHqLogo(size: 18)
+                            else if (_selectedBroker == 'angel')
+                              const AngelOneLogo(size: 18)
+                            else
+                              const IciciDirectLogo(size: 18),
                             const SizedBox(width: 8),
                             Text(
-                              (_loginUrl.isNotEmpty && _loginUrl.contains("api_key=") && !_loginUrl.endsWith("api_key="))
-                                  ? "1-Tap ICICI Direct Login"
-                                  : "Connecting to ICICI Direct...",
+                              _selectedBroker == 'dhan'
+                                  ? "Open Dhan HQ Portal"
+                                  : (_selectedBroker == 'angel'
+                                      ? "Open Angel SmartAPI Portal"
+                                      : ((_loginUrl.isNotEmpty && _loginUrl.contains("api_key=") && !_loginUrl.endsWith("api_key="))
+                                          ? "1-Tap ICICI Direct Login"
+                                          : "Connecting to ICICI Direct...")),
                               style: const TextStyle(color: AppTheme.cyan, fontWeight: FontWeight.w900, fontSize: 13),
                             ),
                             const SizedBox(width: 6),
@@ -419,15 +468,73 @@ class _IciciCredentialsScreenState extends State<IciciCredentialsScreen> with Wi
                     ),
                   ),
                 ),
-                const SizedBox(height: 22),
+                const SizedBox(height: 18),
+
+                if (_selectedBroker == 'dhan' || _selectedBroker == 'angel') ...[
+                  Text(
+                    _selectedBroker == 'dhan' ? "DHAN CLIENT ID" : "ANGEL CLIENT CODE",
+                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 11, letterSpacing: 0.5),
+                  ),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: _clientIdController,
+                    style: const TextStyle(color: Colors.white, fontSize: 13),
+                    decoration: InputDecoration(
+                      hintText: _selectedBroker == 'dhan' ? "e.g. 1100123456" : "e.g. A123456",
+                      hintStyle: TextStyle(color: Colors.white.withOpacity(0.3), fontSize: 12),
+                      filled: true,
+                      fillColor: Colors.white.withOpacity(0.04),
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide(color: Colors.white.withOpacity(0.12)),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: const BorderSide(color: AppTheme.cyan),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                ],
+
+                if (_selectedBroker == 'angel') ...[
+                  const Text(
+                    "SMARTAPI KEY",
+                    style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 11, letterSpacing: 0.5),
+                  ),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: _apiKeyController,
+                    style: const TextStyle(color: Colors.white, fontSize: 13),
+                    decoration: InputDecoration(
+                      hintText: "SmartAPI X-PrivateKey",
+                      hintStyle: TextStyle(color: Colors.white.withOpacity(0.3), fontSize: 12),
+                      filled: true,
+                      fillColor: Colors.white.withOpacity(0.04),
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide(color: Colors.white.withOpacity(0.12)),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: const BorderSide(color: AppTheme.cyan),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                ],
 
                 // Step 2: Session Token
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text(
-                      "STEP 2: SESSION TOKEN",
-                      style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 11, letterSpacing: 0.5),
+                    Text(
+                      _selectedBroker == 'dhan'
+                          ? "STEP 2: ACCESS TOKEN"
+                          : (_selectedBroker == 'angel' ? "STEP 2: JWT SESSION TOKEN" : "STEP 2: SESSION TOKEN"),
+                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 11, letterSpacing: 0.5),
                     ),
                     GestureDetector(
                       onTap: _pasteFromClipboard,
@@ -558,58 +665,28 @@ class _IciciCredentialsScreenState extends State<IciciCredentialsScreen> with Wi
   }
 
   Widget _buildBrokerSelector() {
-    return Row(
-      children: [
-        // ICICI Direct (Active)
-        Expanded(
-          child: Container(
-            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 10),
-            decoration: BoxDecoration(
-              color: AppTheme.cyan.withOpacity(0.12),
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: AppTheme.cyan),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Row(
-                      children: const [
-                        IciciDirectLogo(size: 16),
-                        SizedBox(width: 6),
-                        Text("ICICI Direct", style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 12)),
-                      ],
-                    ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                      decoration: BoxDecoration(
-                        color: AppTheme.primaryEmerald,
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                      child: const Text("ACTIVE", style: TextStyle(color: Colors.black, fontWeight: FontWeight.w900, fontSize: 8)),
-                    ),
-                  ],
+    Widget card({
+      required String id,
+      required String title,
+      required String sub,
+      required Widget logo,
+      bool soon = false,
+    }) {
+      final isSelected = _selectedBroker == id;
+      return Expanded(
+        child: Opacity(
+          opacity: soon ? 0.5 : 1.0,
+          child: GestureDetector(
+            onTap: soon ? null : () => _selectBroker(id),
+            child: Container(
+              padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 10),
+              decoration: BoxDecoration(
+                color: isSelected ? AppTheme.cyan.withOpacity(0.12) : Colors.white.withOpacity(0.04),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: isSelected ? AppTheme.cyan : Colors.white.withOpacity(0.1),
+                  width: isSelected ? 1.4 : 1.0,
                 ),
-                const SizedBox(height: 4),
-                const Text("1-Click Demat Connect", style: TextStyle(color: AppTheme.cyan, fontSize: 10, fontWeight: FontWeight.w700)),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(width: 8),
-
-        // Zerodha (Coming Soon)
-        Expanded(
-          child: Opacity(
-            opacity: 0.5,
-            child: Container(
-              padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 10),
-              decoration: BoxDecoration(
-                color: Colors.white.withOpacity(0.04),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: Colors.white.withOpacity(0.1)),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -618,71 +695,66 @@ class _IciciCredentialsScreenState extends State<IciciCredentialsScreen> with Wi
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Row(
-                        children: const [
-                          ZerodhaLogo(size: 16),
-                          SizedBox(width: 6),
-                          Text("Zerodha", style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12)),
+                        children: [
+                          logo,
+                          const SizedBox(width: 6),
+                          Text(title, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 12)),
                         ],
                       ),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
                         decoration: BoxDecoration(
-                          color: Colors.white.withOpacity(0.1),
+                          color: soon
+                              ? Colors.white.withOpacity(0.1)
+                              : (isSelected ? AppTheme.primaryEmerald : Colors.white.withOpacity(0.12)),
                           borderRadius: BorderRadius.circular(4),
                         ),
-                        child: const Text("SOON", style: TextStyle(color: AppTheme.textSecondary, fontWeight: FontWeight.w800, fontSize: 8)),
+                        child: Text(
+                          soon ? "SOON" : (isSelected ? "ACTIVE" : "READY"),
+                          style: TextStyle(
+                            color: soon
+                                ? AppTheme.textSecondary
+                                : (isSelected ? Colors.black : Colors.white70),
+                            fontWeight: FontWeight.w900,
+                            fontSize: 8,
+                          ),
+                        ),
                       ),
                     ],
                   ),
                   const SizedBox(height: 4),
-                  const Text("Kite Connect", style: TextStyle(color: AppTheme.textSecondary, fontSize: 10)),
+                  Text(
+                    sub,
+                    style: TextStyle(
+                      color: isSelected ? AppTheme.cyan : AppTheme.textSecondary,
+                      fontSize: 10,
+                      fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                    ),
+                  ),
                 ],
               ),
             ),
           ),
         ),
-        const SizedBox(width: 8),
+      );
+    }
 
-        // Angel One (Coming Soon)
-        Expanded(
-          child: Opacity(
-            opacity: 0.5,
-            child: Container(
-              padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 10),
-              decoration: BoxDecoration(
-                color: Colors.white.withOpacity(0.04),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: Colors.white.withOpacity(0.1)),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Row(
-                        children: const [
-                          AngelOneLogo(size: 16),
-                          SizedBox(width: 6),
-                          Text("Angel One", style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12)),
-                        ],
-                      ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withOpacity(0.1),
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                        child: const Text("SOON", style: TextStyle(color: AppTheme.textSecondary, fontWeight: FontWeight.w800, fontSize: 8)),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 4),
-                  const Text("SmartAPI", style: TextStyle(color: AppTheme.textSecondary, fontSize: 10)),
-                ],
-              ),
-            ),
-          ),
+    return Column(
+      children: [
+        Row(
+          children: [
+            card(id: 'icici', title: 'ICICI Direct', sub: 'Breeze API', logo: const IciciDirectLogo(size: 16)),
+            const SizedBox(width: 8),
+            card(id: 'dhan', title: 'Dhan HQ', sub: 'Trading API v2', logo: const DhanHqLogo(size: 16)),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            card(id: 'angel', title: 'Angel One', sub: 'SmartAPI JWT', logo: const AngelOneLogo(size: 16)),
+            const SizedBox(width: 8),
+            card(id: 'zerodha', title: 'Zerodha', sub: 'Kite Connect', logo: const ZerodhaLogo(size: 16), soon: true),
+          ],
         ),
       ],
     );

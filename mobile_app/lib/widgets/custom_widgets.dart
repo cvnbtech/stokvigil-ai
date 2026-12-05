@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:local_auth/local_auth.dart';
 import '../config/theme.dart';
 import '../services/api_service.dart';
 import '../services/supabase_service.dart';
@@ -757,12 +758,16 @@ class _TradeOrderModalState extends State<TradeOrderModal> {
   late String _orderType;
   int _qty = 10;
   late TextEditingController _limitPriceController;
+  late TextEditingController _triggerPriceController;
   late TextEditingController _targetController;
   late TextEditingController _stopLossController;
   late TextEditingController _qtyController;
+  bool _isPaper = false;
+  bool _autoTrailSl = false;
   bool _isSuccess = false;
   bool _isSubmitting = false;
   String? _errorMessage;
+  final LocalAuthentication _localAuth = LocalAuthentication();
 
   String get _cleanSymbol => widget.symbol.replaceAll('.BO', '').replaceAll('.NS', '').trim().toUpperCase();
   String get _exchange => widget.exchange ?? ((widget.symbol.toUpperCase().endsWith('.BO') || RegExp(r'^\d{6}$').hasMatch(_cleanSymbol)) ? 'BSE' : 'NSE');
@@ -771,16 +776,19 @@ class _TradeOrderModalState extends State<TradeOrderModal> {
   void initState() {
     super.initState();
     _tradeType = widget.initialType;
-    _orderType = 'MARKET';
+    _orderType = 'LIMIT';
     _limitPriceController = TextEditingController(text: widget.currentPrice.toStringAsFixed(2));
+    final cleanSl = widget.stopLoss.replaceAll(RegExp(r'[^0-9.]'), '');
+    _triggerPriceController = TextEditingController(text: cleanSl);
     _targetController = TextEditingController(text: widget.targetPrice.replaceAll(RegExp(r'[^0-9.]'), ''));
-    _stopLossController = TextEditingController(text: widget.stopLoss.replaceAll(RegExp(r'[^0-9.]'), ''));
+    _stopLossController = TextEditingController(text: cleanSl);
     _qtyController = TextEditingController(text: '$_qty');
   }
 
   @override
   void dispose() {
     _limitPriceController.dispose();
+    _triggerPriceController.dispose();
     _targetController.dispose();
     _stopLossController.dispose();
     _qtyController.dispose();
@@ -788,7 +796,7 @@ class _TradeOrderModalState extends State<TradeOrderModal> {
   }
 
   double get _effectivePrice {
-    if (_orderType == 'LIMIT') {
+    if (_orderType == 'LIMIT' || _orderType == 'SL-L') {
       return double.tryParse(_limitPriceController.text.trim()) ?? widget.currentPrice;
     }
     return widget.currentPrice;
@@ -820,9 +828,29 @@ class _TradeOrderModalState extends State<TradeOrderModal> {
   Future<void> _executeOrder() async {
     final user = SupabaseService().currentUser;
     if (user == null) {
-      setState(() => _errorMessage = "Please sign in to execute real trades via Breeze.");
+      setState(() => _errorMessage = "Please sign in to execute trades.");
       return;
     }
+
+    if (!_isPaper) {
+      try {
+        final canCheck = await _localAuth.canCheckBiometrics || await _localAuth.isDeviceSupported();
+        if (canCheck) {
+          final authed = await _localAuth.authenticate(
+            localizedReason: 'Authorize Live $_tradeType order for $_cleanSymbol',
+            options: const AuthenticationOptions(biometricOnly: false, stickyAuth: true),
+          );
+          if (!authed) {
+            if (mounted) setState(() => _errorMessage = "Biometric verification cancelled.");
+            return;
+          }
+        }
+      } catch (e) {
+        debugPrint("Biometric check skipped: $e");
+      }
+    }
+
+    final triggerVal = _orderType == 'SL-L' ? double.tryParse(_triggerPriceController.text.trim()) : null;
 
     setState(() {
       _isSubmitting = true;
@@ -836,6 +864,9 @@ class _TradeOrderModalState extends State<TradeOrderModal> {
       orderType: _orderType,
       quantity: _qty,
       price: _effectivePrice,
+      triggerPrice: triggerVal,
+      isPaper: _isPaper,
+      autoTrailSl: _orderType == 'SL-L' && _autoTrailSl,
     );
 
     if (mounted) {
@@ -844,7 +875,7 @@ class _TradeOrderModalState extends State<TradeOrderModal> {
         if (res['success'] == true) {
           _isSuccess = true;
         } else {
-          _errorMessage = res['error']?.toString() ?? "Failed to send order to Breeze.";
+          _errorMessage = res['error']?.toString() ?? "Failed to submit order.";
         }
       });
     }
@@ -1001,22 +1032,24 @@ class _TradeOrderModalState extends State<TradeOrderModal> {
                     children: [
                       const Text("🎉", style: TextStyle(fontSize: 32)),
                       const SizedBox(height: 8),
-                      const Text(
-                        "Order Executed via ICICI Breeze!",
+                      Text(
+                        _isPaper ? "Paper Sandbox Executed!" : "Order Executed via Connected Broker!",
                         textAlign: TextAlign.center,
-                        style: TextStyle(color: AppTheme.primaryEmerald, fontWeight: FontWeight.w900, fontSize: 15),
+                        style: const TextStyle(color: AppTheme.primaryEmerald, fontWeight: FontWeight.w900, fontSize: 15),
                       ),
                       const SizedBox(height: 8),
                       Text(
-                        "Placed $_tradeType order for $_qty shares of ${widget.symbol} at ₹${_effectivePrice.toStringAsFixed(2)} (Total: ₹${_formatIndian(totalAmount)}).",
+                        "Placed $_tradeType ($_orderType) order for $_qty shares of ${widget.symbol} at ₹${_effectivePrice.toStringAsFixed(2)} (Total: ₹${_formatIndian(totalAmount)}).",
                         textAlign: TextAlign.center,
                         style: const TextStyle(color: AppTheme.textSecondary, fontSize: 12, height: 1.5),
                       ),
                       const SizedBox(height: 12),
-                      const Text(
-                        "📱 Execution Receipt sent to @StokVigilAi_bot on Telegram",
+                      Text(
+                        _isPaper
+                            ? "🧪 Simulated Paper Fill (NSE STT/Slippage Applied)"
+                            : "📱 Execution Receipt sent to @StokVigilAi_bot on Telegram",
                         textAlign: TextAlign.center,
-                        style: TextStyle(color: AppTheme.cyan, fontSize: 11, fontWeight: FontWeight.w800),
+                        style: const TextStyle(color: AppTheme.cyan, fontSize: 11, fontWeight: FontWeight.w800),
                       ),
                     ],
                   ),
@@ -1068,6 +1101,63 @@ class _TradeOrderModalState extends State<TradeOrderModal> {
                     ),
                   ),
                 ],
+                // Live Demat vs Paper Sandbox Switcher
+                Container(
+                  margin: const EdgeInsets.only(bottom: 10),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF080B16),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: AppTheme.cardBorder),
+                  ),
+                  padding: const EdgeInsets.all(3),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: GestureDetector(
+                          onTap: () => setState(() => _isPaper = false),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(vertical: 7),
+                            decoration: BoxDecoration(
+                              color: !_isPaper ? AppTheme.cyan.withOpacity(0.18) : Colors.transparent,
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            alignment: Alignment.center,
+                            child: Text(
+                              "⚡ Live Demat",
+                              style: TextStyle(
+                                color: !_isPaper ? AppTheme.cyan : AppTheme.textSecondary,
+                                fontWeight: FontWeight.w800,
+                                fontSize: 11.5,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      Expanded(
+                        child: GestureDetector(
+                          onTap: () => setState(() => _isPaper = true),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(vertical: 7),
+                            decoration: BoxDecoration(
+                              color: _isPaper ? const Color(0xFF8B5CF6).withOpacity(0.24) : Colors.transparent,
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            alignment: Alignment.center,
+                            child: Text(
+                              "🧪 Paper Sandbox",
+                              style: TextStyle(
+                                color: _isPaper ? const Color(0xFFC4B5FD) : AppTheme.textSecondary,
+                                fontWeight: FontWeight.w800,
+                                fontSize: 11.5,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+
                 // BUY / SELL Segmented Switcher
                 Container(
                   decoration: BoxDecoration(
@@ -1155,60 +1245,43 @@ class _TradeOrderModalState extends State<TradeOrderModal> {
                 ],
                 const SizedBox(height: 14),
 
-                // MARKET / LIMIT Order Type Selector
+                // LIMIT / SL-L / MARKET Order Type Selector
                 Row(
                   children: [
-                    Expanded(
-                      child: GestureDetector(
-                        onTap: () => setState(() => _orderType = 'MARKET'),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(vertical: 9),
-                          decoration: BoxDecoration(
-                            color: _orderType == 'MARKET' ? AppTheme.cyan.withOpacity(0.16) : const Color(0xFF080B16),
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: _orderType == 'MARKET' ? AppTheme.cyan : AppTheme.cardBorder, width: 1.4),
-                          ),
-                          alignment: Alignment.center,
-                          child: Text(
-                            "MARKET ORDER",
-                            style: TextStyle(
-                              color: _orderType == 'MARKET' ? AppTheme.cyan : AppTheme.textSecondary,
-                              fontWeight: FontWeight.w800,
-                              fontSize: 11.5,
+                    for (final type in ['LIMIT', 'SL-L', 'MARKET']) ...[
+                      Expanded(
+                        child: GestureDetector(
+                          onTap: () => setState(() => _orderType = type),
+                          child: Container(
+                            margin: EdgeInsets.only(right: type == 'MARKET' ? 0 : 6),
+                            padding: const EdgeInsets.symmetric(vertical: 9),
+                            decoration: BoxDecoration(
+                              color: _orderType == type ? AppTheme.cyan.withOpacity(0.16) : const Color(0xFF080B16),
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(
+                                color: _orderType == type ? AppTheme.cyan : AppTheme.cardBorder,
+                                width: 1.4,
+                              ),
+                            ),
+                            alignment: Alignment.center,
+                            child: Text(
+                              type == 'SL-L' ? 'SL-L (TRIGGER)' : type,
+                              style: TextStyle(
+                                color: _orderType == type ? AppTheme.cyan : AppTheme.textSecondary,
+                                fontWeight: FontWeight.w800,
+                                fontSize: 11,
+                              ),
                             ),
                           ),
                         ),
                       ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: GestureDetector(
-                        onTap: () => setState(() => _orderType = 'LIMIT'),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(vertical: 9),
-                          decoration: BoxDecoration(
-                            color: _orderType == 'LIMIT' ? AppTheme.cyan.withOpacity(0.16) : const Color(0xFF080B16),
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: _orderType == 'LIMIT' ? AppTheme.cyan : AppTheme.cardBorder, width: 1.4),
-                          ),
-                          alignment: Alignment.center,
-                          child: Text(
-                            "LIMIT ORDER",
-                            style: TextStyle(
-                              color: _orderType == 'LIMIT' ? AppTheme.cyan : AppTheme.textSecondary,
-                              fontWeight: FontWeight.w800,
-                              fontSize: 11.5,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
+                    ],
                   ],
                 ),
                 const SizedBox(height: 12),
 
-                // Dynamic Explanation Card & Custom Limit Input
-                if (_orderType == 'LIMIT') ...[
+                // Dynamic Explanation Card & Custom Limit / SL-L Inputs
+                if (_orderType == 'LIMIT' || _orderType == 'SL-L') ...[
                   Container(
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
@@ -1222,9 +1295,9 @@ class _TradeOrderModalState extends State<TradeOrderModal> {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            const Text(
-                              "CUSTOM LIMIT PRICE (₹)",
-                              style: TextStyle(color: AppTheme.cyan, fontSize: 10, fontWeight: FontWeight.w900),
+                            Text(
+                              _orderType == 'SL-L' ? "SL-L LIMIT PROTECTION PRICE (₹)" : "CUSTOM LIMIT PRICE (₹)",
+                              style: const TextStyle(color: AppTheme.cyan, fontSize: 10, fontWeight: FontWeight.w900),
                             ),
                             Text(
                               "LTP: ₹${widget.currentPrice.toStringAsFixed(2)}",
@@ -1248,6 +1321,49 @@ class _TradeOrderModalState extends State<TradeOrderModal> {
                             onChanged: (_) => setState(() {}),
                           ),
                         ),
+                        if (_orderType == 'SL-L') ...[
+                          const SizedBox(height: 12),
+                          const Text(
+                            "STOP-LOSS TRIGGER PRICE (₹)",
+                            style: TextStyle(color: Color(0xFFF59E0B), fontSize: 10, fontWeight: FontWeight.w900),
+                          ),
+                          const SizedBox(height: 6),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF04060E),
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(color: const Color(0xFFF59E0B).withOpacity(0.5)),
+                            ),
+                            child: TextField(
+                              controller: _triggerPriceController,
+                              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                              style: const TextStyle(color: Color(0xFFFCD34D), fontSize: 15, fontWeight: FontWeight.w900),
+                              decoration: const InputDecoration(
+                                border: InputBorder.none,
+                                hintText: "Enter trigger price",
+                                hintStyle: TextStyle(color: AppTheme.textMuted, fontSize: 12),
+                              ),
+                              onChanged: (_) => setState(() {}),
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          Row(
+                            children: [
+                              Checkbox(
+                                value: _autoTrailSl,
+                                activeColor: AppTheme.emerald,
+                                onChanged: (v) => setState(() => _autoTrailSl = v ?? false),
+                              ),
+                              const Expanded(
+                                child: Text(
+                                  "🛡️ Server Auto-Trail SL-L (Upward ATR ratchet while preserving SEBI Stop-Limit protection)",
+                                  style: TextStyle(color: AppTheme.textSecondary, fontSize: 10.5, fontWeight: FontWeight.w700),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
                         const SizedBox(height: 8),
                         Container(
                           padding: const EdgeInsets.all(8),
@@ -1256,7 +1372,9 @@ class _TradeOrderModalState extends State<TradeOrderModal> {
                             borderRadius: BorderRadius.circular(8),
                           ),
                           child: Text(
-                            "💡 What is a Limit Order? Sets the maximum price (₹${_limitPriceController.text.isEmpty ? widget.currentPrice.toStringAsFixed(2) : _limitPriceController.text}) you are willing to pay. Triggers only if market price reaches or drops below your limit.",
+                            _orderType == 'SL-L'
+                                ? "🛡️ SEBI Compliant SL-L: Uses bounded Limit protection at Trigger (Stop-Loss Market / SL-M is disabled)."
+                                : "💡 Limit Order: Sets maximum/minimum acceptable price (₹${_limitPriceController.text.isEmpty ? widget.currentPrice.toStringAsFixed(2) : _limitPriceController.text}).",
                             style: const TextStyle(color: AppTheme.textSecondary, fontSize: 10.5, height: 1.4),
                           ),
                         ),
@@ -1610,7 +1728,8 @@ class _TradeOrderModalState extends State<TradeOrderModal> {
                   child: Builder(
                     builder: (context) {
                       final isCircuitBlocked = widget.isCircuitLocked && ((_tradeType == 'BUY' && widget.circuitLockType == 'UPPER_CIRCUIT') || (_tradeType == 'SELL' && widget.circuitLockType == 'LOWER_CIRCUIT'));
-                      final isInvalidLimit = _orderType == 'LIMIT' && (double.tryParse(_limitPriceController.text.trim()) ?? 0.0) <= 0.0;
+                      final isInvalidLimit = (_orderType == 'LIMIT' || _orderType == 'SL-L') && (double.tryParse(_limitPriceController.text.trim()) ?? 0.0) <= 0.0;
+                      final isInvalidTrigger = _orderType == 'SL-L' && (double.tryParse(_triggerPriceController.text.trim()) ?? 0.0) <= 0.0;
                       return ElevatedButton(
                         style: ElevatedButton.styleFrom(
                           backgroundColor: Colors.transparent,
@@ -1618,20 +1737,20 @@ class _TradeOrderModalState extends State<TradeOrderModal> {
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                           padding: EdgeInsets.zero,
                         ),
-                        onPressed: (_isSubmitting || isInvalidLimit || isCircuitBlocked) ? null : _executeOrder,
+                        onPressed: (_isSubmitting || isInvalidLimit || isInvalidTrigger || isCircuitBlocked) ? null : _executeOrder,
                         child: _isSubmitting
-                            ? const Row(
+                            ? Row(
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
-                                  SizedBox(
+                                  const SizedBox(
                                     width: 18,
                                     height: 18,
                                     child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
                                   ),
-                                  SizedBox(width: 10),
+                                  const SizedBox(width: 10),
                                   Text(
-                                    "⚡ Sending Order via Breeze…",
-                                    style: TextStyle(
+                                    _isPaper ? "🧪 Executing Paper Order…" : "⚡ Submitting Live Order…",
+                                    style: const TextStyle(
                                       color: Colors.white,
                                       fontWeight: FontWeight.w900,
                                       fontSize: 14,
@@ -1642,11 +1761,15 @@ class _TradeOrderModalState extends State<TradeOrderModal> {
                             : Text(
                                 isCircuitBlocked
                                     ? "⚠️ ${widget.circuitLockType?.replaceAll('_', ' ')} (Order Blocked)"
-                                    : (isInvalidLimit ? "⚠️ Enter a Valid Limit Price" : "⚡ Confirm $_tradeType & Send Order via Breeze →"),
+                                    : (isInvalidTrigger
+                                        ? "⚠️ Enter a Valid SL Trigger Price"
+                                        : (isInvalidLimit
+                                            ? "⚠️ Enter a Valid Limit Price"
+                                            : (_isPaper ? "🧪 Execute Paper $_tradeType →" : "⚡ Confirm $_tradeType & Send Live Order →"))),
                                 style: TextStyle(
                                   color: isCircuitBlocked ? AppTheme.dangerRose : Colors.white,
                                   fontWeight: FontWeight.w900,
-                                  fontSize: 14.5,
+                                  fontSize: 14,
                                   letterSpacing: -0.2,
                                 ),
                               ),

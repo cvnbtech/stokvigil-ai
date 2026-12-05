@@ -154,7 +154,7 @@ class SupabaseService {
     try {
       final data = await client
           .from('stok_alerts')
-          .select()
+          .select('id, user_id, symbol, alert_title, catalyst_type, impact_score, factual_reasons, metrics_snapshot, sent_via_fcm, sent_via_telegram, created_at')
           .eq('user_id', user.id)
           .order('created_at', ascending: false);
       return (data as List).map((json) => StokAlert.fromJson(json)).toList();
@@ -186,7 +186,7 @@ class SupabaseService {
     try {
       final data = await client
           .from('user_watchlists')
-          .select()
+          .select('id, user_id, symbol, isin, company_name, average_buy_price, quantity, is_auto_synced, last_synced_at, created_at')
           .eq('user_id', user.id)
           .order('created_at', ascending: false);
       return List<Map<String, dynamic>>.from(data);
@@ -225,7 +225,7 @@ class SupabaseService {
     final payload = {
       'user_id': user.id,
       'symbol': normalized,
-      'is_auto_synced': false,
+      'is_auto_synced': isAutoSynced,
       if (isin != null && isin.isNotEmpty) 'isin': isin,
       if (companyName != null && companyName.isNotEmpty) 'company_name': companyName,
     };

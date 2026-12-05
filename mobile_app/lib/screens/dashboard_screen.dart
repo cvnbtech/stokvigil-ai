@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import '../config/theme.dart';
 import '../models/models.dart';
@@ -5,6 +6,8 @@ import '../services/api_service.dart';
 import '../services/supabase_service.dart';
 import '../services/fcm_service.dart';
 import '../widgets/custom_widgets.dart';
+import '../widgets/stock_detail_sheet.dart';
+import '../widgets/orders_ledger_sheet.dart';
 
 class DashboardScreen extends StatefulWidget {
   final VoidCallback onOpenCredentials;
@@ -19,17 +22,84 @@ class _DashboardScreenState extends State<DashboardScreen> {
   bool _isLoading = true;
   bool _hasCredentials = false;
   bool _isPortfolioVisible = false;
+  bool _isPaperMode = false;
+  Map<String, dynamic>? _paperPortfolio;
   double _totalValue = 0.0;
+  double _totalInvested = 0.0;
   double _totalPnl = 0.0;
   double _totalPnlPct = 0.0;
   double? _totalDayPnl;
   List<PortfolioHolding> _holdings = [];
   Map<String, dynamic>? _fiiDiiFlows;
+  StreamSubscription<Map<String, dynamic>>? _tickSub;
 
   @override
   void initState() {
     super.initState();
     _loadPortfolioData();
+    _tickSub = ApiService.liveTickStream.listen(_handleLiveTick);
+  }
+
+  @override
+  void dispose() {
+    _tickSub?.cancel();
+    super.dispose();
+  }
+
+  void _handleLiveTick(Map<String, dynamic> tick) {
+    if (!mounted || _holdings.isEmpty) return;
+    final rawSym = (tick['symbol']?.toString() ?? '').trim().toUpperCase();
+    final cleanSym = rawSym.replaceAll(RegExp(r'\.(BO|NS)$'), '');
+    final newPrice = (tick['price'] as num? ?? 0.0).toDouble();
+    if (cleanSym.isEmpty || newPrice <= 0) return;
+
+    bool changed = false;
+    double nextTotalValue = 0.0;
+    double nextTotalInvested = 0.0;
+    final nextHoldings = <PortfolioHolding>[];
+
+    for (final h in _holdings) {
+      final hClean = h.cleanSymbol;
+      final invVal = h.avgPrice > 0 ? h.avgPrice * h.quantity : 0.0;
+
+      if (hClean == cleanSym || h.symbol.trim().toUpperCase() == rawSym) {
+        changed = true;
+        final posVal = double.parse((newPrice * h.quantity).toStringAsFixed(2));
+        final pnl = h.avgPrice > 0 ? double.parse((posVal - invVal).toStringAsFixed(2)) : h.pnl;
+        final pnlPct = h.avgPrice > 0 ? double.parse((((newPrice - h.avgPrice) / h.avgPrice) * 100.0).toStringAsFixed(2)) : h.pnlPercent;
+        nextTotalValue += posVal;
+        nextTotalInvested += invVal;
+        nextHoldings.add(PortfolioHolding(
+          symbol: h.symbol,
+          name: h.name,
+          exchange: h.exchange,
+          quantity: h.quantity,
+          avgPrice: h.avgPrice,
+          currentPrice: double.parse(newPrice.toStringAsFixed(2)),
+          currentValue: posVal,
+          pnl: pnl,
+          pnlPercent: pnlPct,
+          peRatio: h.peRatio,
+          debtToEquity: h.debtToEquity,
+        ));
+      } else {
+        nextTotalValue += h.currentPrice * h.quantity;
+        nextTotalInvested += invVal;
+        nextHoldings.add(h);
+      }
+    }
+
+    if (!changed) return;
+
+    final effectiveInvested = nextTotalInvested > 0 ? nextTotalInvested : _totalInvested;
+    setState(() {
+      _holdings = nextHoldings;
+      _totalValue = double.parse(nextTotalValue.toStringAsFixed(2));
+      if (effectiveInvested > 0) {
+        _totalPnl = double.parse((_totalValue - effectiveInvested).toStringAsFixed(2));
+        _totalPnlPct = double.parse(((_totalPnl / effectiveInvested) * 100.0).toStringAsFixed(2));
+      }
+    });
   }
 
   Future<void> _loadPortfolioData() async {
@@ -54,7 +124,22 @@ class _DashboardScreenState extends State<DashboardScreen> {
     });
 
     setState(() => _isLoading = true);
-    final data = await ApiService().fetchPortfolioSummary(user.id);
+    Map<String, dynamic> data = {};
+    Map<String, dynamic>? paperData;
+    final boot = await ApiService().fetchBootstrap(user.id);
+    if (boot != null && boot['status'] == 'success') {
+      data = Map<String, dynamic>.from((boot['portfolio'] as Map?) ?? {});
+      paperData = boot['paper_portfolio'] is Map
+          ? Map<String, dynamic>.from(boot['paper_portfolio'] as Map)
+          : null;
+    } else {
+      final results = await Future.wait([
+        ApiService().fetchPortfolioSummary(user.id),
+        ApiService().fetchPaperPortfolio(user.id),
+      ]);
+      data = results[0] ?? {};
+      paperData = results[1];
+    }
     
     if (mounted) {
       final todayStr = DateTime.now().toIso8601String().split('T')[0];
@@ -63,7 +148,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
       setState(() {
         _hasCredentials = isTokenValidToday;
+        _paperPortfolio = paperData;
         _totalValue = (data['total_portfolio_value'] ?? 0.0).toDouble();
+        _totalInvested = (data['total_investment_value'] ?? 0.0).toDouble();
         _totalPnl = (data['total_pnl'] ?? 0.0).toDouble();
         _totalPnlPct = (data['total_pnl_percent'] ?? 0.0).toDouble();
         _totalDayPnl = data['total_day_pnl'] != null ? (data['total_day_pnl'] as num).toDouble() : null;
@@ -125,7 +212,30 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isPositive = _totalPnl >= 0;
+    final paperCash = (_paperPortfolio?['paper_cash_balance'] as num? ?? 200000.0).toDouble();
+    final paperEquity = (_paperPortfolio?['total_portfolio_value'] as num? ?? paperCash).toDouble();
+    final paperPnl = (_paperPortfolio?['total_pnl'] as num? ?? 0.0).toDouble();
+    final paperPnlPct = (_paperPortfolio?['total_pnl_percent'] as num? ?? (paperEquity > 0 ? (paperPnl / 200000.0) * 100.0 : 0.0)).toDouble();
+    final paperHoldingsRaw = (_paperPortfolio?['holdings'] as List? ?? []);
+    final paperHoldings = paperHoldingsRaw
+        .map((p) => PortfolioHolding.fromJson({
+              'symbol': p['symbol'],
+              'name': p['symbol'],
+              'exchange': p['exchange'] ?? 'NSE',
+              'quantity': p['quantity'] ?? 0,
+              'avg_price': p['avg_price'] ?? 0,
+              'current_price': p['current_price'] ?? p['avg_price'] ?? 0,
+              'current_value': p['current_value'] ?? ((p['quantity'] ?? 0) * (p['current_price'] ?? p['avg_price'] ?? 0)),
+              'pnl': p['pnl'] ?? 0,
+              'pnl_percent': p['pnl_percent'] ?? 0,
+            }))
+        .toList();
+
+    final displayValue = _isPaperMode ? paperEquity : _totalValue;
+    final displayPnl = _isPaperMode ? paperPnl : _totalPnl;
+    final displayPnlPct = _isPaperMode ? paperPnlPct : _totalPnlPct;
+    final displayHoldings = _isPaperMode ? paperHoldings : _holdings;
+    final isPositive = displayPnl >= 0;
 
     return Scaffold(
       body: SafeArea(
@@ -137,50 +247,128 @@ class _DashboardScreenState extends State<DashboardScreen> {
               // Top Brand Header with Key Active Badge
               StokVigilBrandHeader(
                 logoSize: 38,
-                trailing: GestureDetector(
-                  onTap: widget.onOpenCredentials,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: (_hasCredentials ? AppTheme.cyan : AppTheme.dangerRose).withOpacity(0.12),
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(
-                        color: _hasCredentials ? AppTheme.cyan : AppTheme.dangerRose,
-                        width: 1.2,
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    GestureDetector(
+                      onTap: () => OrdersLedgerSheet.show(context),
+                      child: Container(
+                        margin: const EdgeInsets.only(right: 6),
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF8B5CF6).withOpacity(0.14),
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(color: const Color(0xFF8B5CF6).withOpacity(0.45)),
+                        ),
+                        child: const Text(
+                          "OMS",
+                          style: TextStyle(color: Color(0xFFC4B5FD), fontWeight: FontWeight.w900, fontSize: 11),
+                        ),
                       ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: (_hasCredentials ? AppTheme.cyan : AppTheme.dangerRose).withOpacity(0.15),
-                          blurRadius: 8,
-                          offset: const Offset(0, 2),
-                        ),
-                      ],
                     ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          _hasCredentials ? "●" : "⚡",
-                          style: TextStyle(
-                            fontSize: 11,
+                    GestureDetector(
+                      onTap: widget.onOpenCredentials,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: (_hasCredentials ? AppTheme.cyan : AppTheme.dangerRose).withOpacity(0.12),
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(
                             color: _hasCredentials ? AppTheme.cyan : AppTheme.dangerRose,
+                            width: 1.2,
                           ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: (_hasCredentials ? AppTheme.cyan : AppTheme.dangerRose).withOpacity(0.15),
+                              blurRadius: 8,
+                              offset: const Offset(0, 2),
+                            ),
+                          ],
                         ),
-                        const SizedBox(width: 6),
-                        Text(
-                          _hasCredentials ? "Demat Linked" : "Connect Demat",
-                          style: TextStyle(
-                            color: _hasCredentials ? AppTheme.cyan : AppTheme.dangerRose,
-                            fontWeight: FontWeight.w900,
-                            fontSize: 12,
-                          ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              _hasCredentials ? "●" : "⚡",
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: _hasCredentials ? AppTheme.cyan : AppTheme.dangerRose,
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            Text(
+                              _hasCredentials ? "Demat Linked" : "Connect Demat",
+                              style: TextStyle(
+                                color: _hasCredentials ? AppTheme.cyan : AppTheme.dangerRose,
+                                fontWeight: FontWeight.w900,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ],
                         ),
-                      ],
+                      ),
                     ),
-                  ),
+                  ],
                 ),
               ),
-              const SizedBox(height: 18),
+              const SizedBox(height: 12),
+
+              // Live Demat vs Paper Sandbox Switcher
+              Container(
+                padding: const EdgeInsets.all(3),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF080B16),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: AppTheme.cardBorder),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: GestureDetector(
+                        onTap: () => setState(() => _isPaperMode = false),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(vertical: 7),
+                          decoration: BoxDecoration(
+                            color: !_isPaperMode ? AppTheme.cyan.withOpacity(0.18) : Colors.transparent,
+                            borderRadius: BorderRadius.circular(9),
+                          ),
+                          alignment: Alignment.center,
+                          child: Text(
+                            "⚡ Live Demat",
+                            style: TextStyle(
+                              color: !_isPaperMode ? AppTheme.cyan : AppTheme.textSecondary,
+                              fontWeight: FontWeight.w900,
+                              fontSize: 11.5,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    Expanded(
+                      child: GestureDetector(
+                        onTap: () => setState(() => _isPaperMode = true),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(vertical: 7),
+                          decoration: BoxDecoration(
+                            color: _isPaperMode ? const Color(0xFF8B5CF6).withOpacity(0.24) : Colors.transparent,
+                            borderRadius: BorderRadius.circular(9),
+                          ),
+                          alignment: Alignment.center,
+                          child: Text(
+                            "🧪 Paper Sandbox",
+                            style: TextStyle(
+                              color: _isPaperMode ? const Color(0xFFC4B5FD) : AppTheme.textSecondary,
+                              fontWeight: FontWeight.w900,
+                              fontSize: 11.5,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 14),
 
               // Dynamic Greeting & User Name
               Column(
@@ -346,9 +534,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Text(
-                          "DEMAT PORTFOLIO VALUE",
-                          style: TextStyle(
+                        Text(
+                          _isPaperMode ? "PAPER SANDBOX EQUITY" : "DEMAT PORTFOLIO VALUE",
+                          style: const TextStyle(
                             color: Color(0xFF94A3B8),
                             fontSize: 11,
                             fontWeight: FontWeight.w800,
@@ -400,7 +588,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         textBaseline: TextBaseline.alphabetic,
                         children: [
                           Text(
-                            "₹${_formatCurrency(_totalValue)}",
+                            "₹${_formatCurrency(displayValue)}",
                             style: const TextStyle(
                               color: Colors.white,
                               fontSize: 34,
@@ -409,7 +597,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                             ),
                           ),
                           Text(
-                            ".${_getDecimals(_totalValue)}",
+                            ".${_getDecimals(displayValue)}",
                             style: const TextStyle(
                               color: Colors.white,
                               fontSize: 22,
@@ -438,7 +626,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       children: [
                         Text(
                           _isPortfolioVisible
-                              ? "${isPositive ? '↑ +' : '↓ -'}₹${_formatCurrency(_totalPnl.abs())}"
+                              ? "${isPositive ? '↑ +' : '↓ -'}₹${_formatCurrency(displayPnl.abs())}"
                               : "••••••",
                           style: TextStyle(
                             color: isPositive ? AppTheme.primaryEmerald : AppTheme.dangerRose,
@@ -458,7 +646,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           ),
                           child: Text(
                             _isPortfolioVisible
-                                ? "${isPositive ? '+' : '-'}${_totalPnlPct.abs().toStringAsFixed(2)}%"
+                                ? "${isPositive ? '+' : '-'}${displayPnlPct.abs().toStringAsFixed(2)}%"
                                 : "••• %",
                             style: TextStyle(
                               color: isPositive ? AppTheme.primaryEmerald : AppTheme.dangerRose,
@@ -467,9 +655,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
                             ),
                           ),
                         ),
-                        const Text(
-                          "All Time",
-                          style: TextStyle(
+                        Text(
+                          _isPaperMode ? "Virtual Capital ₹2L" : "All Time",
+                          style: const TextStyle(
                             color: Color(0xFF64748B),
                             fontSize: 11.5,
                             fontWeight: FontWeight.w600,
@@ -497,18 +685,18 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        // Column 1: Invested
+                        // Column 1: Invested or Cash
                         Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text(
-                              "Invested",
-                              style: TextStyle(color: Color(0xFF64748B), fontSize: 11, fontWeight: FontWeight.w600),
+                            Text(
+                              _isPaperMode ? "Paper Cash" : "Invested",
+                              style: const TextStyle(color: Color(0xFF64748B), fontSize: 11, fontWeight: FontWeight.w600),
                             ),
                             const SizedBox(height: 3),
                             Text(
                               _isPortfolioVisible
-                                  ? "₹${_formatCurrency((_totalValue - _totalPnl).clamp(0.0, double.infinity))}"
+                                  ? "₹${_formatCurrency(_isPaperMode ? paperCash : (displayValue - displayPnl).clamp(0.0, double.infinity))}"
                                   : "₹ ••••••",
                               style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w900),
                             ),
@@ -525,7 +713,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                             const SizedBox(height: 3),
                             Text(
                               _isPortfolioVisible
-                                  ? "${_holdings.length} Stocks"
+                                  ? "${displayHoldings.length} Stocks"
                                   : "•• Stocks",
                               style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w900),
                             ),
@@ -569,12 +757,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Text(
-                    "Active Holdings",
-                    style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w900),
+                  Text(
+                    _isPaperMode ? "Paper Sandbox Positions" : "Active Holdings",
+                    style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w900),
                   ),
                   Text(
-                    "Tap for details • ${_holdings.length} stocks",
+                    "Tap for details • ${displayHoldings.length} stocks",
                     style: const TextStyle(color: AppTheme.cyan, fontSize: 12, fontWeight: FontWeight.bold),
                   ),
                 ],
@@ -593,7 +781,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                             child: CircularProgressIndicator(color: AppTheme.cyan),
                           ),
                         )
-                      : _holdings.isEmpty
+                      : displayHoldings.isEmpty
                           ? ListView(
                               physics: const AlwaysScrollableScrollPhysics(),
                               children: [
@@ -602,54 +790,61 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                     children: [
                                       const Icon(Icons.account_balance_wallet_outlined, color: AppTheme.textSecondary, size: 40),
                                       const SizedBox(height: 12),
-                                      const Text("No Holdings Found or Token Expired", style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                                      Text(
+                                        _isPaperMode ? "No Open Paper Positions" : "No Holdings Found or Token Expired",
+                                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                                      ),
                                       const SizedBox(height: 6),
-                                      const Text(
-                                        "Tap 'Needs Key' to setup your ICICI Breeze Session token.",
+                                      Text(
+                                        _isPaperMode
+                                            ? "Place a simulated Paper Sandbox order on any stock to track MTM here."
+                                            : "Tap 'Connect Demat' to setup your broker session token.",
                                         textAlign: TextAlign.center,
-                                        style: TextStyle(color: AppTheme.textSecondary, fontSize: 12),
+                                        style: const TextStyle(color: AppTheme.textSecondary, fontSize: 12),
                                       ),
-                                      const SizedBox(height: 16),
-                                      Container(
-                                        height: 44,
-                                        decoration: BoxDecoration(
-                                          gradient: const LinearGradient(
-                                            colors: [
-                                              Color(0xFF00B4D8),
-                                              Color(0xFF0284C7),
-                                              Color(0xFF6366F1),
-                                              Color(0xFF8B5CF6),
+                                      if (!_isPaperMode) ...[
+                                        const SizedBox(height: 16),
+                                        Container(
+                                          height: 44,
+                                          decoration: BoxDecoration(
+                                            gradient: const LinearGradient(
+                                              colors: [
+                                                Color(0xFF00B4D8),
+                                                Color(0xFF0284C7),
+                                                Color(0xFF6366F1),
+                                                Color(0xFF8B5CF6),
+                                              ],
+                                              begin: Alignment.centerLeft,
+                                              end: Alignment.centerRight,
+                                            ),
+                                            borderRadius: BorderRadius.circular(14),
+                                            boxShadow: const [
+                                              BoxShadow(
+                                                color: Color(0x5506B6D4),
+                                                blurRadius: 12,
+                                                offset: Offset(0, 3),
+                                              ),
                                             ],
-                                            begin: Alignment.centerLeft,
-                                            end: Alignment.centerRight,
                                           ),
-                                          borderRadius: BorderRadius.circular(14),
-                                          boxShadow: const [
-                                            BoxShadow(
-                                              color: Color(0x5506B6D4),
-                                              blurRadius: 12,
-                                              offset: Offset(0, 3),
+                                          child: ElevatedButton(
+                                            style: ElevatedButton.styleFrom(
+                                              backgroundColor: Colors.transparent,
+                                              shadowColor: Colors.transparent,
+                                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                                              padding: const EdgeInsets.symmetric(horizontal: 20),
                                             ),
-                                          ],
-                                        ),
-                                        child: ElevatedButton(
-                                          style: ElevatedButton.styleFrom(
-                                            backgroundColor: Colors.transparent,
-                                            shadowColor: Colors.transparent,
-                                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                                            padding: const EdgeInsets.symmetric(horizontal: 20),
-                                          ),
-                                          onPressed: widget.onOpenCredentials,
-                                          child: const Text(
-                                            "⚡ Connect Demat Broker →",
-                                            style: TextStyle(
-                                              color: Colors.white,
-                                              fontWeight: FontWeight.w900,
-                                              fontSize: 13.5,
+                                            onPressed: widget.onOpenCredentials,
+                                            child: const Text(
+                                              "⚡ Connect Demat Broker →",
+                                              style: TextStyle(
+                                                color: Colors.white,
+                                                fontWeight: FontWeight.w900,
+                                                fontSize: 13.5,
+                                              ),
                                             ),
                                           ),
                                         ),
-                                      ),
+                                      ],
                                     ],
                                   ),
                                 ),
@@ -658,20 +853,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           : ListView.builder(
                               physics: const AlwaysScrollableScrollPhysics(),
                               padding: const EdgeInsets.only(bottom: 16),
-                              itemCount: _holdings.length,
+                              itemCount: displayHoldings.length,
                               itemBuilder: (context, index) {
-                                final item = _holdings[index];
+                                final item = displayHoldings[index];
                                 final pnlPos = item.pnl >= 0;
                     return GlassCard(
                       margin: const EdgeInsets.only(bottom: 12),
-                      onTap: () {
-                        TradeOrderModal.show(
-                          context,
-                          symbol: item.symbol,
-                          currentPrice: item.currentPrice,
-                          initialType: pnlPos ? 'BUY' : 'SELL',
-                        );
-                      },
+                      onTap: () => StockDetailBottomSheet.show(context, holding: item),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [

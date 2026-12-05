@@ -2,8 +2,9 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../config/theme.dart';
 import '../services/api_service.dart';
+import '../services/supabase_service.dart';
 
-/// Institutional Strategy Backtester Screen.
+/// Institutional Strategy Backtester & Custom Rule Builder Screen.
 /// Performs in-memory historical backtests over NSE and BSE equities with 1% capital risk sizing.
 /// Adheres strictly to Zero-Default policy: shows actual backtested exchange metrics or clean error, never fake mock data.
 class BacktestScreen extends StatefulWidget {
@@ -20,11 +21,31 @@ class BacktestScreen extends StatefulWidget {
 
 class _BacktestScreenState extends State<BacktestScreen> {
   late TextEditingController _symbolController;
+  final TextEditingController _portfolioController =
+      TextEditingController(text: 'RELIANCE, TCS, HDFCBANK, INFY, ICICIBANK');
+  final TextEditingController _ruleNameController =
+      TextEditingController(text: 'RSI Oversold + VWAP Reclaim');
+  String _mode = 'single'; // 'single' | 'portfolio' | 'custom'
+  String _ruleLeft = 'RSI_14';
+  String _ruleOp = '<';
+  final TextEditingController _ruleRightController = TextEditingController(text: '40');
+  String _ruleExecMode = 'CONFIRM';
+  Map<String, dynamic>? _savedWebhookInfo;
+  List<Map<String, dynamic>> _savedRules = [];
+
+  Future<void> _loadSavedRules() async {
+    final user = SupabaseService().currentUser;
+    if (user == null) return;
+    final list = await ApiService().fetchCustomRules(user.id);
+    if (!mounted) return;
+    setState(() => _savedRules = list);
+  }
   String _selectedStrategy = 'camarilla_breakout';
   String _selectedPeriod = '1y';
   bool _isLoading = false;
   String? _errorMessage;
   Map<String, dynamic>? _result;
+  Map<String, dynamic>? _portfolioResult;
 
   @override
   void initState() {
@@ -38,16 +59,120 @@ class _BacktestScreenState extends State<BacktestScreen> {
   @override
   void dispose() {
     _symbolController.dispose();
+    _portfolioController.dispose();
+    _ruleNameController.dispose();
+    _ruleRightController.dispose();
     super.dispose();
   }
 
+  Future<void> _runCustomRuleBacktest() async {
+    final sym = _symbolController.text.trim().isEmpty ? 'RELIANCE' : _symbolController.text.trim();
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+      _portfolioResult = null;
+    });
+    final res = await ApiService().backtestCustomRule(
+      symbol: sym,
+      period: _selectedPeriod,
+      conditionsJson: {
+        'logic': 'ALL',
+        'clauses': [
+          {'left': _ruleLeft, 'op': _ruleOp, 'right': _ruleRightController.text.trim()},
+        ],
+      },
+    );
+    if (!mounted) return;
+    setState(() {
+      _isLoading = false;
+      if (res != null && res['status'] == 'success') {
+        _result = res;
+      } else {
+        _result = null;
+        _errorMessage = 'Custom rule backtest unavailable for $sym.';
+      }
+    });
+  }
+
+  Future<void> _saveCustomRule() async {
+    final user = SupabaseService().currentUser;
+    if (user == null) {
+      setState(() => _errorMessage = 'Sign in required to create TradingView webhook rules.');
+      return;
+    }
+    final sym = _symbolController.text.trim().isEmpty ? 'RELIANCE' : _symbolController.text.trim();
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
+    final res = await ApiService().createCustomRule(
+      userId: user.id,
+      name: _ruleNameController.text.trim().isEmpty ? 'Custom Rule' : _ruleNameController.text.trim(),
+      symbol: sym,
+      conditionsJson: {
+        'logic': 'ALL',
+        'clauses': [
+          {'left': _ruleLeft, 'op': _ruleOp, 'right': _ruleRightController.text.trim()},
+        ],
+      },
+      executionMode: _ruleExecMode,
+      isPaper: true,
+    );
+    if (!mounted) return;
+    setState(() {
+      _isLoading = false;
+      if (res != null && res['status'] == 'success') {
+        _savedWebhookInfo = res;
+      } else {
+        _errorMessage = 'Unable to save custom rule.';
+      }
+    });
+    if (res != null && res['status'] == 'success') {
+      await _loadSavedRules();
+    }
+  }
+
   Future<void> _runBacktest() async {
+    if (_mode == 'portfolio') {
+      final syms = _portfolioController.text
+          .split(',')
+          .map((e) => e.trim().toUpperCase())
+          .where((e) => e.isNotEmpty)
+          .toList();
+      if (syms.isEmpty) return;
+
+      setState(() {
+        _isLoading = true;
+        _errorMessage = null;
+        _result = null;
+      });
+
+      final res = await ApiService().runPortfolioBacktest(
+        symbols: syms,
+        period: _selectedPeriod,
+        strategy: _selectedStrategy,
+      );
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+        if (res != null && res['status'] == 'success') {
+          _portfolioResult = res;
+        } else {
+          _portfolioResult = null;
+          _errorMessage = res?['detail']?.toString() ??
+              "Portfolio walk-forward replay unavailable for the selected basket.";
+        }
+      });
+      return;
+    }
+
     final sym = _symbolController.text.trim();
     if (sym.isEmpty) return;
 
     setState(() {
       _isLoading = true;
       _errorMessage = null;
+      _portfolioResult = null;
     });
 
     final res = await ApiService().fetchStrategyBacktest(
@@ -152,6 +277,8 @@ class _BacktestScreenState extends State<BacktestScreen> {
               ),
             ] else if (_errorMessage != null) ...[
               _buildErrorNotice(),
+            ] else if (_portfolioResult != null) ...[
+              _buildPortfolioResultsView(),
             ] else if (_result != null) ...[
               _buildResultsView(),
             ] else ...[
@@ -203,9 +330,247 @@ class _BacktestScreenState extends State<BacktestScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            "TICKER SYMBOL OR SECURITY CODE (NSE / BSE)",
-            style: TextStyle(color: AppTheme.textMuted, fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 0.5),
+          Row(
+            children: [
+              Expanded(
+                child: GestureDetector(
+                  onTap: () => setState(() {
+                    _mode = 'single';
+                    _portfolioResult = null;
+                    _errorMessage = null;
+                  }),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    decoration: BoxDecoration(
+                      color: _mode == 'single' ? AppTheme.cyan.withOpacity(0.16) : const Color(0xFF04060E),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: _mode == 'single' ? AppTheme.cyan : AppTheme.cardBorder),
+                    ),
+                    alignment: Alignment.center,
+                    child: Text(
+                      "📈 Single Stock",
+                      style: TextStyle(
+                        color: _mode == 'single' ? AppTheme.cyan : AppTheme.textSecondary,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: GestureDetector(
+                  onTap: () => setState(() {
+                    _mode = 'portfolio';
+                    _result = null;
+                    _errorMessage = null;
+                  }),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    decoration: BoxDecoration(
+                      color: _mode == 'portfolio' ? const Color(0xFF8B5CF6).withOpacity(0.22) : const Color(0xFF04060E),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: _mode == 'portfolio' ? const Color(0xFF8B5CF6) : AppTheme.cardBorder),
+                    ),
+                    alignment: Alignment.center,
+                    child: Text(
+                      "🧭 Portfolio",
+                      style: TextStyle(
+                        color: _mode == 'portfolio' ? const Color(0xFFC4B5FD) : AppTheme.textSecondary,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: GestureDetector(
+                  onTap: () {
+                    setState(() {
+                      _mode = 'custom';
+                      _portfolioResult = null;
+                      _errorMessage = null;
+                    });
+                    _loadSavedRules();
+                  },
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    decoration: BoxDecoration(
+                      color: _mode == 'custom' ? AppTheme.primaryEmerald.withOpacity(0.18) : const Color(0xFF04060E),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: _mode == 'custom' ? AppTheme.primaryEmerald : AppTheme.cardBorder),
+                    ),
+                    alignment: Alignment.center,
+                    child: Text(
+                      "🛠️ Rules",
+                      style: TextStyle(
+                        color: _mode == 'custom' ? AppTheme.primaryEmerald : AppTheme.textSecondary,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (_mode == 'custom') ...[
+            const SizedBox(height: 12),
+            TextField(
+              controller: _ruleNameController,
+              style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w700),
+              decoration: InputDecoration(
+                labelText: 'RULE NAME',
+                labelStyle: const TextStyle(color: AppTheme.textMuted, fontSize: 10),
+                filled: true,
+                fillColor: const Color(0xFF04060E),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: AppTheme.cardBorder)),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                DropdownButton<String>(
+                  value: _ruleLeft,
+                  dropdownColor: const Color(0xFF080B16),
+                  style: const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w800),
+                  items: const ['CLOSE', 'RSI_14', 'SMA_20', 'SMA_50', 'VWAP', 'CAM_H4', 'CAM_L4']
+                      .map((e) => DropdownMenuItem(value: e, child: Text(e)))
+                      .toList(),
+                  onChanged: (v) => setState(() => _ruleLeft = v ?? 'RSI_14'),
+                ),
+                const SizedBox(width: 8),
+                DropdownButton<String>(
+                  value: _ruleOp,
+                  dropdownColor: const Color(0xFF080B16),
+                  style: const TextStyle(color: AppTheme.cyan, fontSize: 11.5, fontWeight: FontWeight.w900),
+                  items: const ['>', '<', '>=', '<=', 'CROSSES_ABOVE', 'CROSSES_BELOW']
+                      .map((e) => DropdownMenuItem(value: e, child: Text(e)))
+                      .toList(),
+                  onChanged: (v) => setState(() => _ruleOp = v ?? '<'),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: TextField(
+                    controller: _ruleRightController,
+                    style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800),
+                    decoration: const InputDecoration(
+                      hintText: '40 or VWAP',
+                      hintStyle: TextStyle(color: AppTheme.textMuted, fontSize: 11),
+                      isDense: true,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(
+                  child: ElevatedButton(
+                    onPressed: _isLoading ? null : _runCustomRuleBacktest,
+                    style: ElevatedButton.styleFrom(backgroundColor: AppTheme.cyan, foregroundColor: Colors.black),
+                    child: const Text("⚡ Backtest Rule", style: TextStyle(fontWeight: FontWeight.w900, fontSize: 11.5)),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: _isLoading ? null : _saveCustomRule,
+                    style: OutlinedButton.styleFrom(side: const BorderSide(color: AppTheme.primaryEmerald)),
+                    child: const Text("🔗 Save + Webhook", style: TextStyle(color: AppTheme.primaryEmerald, fontWeight: FontWeight.w900, fontSize: 11.5)),
+                  ),
+                ),
+              ],
+            ),
+            if (_savedWebhookInfo != null) ...[
+              const SizedBox(height: 8),
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: AppTheme.cyan.withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: AppTheme.borderCyan),
+                ),
+                child: Text(
+                  "Webhook: ${_savedWebhookInfo!['webhook_path']}\nSecret: ${_savedWebhookInfo!['webhook_secret']}",
+                  style: const TextStyle(color: Colors.white, fontSize: 10.5),
+                ),
+              ),
+            ],
+            if (_savedRules.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              Text(
+                "SAVED RULES (${_savedRules.length})",
+                style: const TextStyle(color: AppTheme.textMuted, fontSize: 10, fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: 6),
+              for (final r in _savedRules)
+                Container(
+                  margin: const EdgeInsets.only(bottom: 6),
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF04060E),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: AppTheme.cardBorder),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          "${r['name']} • ${r['symbol']}",
+                          style: const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w800),
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: () async {
+                          final user = SupabaseService().currentUser;
+                          if (user == null) return;
+                          final next = !(r['is_active'] == true);
+                          final ok = await ApiService().toggleCustomRule(
+                            userId: user.id,
+                            ruleId: r['id'].toString(),
+                            isActive: next,
+                          );
+                          if (ok) await _loadSavedRules();
+                        },
+                        child: Text(
+                          r['is_active'] == true ? "Active" : "Paused",
+                          style: TextStyle(
+                            color: r['is_active'] == true ? AppTheme.primaryEmerald : const Color(0xFFF59E0B),
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.delete_outline, color: AppTheme.dangerRose, size: 17),
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(),
+                        onPressed: () async {
+                          final user = SupabaseService().currentUser;
+                          if (user == null) return;
+                          final ok = await ApiService().deleteCustomRule(
+                            userId: user.id,
+                            ruleId: r['id'].toString(),
+                          );
+                          if (ok) await _loadSavedRules();
+                        },
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ],
+          const SizedBox(height: 12),
+          Text(
+            _mode == 'portfolio'
+                ? "PORTFOLIO BASKET (COMMA-SEPARATED NSE SYMBOLS)"
+                : "TICKER SYMBOL OR SECURITY CODE (NSE / BSE)",
+            style: const TextStyle(color: AppTheme.textMuted, fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 0.5),
           ),
           const SizedBox(height: 8),
 
@@ -221,13 +586,15 @@ class _BacktestScreenState extends State<BacktestScreen> {
                     border: Border.all(color: AppTheme.borderCyan),
                   ),
                   child: TextField(
-                    controller: _symbolController,
+                    controller: _mode == 'portfolio' ? _portfolioController : _symbolController,
                     style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w800),
-                    decoration: const InputDecoration(
-                      hintText: "Enter symbol or security code...",
-                      hintStyle: TextStyle(color: AppTheme.textMuted, fontSize: 12),
+                    decoration: InputDecoration(
+                      hintText: _mode == 'portfolio'
+                          ? "RELIANCE, TCS, HDFCBANK..."
+                          : "Enter symbol or security code...",
+                      hintStyle: const TextStyle(color: AppTheme.textMuted, fontSize: 12),
                       border: InputBorder.none,
-                      contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
                     ),
                     onSubmitted: (_) => _runBacktest(),
                   ),
@@ -385,6 +752,128 @@ class _BacktestScreenState extends State<BacktestScreen> {
             "Under our Zero-Default policy, we never generate synthetic mock trades. Verify the ticker symbol or pick a high-liquidity stock.",
             style: TextStyle(color: AppTheme.textMuted, fontSize: 10),
           ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPortfolioResultsView() {
+    final p = _portfolioResult!;
+    final totalPnl = (p['total_pnl'] as num?)?.toDouble() ?? 0.0;
+    final retPct = (p['portfolio_return_pct'] as num?)?.toDouble() ?? 0.0;
+    final benchPct = (p['nifty_benchmark_return_pct'] as num?)?.toDouble();
+    final alphaPct = (p['alpha_vs_nifty_pct'] as num?)?.toDouble();
+    final sharpe = (p['avg_sharpe_ratio'] as num?)?.toDouble() ?? 0.0;
+    final winRate = (p['avg_win_rate_pct'] as num?)?.toDouble() ?? 0.0;
+    final p50Dd = (p['monte_carlo_dd_p50_pct'] as num?)?.toDouble() ?? 0.0;
+    final p95Dd = (p['monte_carlo_dd_p95_pct'] as num?)?.toDouble() ?? 0.0;
+    final folds = (p['walk_forward_folds'] as List?) ?? [];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          decoration: BoxDecoration(
+            color: const Color(0xFF8B5CF6).withOpacity(0.1),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: const Color(0xFF8B5CF6).withOpacity(0.4)),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Expanded(
+                child: Text(
+                  "${(p['symbols_tested'] as List? ?? []).join(', ')} • ${p['period']}",
+                  style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w900),
+                ),
+              ),
+              Text(
+                "${totalPnl >= 0 ? '+' : ''}₹${totalPnl.toStringAsFixed(0)} ($retPct%)",
+                style: TextStyle(
+                  color: totalPnl >= 0 ? AppTheme.emerald : AppTheme.rose,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        GridView.count(
+          crossAxisCount: 2,
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          mainAxisSpacing: 8,
+          crossAxisSpacing: 8,
+          childAspectRatio: 1.85,
+          children: [
+            _kpiTile(
+              "ALPHA VS NIFTY",
+              alphaPct != null ? "${alphaPct >= 0 ? '+' : ''}$alphaPct%" : "$retPct%",
+              benchPct != null ? "NIFTY: $benchPct%" : "Benchmark N/A",
+              (alphaPct ?? retPct) >= 0 ? AppTheme.emerald : AppTheme.rose,
+            ),
+            _kpiTile("SHARPE / WIN RATE", "$sharpe • $winRate%", "${p['total_trades'] ?? 0} trades", AppTheme.cyan),
+            _kpiTile("MC P50 DRAWDOWN", "-$p50Dd%", "1,000-path median", AppTheme.amber),
+            _kpiTile("MC P95 TAIL DD", "-$p95Dd%", "95th %ile tail risk", AppTheme.rose),
+          ],
+        ),
+        if (folds.isNotEmpty) ...[
+          const SizedBox(height: 14),
+          const Text(
+            "WALK-FORWARD OUT-OF-SAMPLE FOLDS",
+            style: TextStyle(color: AppTheme.textMuted, fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 0.5),
+          ),
+          const SizedBox(height: 8),
+          for (final f in folds)
+            Container(
+              margin: const EdgeInsets.only(bottom: 6),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+              decoration: BoxDecoration(
+                color: const Color(0xFF080B16),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: AppTheme.cardBorder),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    "${f['label'] ?? 'Fold #${f['fold']}'} (${f['trades'] ?? 0} trades • ${f['win_rate_pct'] ?? 0}% WR)",
+                    style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700),
+                  ),
+                  Text(
+                    "${((f['net_pnl'] ?? 0) as num) >= 0 ? '+' : ''}₹${f['net_pnl'] ?? 0}",
+                    style: TextStyle(
+                      color: ((f['net_pnl'] ?? 0) as num) >= 0 ? AppTheme.emerald : AppTheme.rose,
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ],
+    );
+  }
+
+  Widget _kpiTile(String label, String value, String sub, Color color) {
+    return Container(
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: const Color(0xFF080B16),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppTheme.cardBorder),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Text(label, style: const TextStyle(color: AppTheme.textMuted, fontSize: 9, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 3),
+          Text(value, style: TextStyle(color: color, fontSize: 14, fontWeight: FontWeight.w900)),
+          Text(sub, style: const TextStyle(color: AppTheme.textSecondary, fontSize: 9.5)),
         ],
       ),
     );

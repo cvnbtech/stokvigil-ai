@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../config/theme.dart';
 import '../providers/watchlist_provider.dart';
 import '../services/api_service.dart';
@@ -42,6 +43,25 @@ class _WatchlistScreenState extends State<WatchlistScreen> {
   void initState() {
     super.initState();
     _searchController.addListener(_onSearchChanged);
+    _loadViewModePreference();
+  }
+
+  Future<void> _loadViewModePreference() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final saved = prefs.getString('stokvigil_watchlist_view_mode');
+      if (saved != null && mounted) {
+        setState(() => _isBeginnerMode = saved != 'PRO');
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _setViewModePreference(bool isBeginner) async {
+    setState(() => _isBeginnerMode = isBeginner);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('stokvigil_watchlist_view_mode', isBeginner ? 'BEGINNER' : 'PRO');
+    } catch (_) {}
   }
 
   void _onSearchChanged() {
@@ -314,7 +334,9 @@ class _WatchlistScreenState extends State<WatchlistScreen> {
                               ),
                               const SizedBox(width: 5),
                               Text(
-                                isOpen ? "LIVE 30s TICK" : "MARKET CLOSED (EOD)",
+                                provider.isStreamActive
+                                    ? "⚡ LIVE STREAM"
+                                    : (isOpen ? "30s POLL" : "MARKET CLOSED (EOD)"),
                                 style: TextStyle(
                                   color: color,
                                   fontSize: 9.5,
@@ -580,7 +602,7 @@ class _WatchlistScreenState extends State<WatchlistScreen> {
                 Expanded(
                   child: GestureDetector(
                     onTap: () {
-                      if (!_isBeginnerMode) setState(() => _isBeginnerMode = true);
+                      if (!_isBeginnerMode) _setViewModePreference(true);
                     },
                     child: Container(
                       padding: const EdgeInsets.symmetric(vertical: 7),
@@ -612,7 +634,7 @@ class _WatchlistScreenState extends State<WatchlistScreen> {
                 Expanded(
                   child: GestureDetector(
                     onTap: () {
-                      if (_isBeginnerMode) setState(() => _isBeginnerMode = false);
+                      if (_isBeginnerMode) _setViewModePreference(false);
                     },
                     child: Container(
                       padding: const EdgeInsets.symmetric(vertical: 7),
