@@ -350,8 +350,8 @@ class WatchlistProvider extends ChangeNotifier {
   void _scheduleStreamReconnect() {
     _streamReconnectTimer?.cancel();
     if (_currentUserId == null || _watchlist.isEmpty) return;
-    final delaySecs = (2 << _streamReconnectAttempts).clamp(2, 30);
-    _streamReconnectAttempts = (_streamReconnectAttempts + 1).clamp(0, 4);
+    final delaySecs = (2 << _streamReconnectAttempts).clamp(2, 30).toInt();
+    _streamReconnectAttempts = (_streamReconnectAttempts + 1).clamp(0, 4).toInt();
     _streamReconnectTimer = Timer(Duration(seconds: delaySecs), () {
       _activeStreamSymbolsKey = '';
       _startQuoteStream();

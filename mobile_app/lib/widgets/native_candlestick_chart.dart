@@ -43,7 +43,7 @@ class _NativeCandlestickChartState extends State<NativeCandlestickChart> {
     final endIdx = math.min(total, startIdx + count);
     final span = math.max(1, endIdx - startIdx);
     final usableW = math.max(1.0, chartWidth - 56.0);
-    final rel = ((localPos.dx / usableW) * span).floor().clamp(0, span - 1);
+    final rel = ((localPos.dx / usableW) * span).floor().clamp(0, span - 1).toInt();
     final absIdx = startIdx + rel;
     if (absIdx >= 0 && absIdx < total) {
       setState(() => _crosshairIndex = absIdx);
@@ -63,13 +63,13 @@ class _NativeCandlestickChartState extends State<NativeCandlestickChart> {
           onScaleStart: (_) => _scaleBaseCount = _visibleCount,
           onScaleUpdate: (details) {
             if (details.pointerCount >= 2 || (details.scale - 1.0).abs() > 0.04) {
-              final next = (_scaleBaseCount / details.scale).round().clamp(16, math.max(20, widget.candles.length));
+              final next = (_scaleBaseCount / details.scale).round().clamp(16, math.max(20, widget.candles.length)).toInt();
               setState(() => _visibleCount = next);
             } else if (details.focalPointDelta.dx.abs() > 0.5) {
               final step = details.focalPointDelta.dx > 0 ? 1 : -1;
               final maxOff = math.max(0, widget.candles.length - math.min(widget.candles.length, _visibleCount));
               setState(() {
-                _endOffset = (_endOffset + step).clamp(0, maxOff);
+                _endOffset = (_endOffset + step).clamp(0, maxOff).toInt();
               });
             }
           },
