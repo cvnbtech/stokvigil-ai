@@ -110,8 +110,8 @@
             <text x="114" y="28" fill="#00FF88" font-size="12.5" font-weight="bold" font-family="'Rajdhani', sans-serif" text-anchor="middle">
               CATALYST EVENT DETECTED
             </text>
-            <text x="114" y="48" fill="#E2E8F0" font-size="10.5" text-anchor="middle">5-Min Block Deal • Breakout &gt; H4</text>
-            <text x="114" y="66" fill="#6EE7B7" font-size="10" font-weight="600" text-anchor="middle">Volume Surge ≥ 2.5x RVOL</text>
+            <text x="114" y="48" fill="#E2E8F0" font-size="10.5" text-anchor="middle">5m Block Deal • &gt; H4 • TV Webhook</text>
+            <text x="114" y="66" fill="#6EE7B7" font-size="10" font-weight="600" text-anchor="middle">RVOL ≥ 2.5x • Safe Rule Engine</text>
           </g>
 
           <!-- Inside Arrow -->
