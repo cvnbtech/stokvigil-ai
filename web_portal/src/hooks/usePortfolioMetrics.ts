@@ -9,6 +9,8 @@ interface UsePortfolioMetricsProps {
 }
 
 export function usePortfolioMetrics({ getAuthHeaders, userId, onDematSynced }: UsePortfolioMetricsProps) {
+  const onDematSyncedRef = useRef(onDematSynced);
+  onDematSyncedRef.current = onDematSynced;
   const [holdings, setHoldings] = useState<HoldingItem[]>([]);
   const [totalValue, setTotalValue] = useState(0);
   const [totalInvested, setTotalInvested] = useState(0);
@@ -167,9 +169,7 @@ export function usePortfolioMetrics({ getAuthHeaders, userId, onDematSynced }: U
                 }
               }
 
-              if (onDematSynced) {
-                onDematSynced(uid);
-              }
+              onDematSyncedRef.current?.(uid);
             } catch (err) {
               console.warn("Error auto-syncing demat holdings to watchlists:", err);
             }
@@ -187,7 +187,7 @@ export function usePortfolioMetrics({ getAuthHeaders, userId, onDematSynced }: U
       setTotalPnl(0);
       setTotalPnlPct(0);
     }
-  }, [getAuthHeaders, onDematSynced]);
+  }, [getAuthHeaders]);
 
   const loadProfileData = useCallback(async (uid: string) => {
     try {

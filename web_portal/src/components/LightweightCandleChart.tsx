@@ -155,6 +155,7 @@ export default function LightweightCandleChart({
   const camarillaLinesRef = useRef<IPriceLine[]>([]);
 
   const [interval, setInterval] = useState(initialInterval);
+  const [retryNonce, setRetryNonce] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [camarilla, setCamarilla] = useState<CamarillaLevels | null>(null);
@@ -220,12 +221,16 @@ export default function LightweightCandleChart({
         // Pure Backend Ingestion: Routes strictly to the Python FastAPI backend engine via /api/stocks/candles
         const res = await fetch(
           `/api/stocks/candles?symbol=${encodeURIComponent(cleanSym)}&interval=${interval}&period=${period}`,
-          { cache: "no-store", signal: AbortSignal.timeout(8000) }
+          { cache: "no-store", signal: AbortSignal.timeout(15000) }
         );
 
         if (!res.ok) {
           const errData = await res.json().catch(() => ({}));
-          throw new Error(errData?.error || `Failed to load candle data from Python backend (HTTP ${res.status}).`);
+          const rawMsg = String(errData?.error || `Failed to load candle data from Python backend (HTTP ${res.status}).`);
+          const cleanMsg = rawMsg.includes("<html")
+            ? "Market backend is waking up on Cloud Run (HTTP 503). Tap Retry in a few seconds."
+            : rawMsg;
+          throw new Error(cleanMsg);
         }
         const data = await res.json();
         if (!isMounted) return;
@@ -448,7 +453,7 @@ export default function LightweightCandleChart({
         chartRef.current = null;
       }
     };
-  }, [symbol, interval, backendUrl]);
+  }, [symbol, interval, backendUrl, retryNonce]);
 
   const targetCanvasHeight = isMaximized ? Math.max(520, (typeof window !== "undefined" ? window.innerHeight : 800) - 240) : 380;
 
@@ -745,15 +750,33 @@ export default function LightweightCandleChart({
               position: "absolute",
               inset: 0,
               display: "flex",
+              flexDirection: "column",
               alignItems: "center",
               justifyContent: "center",
-              color: "#f43f5e",
-              fontSize: 12,
-              padding: 20,
+              gap: 12,
+              color: "#FB7185",
+              fontSize: 12.5,
+              fontWeight: 600,
+              padding: 24,
               textAlign: "center",
             }}
           >
-            {error}
+            <div style={{ maxWidth: 420, lineHeight: 1.5 }}>{error}</div>
+            <button
+              onClick={() => setRetryNonce((n) => n + 1)}
+              style={{
+                background: "linear-gradient(135deg, #FACC15, #F97316)",
+                color: "#0E0D0C",
+                border: "1px solid rgba(255,250,240,0.45)",
+                borderRadius: 999,
+                padding: "7px 16px",
+                fontSize: 11.5,
+                fontWeight: 800,
+                cursor: "pointer",
+              }}
+            >
+              ↻ Retry Chart
+            </button>
           </div>
         ) : (
           <>

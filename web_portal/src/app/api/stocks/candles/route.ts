@@ -5,6 +5,21 @@ export const dynamic = "force-dynamic";
 const candleCache = new Map<string, { data: any; timestamp: number }>();
 const CACHE_TTL_MS = 15000; // 15 seconds
 
+function sanitizeUpstreamError(status: number, rawBody: string): string {
+  const trimmed = (rawBody || "").trim();
+  if (!trimmed || /^<!doctype|^<html/i.test(trimmed)) {
+    if (status === 503) {
+      return "Market backend is waking up on Cloud Run (HTTP 503). Please tap Retry in a few seconds.";
+    }
+    if (status === 502 || status === 504) {
+      return `Market backend gateway timeout (HTTP ${status}). Please tap Retry.`;
+    }
+    return `Market backend returned HTTP ${status}.`;
+  }
+  const cleanText = trimmed.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+  return `Python backend returned HTTP ${status}: ${cleanText.slice(0, 220)}`;
+}
+
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
   const symbol = (searchParams.get("symbol") || "").trim().toUpperCase();
@@ -18,57 +33,79 @@ export async function GET(req: NextRequest) {
   const cacheKey = `${symbol}:${interval}:${period}`;
   const now = Date.now();
   const cached = candleCache.get(cacheKey);
-  if (cached && (now - cached.timestamp) < CACHE_TTL_MS) {
+  if (cached && now - cached.timestamp < CACHE_TTL_MS) {
     return NextResponse.json(cached.data, {
-      headers: { "X-Cache": "HIT", "Cache-Control": "public, max-age=15, stale-while-revalidate=30" }
+      headers: { "X-Cache": "HIT", "Cache-Control": "public, max-age=15, stale-while-revalidate=30" },
     });
   }
 
   // Pure Backend Proxy: Routes strictly and solely to the Python FastAPI backend engine.
-  // Zero secondary calculation engines or synthetic client-side fallbacks.
   const backendBase = (
     process.env.STOKVIGIL_BACKEND_URL ||
     process.env.NEXT_PUBLIC_BACKEND_URL ||
     "http://localhost:8000"
   ).replace(/\/+$/, "");
 
-  try {
-    const backendUrl = `${backendBase}/api/stocks/candles?symbol=${encodeURIComponent(symbol)}&interval=${interval}&period=${period}`;
-    const backendRes = await fetch(backendUrl, {
-      headers: { "Accept": "application/json" },
-      cache: "no-store",
-      signal: AbortSignal.timeout(6000)
-    });
+  const backendUrl = `${backendBase}/api/stocks/candles?symbol=${encodeURIComponent(symbol)}&interval=${interval}&period=${period}`;
 
-    if (backendRes.ok) {
-      const data = await backendRes.json();
-      if (data && data.candles && data.candles.length > 0) {
-        candleCache.set(cacheKey, { data, timestamp: now });
-        return NextResponse.json(data, {
-          headers: { "X-Cache": "MISS-BACKEND", "Cache-Control": "public, max-age=15, stale-while-revalidate=30" }
-        });
+  let lastStatus = 502;
+  let lastBody = "";
+  let lastErrMsg = "";
+
+  // Retry transient Cloud Run cold-start 502/503/504 responses cleanly
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const backendRes = await fetch(backendUrl, {
+        headers: { Accept: "application/json" },
+        cache: "no-store",
+        signal: AbortSignal.timeout(9000),
+      });
+
+      if (backendRes.ok) {
+        const data = await backendRes.json();
+        if (data && data.candles && data.candles.length > 0) {
+          candleCache.set(cacheKey, { data, timestamp: Date.now() });
+          return NextResponse.json(data, {
+            headers: { "X-Cache": "MISS-BACKEND", "Cache-Control": "public, max-age=15, stale-while-revalidate=30" },
+          });
+        }
+        return NextResponse.json(data, { status: backendRes.status });
       }
-      return NextResponse.json(data, { status: backendRes.status });
+
+      lastStatus = backendRes.status;
+      lastBody = await backendRes.text().catch(() => "");
+
+      if (![502, 503, 504].includes(lastStatus) || attempt === 2) {
+        break;
+      }
+    } catch (backendErr: any) {
+      lastErrMsg = backendErr?.message || "Connection refused";
+      if (attempt === 2) {
+        return NextResponse.json(
+          {
+            error: `Python backend unreachable (${lastErrMsg}). Please verify backend is running on ${backendBase}.`,
+            symbol,
+            interval,
+            period,
+            candles: [],
+            camarilla: null,
+          },
+          { status: 502 }
+        );
+      }
     }
-
-    const errText = await backendRes.text().catch(() => "");
-    return NextResponse.json({
-      error: `Python backend returned HTTP ${backendRes.status}: ${errText || "No candle data found."}`,
-      symbol,
-      interval,
-      period,
-      candles: [],
-      camarilla: null
-    }, { status: backendRes.status });
-
-  } catch (backendErr: any) {
-    return NextResponse.json({
-      error: `Python backend unreachable (${backendErr?.message || "Connection refused"}). Please verify backend is running on ${backendBase}.`,
-      symbol,
-      interval,
-      period,
-      candles: [],
-      camarilla: null
-    }, { status: 502 });
+    await new Promise((r) => setTimeout(r, 1500));
   }
+
+  return NextResponse.json(
+    {
+      error: sanitizeUpstreamError(lastStatus, lastBody),
+      symbol,
+      interval,
+      period,
+      candles: [],
+      camarilla: null,
+    },
+    { status: lastStatus }
+  );
 }

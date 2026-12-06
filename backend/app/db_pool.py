@@ -80,7 +80,7 @@ async def init_db_pool() -> Optional[Any]:
             # Transaction mode does not support prepared statements across pooled connections
             _db_pool = await asyncpg.create_pool(
                 raw_url,
-                min_size=2,
+                min_size=1,
                 max_size=10,
                 command_timeout=10.0,
                 statement_cache_size=0,

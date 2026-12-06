@@ -38,15 +38,14 @@ html, body {
     radial-gradient(circle at 16% 86%, rgba(30, 96, 108, 0.44) 0%, transparent 38%),
     radial-gradient(circle at 78% 12%, rgba(24, 72, 86, 0.38) 0%, transparent 34%),
     linear-gradient(155deg, #1E1915 0%, #100E0C 48%, #181411 100%);
-  background-attachment: fixed;
 }
 
-/* Sculpted Optical Liquid Glass Primitives */
+/* Sculpted Optical Liquid Glass Primitives (GPU-efficient, zero nested heavy blurs) */
 .glass-shell {
   position: relative;
-  background: linear-gradient(135deg, rgba(255, 248, 238, 0.12) 0%, rgba(34, 29, 25, 0.30) 48%, rgba(16, 14, 12, 0.40) 100%);
-  backdrop-filter: blur(40px) saturate(195%);
-  -webkit-backdrop-filter: blur(40px) saturate(195%);
+  background: linear-gradient(135deg, rgba(255, 248, 238, 0.12) 0%, rgba(34, 29, 25, 0.34) 48%, rgba(16, 14, 12, 0.44) 100%);
+  backdrop-filter: blur(26px) saturate(175%);
+  -webkit-backdrop-filter: blur(26px) saturate(175%);
   border: 1.5px solid rgba(255, 244, 228, 0.28);
   box-shadow:
     inset 1.5px 1.5px 0 0 rgba(255, 250, 240, 0.48),
@@ -57,8 +56,6 @@ html, body {
 .glass-card {
   position: relative;
   background: linear-gradient(135deg, rgba(255, 248, 238, 0.11) 0%, rgba(255, 248, 238, 0.04) 55%, rgba(20, 17, 15, 0.18) 100%);
-  backdrop-filter: blur(28px) saturate(185%);
-  -webkit-backdrop-filter: blur(28px) saturate(185%);
   border: 1px solid rgba(255, 244, 228, 0.22);
   box-shadow:
     inset 1px 1px 0 0 rgba(255, 250, 240, 0.36),
@@ -74,8 +71,8 @@ html, body {
 
 .glass-pill {
   background: linear-gradient(135deg, rgba(255, 248, 238, 0.13) 0%, rgba(28, 24, 21, 0.42) 100%);
-  backdrop-filter: blur(32px) saturate(190%);
-  -webkit-backdrop-filter: blur(32px) saturate(190%);
+  backdrop-filter: blur(20px) saturate(170%);
+  -webkit-backdrop-filter: blur(20px) saturate(170%);
   border: 1.2px solid rgba(255, 244, 228, 0.26);
   box-shadow: inset 1px 1px 0 rgba(255, 250, 240, 0.42), 0 18px 40px -10px rgba(0, 0, 0, 0.58);
 }

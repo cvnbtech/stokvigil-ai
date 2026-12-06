@@ -646,12 +646,9 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
                             width: 46,
                             height: 46,
                             decoration: BoxDecoration(
-                              gradient: const LinearGradient(
-                                colors: [Color(0xFFFACC15), Color(0xFFFACC15)],
-                                begin: Alignment.topLeft,
-                                end: Alignment.bottomRight,
-                              ),
+                              gradient: AppTheme.heroVaultGradient,
                               borderRadius: BorderRadius.circular(14),
+                              border: Border.all(color: Colors.white.withOpacity(0.35), width: 1),
                             ),
                             child: Center(
                               child: Text(
@@ -749,7 +746,7 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
                                 ),
                                 SizedBox(height: 2),
                                 Text(
-                                  "Required daily — expires at midnight IST",
+                                  "Daily token • Auto-expires midnight",
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(color: AppTheme.textSecondary, fontSize: 10.5),
                                 ),
@@ -886,7 +883,10 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
                         style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800),
                         decoration: InputDecoration(
                           labelText: "Max Heat %",
+                          hintText: "5.0",
+                          floatingLabelBehavior: FloatingLabelBehavior.always,
                           labelStyle: const TextStyle(color: AppTheme.textSecondary, fontSize: 10),
+                          hintStyle: const TextStyle(color: AppTheme.textMuted, fontSize: 11),
                           filled: true,
                           fillColor: AppTheme.cardBackground2,
                           contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
@@ -902,7 +902,10 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
                         style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800),
                         decoration: InputDecoration(
                           labelText: "Daily Loss ₹",
+                          hintText: "5000",
+                          floatingLabelBehavior: FloatingLabelBehavior.always,
                           labelStyle: const TextStyle(color: AppTheme.textSecondary, fontSize: 10),
+                          hintStyle: const TextStyle(color: AppTheme.textMuted, fontSize: 11),
                           filled: true,
                           fillColor: AppTheme.cardBackground2,
                           contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
@@ -918,7 +921,10 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
                         style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800),
                         decoration: InputDecoration(
                           labelText: "Capital ₹",
+                          hintText: "100000",
+                          floatingLabelBehavior: FloatingLabelBehavior.always,
                           labelStyle: const TextStyle(color: AppTheme.textSecondary, fontSize: 10),
+                          hintStyle: const TextStyle(color: AppTheme.textMuted, fontSize: 11),
                           filled: true,
                           fillColor: AppTheme.cardBackground2,
                           contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
@@ -1299,7 +1305,7 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
                             ),
                             SizedBox(height: 2),
                             Text(
-                              "Option chain legs, Delta/Gamma/Theta/Vega & SPAN est.",
+                              "Option legs, Greeks & SPAN margin",
                               style: TextStyle(color: AppTheme.textSecondary, fontSize: 10.5),
                             ),
                           ],
@@ -1421,30 +1427,19 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
           const SizedBox(height: 20),
 
           // ─────────────────────────────────────────────
-          // BOTTOM ACTION: SIGN OUT (GRADIENT PILL CTA)
+          // BOTTOM ACTION: SIGN OUT (SMOKED GLASS CAPSULE)
           // ─────────────────────────────────────────────
           Container(
             width: double.infinity,
-            height: 52,
+            height: 50,
             decoration: BoxDecoration(
               gradient: const LinearGradient(
-                colors: [
-                  Color(0xFFF97316), // Vibrant Cyan
-                  Color(0xFFF97316), // Sky Blue
-                  Color(0xFFFACC15), // Indigo
-                  Color(0xFFFACC15), // Violet Purple
-                ],
-                begin: Alignment.centerLeft,
-                end: Alignment.centerRight,
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [Color(0x24FFF8EE), Color(0x381A1613)],
               ),
               borderRadius: BorderRadius.circular(16),
-              boxShadow: const [
-                BoxShadow(
-                  color: Color(0x66F97316),
-                  blurRadius: 16,
-                  offset: Offset(0, 4),
-                ),
-              ],
+              border: Border.all(color: AppTheme.cardBorder, width: 1.1),
             ),
             child: ElevatedButton(
               style: ElevatedButton.styleFrom(
@@ -1457,14 +1452,14 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
               child: const Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(Icons.logout_rounded, color: Colors.white, size: 19),
+                  Icon(Icons.logout_rounded, color: AppTheme.gold, size: 18),
                   SizedBox(width: 8),
                   Text(
                     "Sign Out",
                     style: TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w900,
-                      fontSize: 15,
+                      color: AppTheme.textPrimary,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 14.5,
                       letterSpacing: -0.2,
                     ),
                   ),
@@ -1472,7 +1467,7 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
               ),
             ),
           ),
-          const SizedBox(height: 24),
+          SizedBox(height: 110 + MediaQuery.paddingOf(context).bottom),
         ],
       ),
     );

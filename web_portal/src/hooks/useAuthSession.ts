@@ -44,6 +44,11 @@ export function useAuthSession({ onSessionLoaded, onSignedOut }: UseAuthSessionP
   const [isDeletingAccount, setIsDeletingAccount] = useState(false);
 
   const lastLoadedUidRef = useRef<string | null>(null);
+  const wasSignedInRef = useRef<boolean | null>(null);
+  const onSessionLoadedRef = useRef(onSessionLoaded);
+  onSessionLoadedRef.current = onSessionLoaded;
+  const onSignedOutRef = useRef(onSignedOut);
+  onSignedOutRef.current = onSignedOut;
 
   const getAuthHeaders = useCallback(async () => {
     let token = "";
@@ -59,31 +64,34 @@ export function useAuthSession({ onSessionLoaded, onSignedOut }: UseAuthSessionP
 
   const handleSession = useCallback((session: any) => {
     if (session?.user) {
+      wasSignedInRef.current = true;
       setAuthToken(session?.access_token || "");
       const u: AuthUser = {
         id: session.user.id,
         name: session.user.user_metadata?.full_name || session.user.email?.split("@")[0] || "Investor",
         email: session.user.email || ""
       };
-      setUser(u);
-      setScreen("app");
+      setUser((prev) =>
+        prev && prev.id === u.id && prev.email === u.email && prev.name === u.name ? prev : u
+      );
+      setScreen((prev) => (prev === "app" ? prev : "app"));
 
       if (lastLoadedUidRef.current !== session.user.id) {
         lastLoadedUidRef.current = session.user.id;
-        if (onSessionLoaded) {
-          onSessionLoaded(session.user.id);
-        }
+        onSessionLoadedRef.current?.(session.user.id);
       }
     } else {
-      setAuthToken("");
+      const hadSession = wasSignedInRef.current === true;
+      wasSignedInRef.current = false;
+      setAuthToken((prev) => (prev === "" ? prev : ""));
       lastLoadedUidRef.current = null;
-      setUser(null);
-      setScreen("auth");
-      if (onSignedOut) {
-        onSignedOut();
+      setUser((prev) => (prev === null ? prev : null));
+      setScreen((prev) => (prev === "auth" ? prev : "auth"));
+      if (hadSession) {
+        onSignedOutRef.current?.();
       }
     }
-  }, [onSessionLoaded, onSignedOut]);
+  }, []);
 
   useEffect(() => {
     if (!supabase) return;

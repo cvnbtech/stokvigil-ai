@@ -34,14 +34,8 @@ logger = logging.getLogger("stokvigil.main")
 # APPLICATION LIFESPAN CONTEXT MANAGER
 # ==========================================
 
-@asynccontextmanager
-async def lifespan(app: FastAPI):
-    """
-    Manages application startup and shutdown lifecycle gracefully.
-    Initializes Supabase PgBouncer Connection Pool on Port 6543, Telegram queue worker,
-    and WebSocket Ticker Stream on startup, and safely drains resources on shutdown.
-    Eliminates deprecated on_event handlers in compliance with Starlette lifespan protocol.
-    """
+async def _deferred_bootstrap() -> None:
+    """Initializes DB pool, tick bus, cache hydration, and OMS index after HTTP port is ready."""
     await init_db_pool()
     try:
         from app.engine.tick_broadcaster import tick_broadcaster
@@ -65,11 +59,28 @@ async def lifespan(app: FastAPI):
             await asyncio.to_thread(oms_trigger_index.refresh_from_db, get_supabase())
     except Exception:
         pass
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """
+    Manages application startup and shutdown lifecycle gracefully.
+    Binds the HTTP server immediately for 0.1 vCPU / 512 MB free tiers and
+    defers DB pool, cache hydration, and ticker stream warm-up to background tasks.
+    """
     start_telegram_worker()
+    bootstrap_task = asyncio.create_task(_deferred_bootstrap())
     ticker_task = asyncio.create_task(ticker_manager.start())
     yield
     ticker_manager.stop()
-    ticker_task.cancel()
+    for bg_task in (ticker_task, bootstrap_task):
+        bg_task.cancel()
+        try:
+            await bg_task
+        except asyncio.CancelledError:
+            pass
+        except Exception:
+            pass
     try:
         from app.engine.pg_tick_bus import pg_tick_bus
         await pg_tick_bus.stop()
@@ -136,6 +147,12 @@ app.include_router(rules_router.router)
 # ==========================================
 # HEALTH & TELEMETRY ENDPOINTS
 # ==========================================
+
+@app.get("/healthz")
+def healthz():
+    """Zero-dependency instant readiness probe for 0.1 vCPU / 512 MB free-tier containers."""
+    return {"status": "ok"}
+
 
 @app.get("/")
 def health_check():

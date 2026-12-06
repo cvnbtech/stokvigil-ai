@@ -220,7 +220,7 @@ class _MainNavigationWrapperState extends State<MainNavigationWrapper> with Widg
                     colors: [Color(0x28FFF8EE), Color(0x421A1613)],
                   ),
                   borderRadius: BorderRadius.circular(999),
-                  border: Border.all(color: AppTheme.rimSpecular.withOpacity(0.5), width: 1.2),
+                  border: Border.all(color: AppTheme.rimSpecular.withOpacity(0.62), width: 1.25),
                 ),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceAround,
@@ -244,7 +244,10 @@ class _MainNavigationWrapperState extends State<MainNavigationWrapper> with Widg
 
     return Expanded(
       child: InkWell(
-        onTap: () => _onTabTapped(index),
+        onTap: () {
+          HapticFeedback.selectionClick();
+          _onTabTapped(index);
+        },
         splashColor: Colors.transparent,
         highlightColor: Colors.transparent,
         child: Column(

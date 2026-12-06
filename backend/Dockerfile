@@ -1,5 +1,5 @@
 # Single-Stage Production Dockerfile for StokVigil AI FastAPI Backend
-# Optimized for Google Cloud Run (Free Tier) with native C-extensions support
+# Optimized for 0.1 vCPU / 512 MB Free Tier containers with native C-extensions support
 
 FROM python:3.11-slim
 
@@ -7,6 +7,8 @@ WORKDIR /app
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
+    MALLOC_ARENA_MAX=2 \
+    WEB_CONCURRENCY=1 \
     PORT=8080
 
 # Install build dependencies, curl for health checks, and OpenMP runtime for numpy/pandas
@@ -24,8 +26,8 @@ RUN pip install --no-cache-dir --upgrade pip && \
 # Copy application source code
 COPY app ./app
 
-# Expose default Cloud Run port
+# Expose default Cloud Run / Render port
 EXPOSE 8080
 
-# Dynamic port binding with exec form for proper signal handling
-CMD exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8080}
+# Dynamic single-worker port binding for 512 MB RAM safety
+CMD exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8080} --workers 1 --timeout-keep-alive 15

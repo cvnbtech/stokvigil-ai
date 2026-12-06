@@ -134,71 +134,63 @@ export function AmbientGlassBackdrop() {
         zIndex: 0,
         pointerEvents: "none",
         overflow: "hidden",
+        contain: "strict",
       }}
     >
-      {/* Top-center golden pendant lamp bokeh (visible behind browser pill & header) */}
+      {/* Smooth multi-stop bokeh orbs without costly per-element CSS filter blurs */}
       <div
         style={{
           position: "absolute",
-          top: -70,
-          left: "44%",
-          width: 300,
-          height: 300,
+          top: -90,
+          left: "42%",
+          width: 340,
+          height: 340,
           borderRadius: "50%",
-          background: "radial-gradient(circle, rgba(255,232,175,0.68) 0%, rgba(245,158,11,0.34) 42%, transparent 72%)",
-          filter: "blur(26px)",
+          background: "radial-gradient(circle, rgba(255,232,175,0.62) 0%, rgba(245,158,11,0.24) 40%, transparent 72%)",
         }}
       />
-      {/* Left warm floor lamp orb (visible through left dock & chart card) */}
       <div
         style={{
           position: "absolute",
-          top: "30%",
-          left: "3%",
-          width: 240,
-          height: 240,
-          borderRadius: "50%",
-          background: "radial-gradient(circle, rgba(255,220,145,0.62) 0%, rgba(249,115,22,0.28) 45%, transparent 74%)",
-          filter: "blur(24px)",
-        }}
-      />
-      {/* Right warm chandelier / sconce bokeh (visible behind Vault & Live Signals) */}
-      <div
-        style={{
-          position: "absolute",
-          top: "18%",
-          right: "4%",
+          top: "28%",
+          left: "2%",
           width: 280,
           height: 280,
           borderRadius: "50%",
-          background: "radial-gradient(circle, rgba(255,216,142,0.52) 0%, rgba(234,179,8,0.24) 46%, transparent 74%)",
-          filter: "blur(30px)",
+          background: "radial-gradient(circle, rgba(255,220,145,0.56) 0%, rgba(249,115,22,0.22) 44%, transparent 74%)",
         }}
       />
-      {/* Lower-left architectural teal-slate depth contrast */}
       <div
         style={{
           position: "absolute",
-          bottom: -110,
-          left: "8%",
-          width: 440,
-          height: 360,
-          borderRadius: "50%",
-          background: "radial-gradient(circle, rgba(32,102,114,0.48) 0%, rgba(18,56,68,0.22) 52%, transparent 76%)",
-          filter: "blur(42px)",
-        }}
-      />
-      {/* Lower-right warm amber-coral ambient reflection */}
-      <div
-        style={{
-          position: "absolute",
-          bottom: -80,
-          right: "14%",
-          width: 360,
+          top: "16%",
+          right: "3%",
+          width: 320,
           height: 320,
           borderRadius: "50%",
-          background: "radial-gradient(circle, rgba(249,115,22,0.32) 0%, rgba(217,119,6,0.14) 50%, transparent 76%)",
-          filter: "blur(36px)",
+          background: "radial-gradient(circle, rgba(255,216,142,0.48) 0%, rgba(234,179,8,0.20) 46%, transparent 74%)",
+        }}
+      />
+      <div
+        style={{
+          position: "absolute",
+          bottom: -120,
+          left: "6%",
+          width: 480,
+          height: 400,
+          borderRadius: "50%",
+          background: "radial-gradient(circle, rgba(32,102,114,0.46) 0%, rgba(18,56,68,0.18) 52%, transparent 76%)",
+        }}
+      />
+      <div
+        style={{
+          position: "absolute",
+          bottom: -90,
+          right: "12%",
+          width: 400,
+          height: 360,
+          borderRadius: "50%",
+          background: "radial-gradient(circle, rgba(249,115,22,0.32) 0%, rgba(217,119,6,0.12) 50%, transparent 76%)",
         }}
       />
     </div>
@@ -361,7 +353,6 @@ export function Input({ label, type = "text", value, onChange, placeholder = "",
           background: "rgba(255, 248, 238, 0.06)", border: `1px solid ${C.border}`, borderRadius: 14,
           padding: "12px 14px", fontSize: 13, color: C.white, outline: "none",
           transition: "border-color 0.2s", fontFamily: "Inter, sans-serif",
-          backdropFilter: "blur(14px)",
           boxShadow: `inset 0 1px 0 rgba(255, 250, 240, 0.16)`,
         }}
         onFocus={e => (e.target.style.borderColor = C.cyan)}

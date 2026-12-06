@@ -5,12 +5,18 @@ import time
 import urllib.parse
 import urllib.request
 from typing import Dict, Any, List
-import yfinance as yf
 
 logger = logging.getLogger("stokvigil.engine.data_fetcher")
 
-# Silence noisy third-party internal SDK loggers (yfinance)
+# Silence noisy third-party internal SDK loggers (yfinance) when loaded lazily
 logging.getLogger("yfinance").setLevel(logging.CRITICAL)
+
+
+def _get_yf():
+    """Lazily imports yfinance only when fundamental fallback fetching is needed."""
+    import yfinance as yf
+    logging.getLogger("yfinance").setLevel(logging.CRITICAL)
+    return yf
 
 # Corporate Fundamentals Cache: canonical_key -> {data, timestamp} (TTL: 12 hours / 43200s)
 _FINANCIALS_CACHE: Dict[str, Dict[str, Any]] = {}
@@ -81,7 +87,7 @@ def fetch_stock_financials(symbol: str, allow_network: bool = True) -> Dict[str,
     # 3. Query candidates with bounded per-ticker execution timeout
     for ticker_name in candidates:
         try:
-            ticker = yf.Ticker(ticker_name)
+            ticker = _get_yf().Ticker(ticker_name)
             with concurrent.futures.ThreadPoolExecutor(max_workers=1) as ex:
                 fut = ex.submit(lambda: ticker.info or {})
                 ticker_info = fut.result(timeout=2.5)

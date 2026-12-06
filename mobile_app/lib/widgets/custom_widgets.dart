@@ -1,5 +1,6 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:local_auth/local_auth.dart';
 import '../config/theme.dart';
 import '../services/api_service.dart';
@@ -154,13 +155,20 @@ class _BlinkingLiveDotState extends State<BlinkingLiveDot> with SingleTickerProv
               ),
               if (widget.label != null) ...[
                 const SizedBox(width: 5),
-                Text(
-                  widget.label!,
-                  style: TextStyle(
-                    color: widget.color,
-                    fontSize: 9.5,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 0.2,
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: const Color(0x660E0D0C),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    widget.label!,
+                    style: const TextStyle(
+                      color: Color(0xFF6EE7B7),
+                      fontSize: 9.5,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 0.25,
+                    ),
                   ),
                 ),
               ],
@@ -598,7 +606,10 @@ class CircularOrbButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
-      onTap: onTap,
+      onTap: () {
+        HapticFeedback.lightImpact();
+        onTap();
+      },
       behavior: HitTestBehavior.opaque,
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -663,6 +674,8 @@ class PortfolioSafetyRing extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final clamped = percent.clamp(0, 100);
+    final showCenterText = size >= 40;
+    final strokeW = size < 40 ? 3.5 : 6.5;
     return SizedBox(
       width: size,
       height: size,
@@ -671,16 +684,30 @@ class PortfolioSafetyRing extends StatelessWidget {
         children: [
           CustomPaint(
             size: Size(size, size),
-            painter: _SafetyRingPainter(percent: clamped),
+            painter: _SafetyRingPainter(percent: clamped, strokeWidth: strokeW),
           ),
-          Text(
-            "$clamped%",
-            style: const TextStyle(
-              color: AppTheme.textPrimary,
-              fontSize: 12.5,
-              fontWeight: FontWeight.w900,
+          if (showCenterText)
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                "$clamped%",
+                maxLines: 1,
+                style: TextStyle(
+                  color: AppTheme.textPrimary,
+                  fontSize: (size * 0.21).clamp(10.0, 14.0),
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+            )
+          else
+            Container(
+              width: 5.5,
+              height: 5.5,
+              decoration: BoxDecoration(
+                color: clamped >= 70 ? AppTheme.gold : AppTheme.primaryAmber,
+                shape: BoxShape.circle,
+              ),
             ),
-          ),
         ],
       ),
     );
@@ -689,16 +716,17 @@ class PortfolioSafetyRing extends StatelessWidget {
 
 class _SafetyRingPainter extends CustomPainter {
   final int percent;
-  const _SafetyRingPainter({required this.percent});
+  final double strokeWidth;
+  const _SafetyRingPainter({required this.percent, this.strokeWidth = 6.5});
 
   @override
   void paint(Canvas canvas, Size size) {
     final center = Offset(size.width / 2, size.height / 2);
-    final radius = (size.width / 2) - 5;
+    final radius = (size.width / 2) - (strokeWidth * 0.75);
     final trackPaint = Paint()
-      ..color = const Color(0x20FFF0DC)
+      ..color = const Color(0x28FFF0DC)
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 6.5;
+      ..strokeWidth = strokeWidth;
     canvas.drawCircle(center, radius, trackPaint);
 
     final sweep = (percent / 100.0) * 2 * 3.14159265;
@@ -708,7 +736,7 @@ class _SafetyRingPainter extends CustomPainter {
     final arcPaint = Paint()
       ..color = arcColor
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 6.5
+      ..strokeWidth = strokeWidth
       ..strokeCap = StrokeCap.round;
     canvas.drawArc(
       Rect.fromCircle(center: center, radius: radius),
@@ -754,14 +782,15 @@ class GlassCard extends StatelessWidget {
             ? const LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
-                colors: [Color(0x21FFF8EE), Color(0x0DFFF8EE), Color(0x42161310)],
+                colors: [Color(0x2AFFFAF0), Color(0x10FFF8EE), Color(0x4614110F)],
+                stops: [0.0, 0.36, 1.0],
               )
             : null,
         color: backgroundColor,
         borderRadius: BorderRadius.circular(22),
         border: Border.all(
-          color: borderColor ?? AppTheme.cardBorder,
-          width: 1.1,
+          color: borderColor ?? const Color(0x3DFFF4E4),
+          width: 1.15,
         ),
         boxShadow: const [
           BoxShadow(
@@ -941,9 +970,9 @@ class MetricChipStrip extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: const Color(0xFF161311),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppTheme.cardBorder),
+        color: const Color(0x12FFF8EE),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0x1CFFF0DC)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -955,7 +984,7 @@ class MetricChipStrip extends StatelessWidget {
               _buildMetricItem("DELIVERY", deliveryStr, AppTheme.cyan),
               _buildMetricItem("RSI (15M)", rsiStr, Colors.white),
               _buildMetricItem("VWAP", vwapStr, Colors.white),
-              _buildMetricItem("F&O / OI", oiStr, AppTheme.primaryEmerald),
+              _buildMetricItem("F&O / OI", oiStr, AppTheme.primaryEmerald, flex: 14),
             ],
           ),
           if (vsaStr.isNotEmpty && vsaStr.toUpperCase() != "NONE") ...[
@@ -1000,8 +1029,9 @@ class MetricChipStrip extends StatelessWidget {
     );
   }
 
-  Widget _buildMetricItem(String label, String value, Color valueColor) {
+  Widget _buildMetricItem(String label, String value, Color valueColor, {int flex = 10}) {
     return Expanded(
+      flex: flex,
       child: Column(
         children: [
           Text(
@@ -1017,16 +1047,18 @@ class MetricChipStrip extends StatelessWidget {
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 3),
-          Text(
-            value,
-            style: TextStyle(
-              color: valueColor,
-              fontSize: 11.5,
-              fontWeight: FontWeight.bold,
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              value,
+              style: TextStyle(
+                color: valueColor,
+                fontSize: 11.5,
+                fontWeight: FontWeight.bold,
+              ),
+              maxLines: 1,
+              textAlign: TextAlign.center,
             ),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            textAlign: TextAlign.center,
           ),
         ],
       ),
@@ -1251,21 +1283,37 @@ class _TradeOrderModalState extends State<TradeOrderModal> {
       padding: EdgeInsets.only(
         bottom: MediaQuery.of(context).viewInsets.bottom,
       ),
-      child: Container(
-        padding: const EdgeInsets.all(22),
-        decoration: BoxDecoration(
-          color: AppTheme.cardBackground,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-          border: const Border(
-            top: BorderSide(color: AppTheme.cardBorder, width: 1),
-            left: BorderSide(color: AppTheme.cardBorder, width: 1),
-            right: BorderSide(color: AppTheme.cardBorder, width: 1),
-          ),
-          boxShadow: const [
-            BoxShadow(color: Colors.black87, blurRadius: 30, spreadRadius: 5),
-          ],
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(context).height * 0.90,
         ),
-        child: SingleChildScrollView(
+        child: ClipRRect(
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+          child: BackdropFilter(
+            filter: ImageFilter.blur(sigmaX: 28, sigmaY: 28),
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 18),
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    Color(0x28FFF8EE),
+                    Color(0x16FFF8EE),
+                    Color(0x52181411),
+                  ],
+                  stops: [0.0, 0.35, 1.0],
+                ),
+                borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+                border: Border(
+                  top: BorderSide(color: AppTheme.rimSpecular, width: 1.4),
+                  left: BorderSide(color: AppTheme.cardBorder, width: 1),
+                  right: BorderSide(color: AppTheme.cardBorder, width: 1),
+                ),
+              ),
+              child: SafeArea(
+                top: false,
+                child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -2118,6 +2166,7 @@ class _TradeOrderModalState extends State<TradeOrderModal> {
                                   fontWeight: FontWeight.w900,
                                   fontSize: 14,
                                   letterSpacing: -0.2,
+                                  shadows: const [Shadow(color: Color(0x55000000), blurRadius: 4)],
                                 ),
                               ),
                       );
@@ -2126,6 +2175,10 @@ class _TradeOrderModalState extends State<TradeOrderModal> {
                 ),
               ],
             ],
+          ),
+                ),
+              ),
+            ),
           ),
         ),
       ),

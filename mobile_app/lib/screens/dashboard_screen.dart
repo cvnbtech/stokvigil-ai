@@ -826,18 +826,18 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 )
               else if (displayHoldings.isEmpty)
                 SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 108),
+                  padding: EdgeInsets.fromLTRB(20, 0, 20, 114 + MediaQuery.paddingOf(context).bottom),
                   sliver: SliverToBoxAdapter(
                     child: GlassCard(
                                   child: Column(
                                     children: [
-                                      const Icon(Icons.account_balance_wallet_outlined, color: AppTheme.textSecondary, size: 40),
-                                      const SizedBox(height: 12),
+                                      const Icon(Icons.account_balance_wallet_outlined, color: AppTheme.textSecondary, size: 36),
+                                      const SizedBox(height: 10),
                                       Text(
                                         _isPaperMode ? "No Open Paper Positions" : "No Holdings Found or Token Expired",
                                         style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
                                       ),
-                                      const SizedBox(height: 6),
+                                      const SizedBox(height: 5),
                                       Text(
                                         _isPaperMode
                                             ? "Place a simulated Paper Sandbox order on any stock to track MTM here."
@@ -846,12 +846,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                         style: const TextStyle(color: AppTheme.textSecondary, fontSize: 12),
                                       ),
                                       if (!_isPaperMode) ...[
-                                        const SizedBox(height: 16),
+                                        const SizedBox(height: 14),
                                           Container(
                                             height: 44,
                                             decoration: BoxDecoration(
                                               gradient: AppTheme.heroVaultGradient,
                                               borderRadius: BorderRadius.circular(999),
+                                              border: Border.all(color: Colors.white.withOpacity(0.35), width: 1),
                                               boxShadow: [
                                                 BoxShadow(
                                                   color: AppTheme.primaryAmber.withOpacity(0.38),
@@ -860,21 +861,36 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                                 ),
                                               ],
                                             ),
-                                          child: ElevatedButton(
+                                          child: ElevatedButton.icon(
                                             style: ElevatedButton.styleFrom(
                                               backgroundColor: Colors.transparent,
                                               shadowColor: Colors.transparent,
-                                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
                                               padding: const EdgeInsets.symmetric(horizontal: 20),
                                             ),
                                             onPressed: widget.onOpenCredentials,
-                                            child: const Text(
-                                              "⚡ Connect Demat Broker →",
+                                            icon: const Icon(Icons.bolt_rounded, color: Colors.white, size: 17),
+                                            label: const Text(
+                                              "Connect Demat Broker →",
                                               style: TextStyle(
                                                 color: Colors.white,
                                                 fontWeight: FontWeight.w900,
                                                 fontSize: 13.5,
+                                                shadows: [Shadow(color: Color(0x55000000), blurRadius: 4)],
                                               ),
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(height: 10),
+                                        TextButton.icon(
+                                          onPressed: () => setState(() => _isPaperMode = true),
+                                          icon: const Icon(Icons.science_outlined, color: AppTheme.gold, size: 16),
+                                          label: const Text(
+                                            "Try ₹2L Paper Sandbox",
+                                            style: TextStyle(
+                                              color: AppTheme.gold,
+                                              fontWeight: FontWeight.w800,
+                                              fontSize: 12.5,
                                             ),
                                           ),
                                         ),
@@ -886,7 +902,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 )
               else
                 SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 108),
+                  padding: EdgeInsets.fromLTRB(20, 0, 20, 114 + MediaQuery.paddingOf(context).bottom),
                   sliver: SliverList.builder(
                     itemCount: displayHoldings.length,
                     itemBuilder: (context, index) {

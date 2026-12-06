@@ -334,9 +334,16 @@ Automated surveillance via StokVigil AI 🛡️''';
                                               type: signalType,
                                             ),
                                             if (alert.impactScore > 0)
-                                              SignalBadge(
-                                                label: "${alert.impactScore}/100 SCORE",
-                                                type: isHigh ? 'high' : 'med',
+                                              Padding(
+                                                padding: const EdgeInsets.only(left: 4, top: 3),
+                                                child: Text(
+                                                  "${alert.impactScore}/100",
+                                                  style: TextStyle(
+                                                    color: isHigh ? AppTheme.primaryEmerald : AppTheme.gold,
+                                                    fontSize: 11,
+                                                    fontWeight: FontWeight.w900,
+                                                  ),
+                                                ),
                                               ),
                                           ],
                                         ),
@@ -354,33 +361,16 @@ Automated surveillance via StokVigil AI 🛡️''';
                                   Row(
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-                                        margin: const EdgeInsets.only(right: 6, top: 1),
-                                        decoration: BoxDecoration(
-                                          color: alert.exchange == 'BSE' ? const Color(0xFFF59E0B).withOpacity(0.15) : AppTheme.cyan.withOpacity(0.12),
-                                          borderRadius: BorderRadius.circular(4),
-                                          border: Border.all(color: alert.exchange == 'BSE' ? const Color(0xFFF59E0B) : AppTheme.cyan, width: 0.8),
-                                        ),
-                                        child: Text(
-                                          alert.exchange,
-                                          style: TextStyle(
-                                            color: alert.exchange == 'BSE' ? const Color(0xFFF59E0B) : AppTheme.cyan,
-                                            fontWeight: FontWeight.w900,
-                                            fontSize: 9,
-                                          ),
-                                        ),
-                                      ),
                                       Expanded(
                                         child: RichText(
                                           text: TextSpan(
                                             children: [
                                               TextSpan(
-                                                text: "[${alert.cleanSymbol}] ",
+                                                text: "${alert.exchange} · ${alert.cleanSymbol}  ",
                                                 style: TextStyle(
                                                   color: alert.exchange == 'BSE' ? const Color(0xFFF59E0B) : AppTheme.cyan,
                                                   fontWeight: FontWeight.w900,
-                                                  fontSize: 14.5,
+                                                  fontSize: 13.5,
                                                 ),
                                               ),
                                               TextSpan(

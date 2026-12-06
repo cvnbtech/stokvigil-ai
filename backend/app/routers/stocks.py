@@ -15,7 +15,13 @@ import requests
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
 import pandas as pd
-import yfinance as yf
+
+
+def _get_yf():
+    """Lazily imports yfinance only when Yahoo v8 JSON fallback is triggered."""
+    import yfinance as yf
+    logging.getLogger("yfinance").setLevel(logging.CRITICAL)
+    return yf
 
 try:
     import orjson
@@ -437,7 +443,7 @@ def _fetch_single_stock_quote(sym: str) -> Optional[Dict[str, Any]]:
     # Step 3: Fast yfinance history fallback
     for suffix, exch in candidate_suffixes:
         try:
-            t = yf.Ticker(f"{clean_sym}{suffix}")
+            t = _get_yf().Ticker(f"{clean_sym}{suffix}")
             df = t.history(period="5d", interval="1d")
             if not df.empty:
                 last_row = df.iloc[-1]
@@ -691,7 +697,7 @@ def search_stocks(q: str = Query(..., min_length=1)):
         suffixes = [(".BO", "BSE"), (".NS", "NSE")] if (clean_q.isdigit() and len(clean_q) == 6) else [(".NS", "NSE"), (".BO", "BSE")]
         for suffix, exch in suffixes:
             try:
-                t = yf.Ticker(f"{clean_q}{suffix}")
+                t = _get_yf().Ticker(f"{clean_q}{suffix}")
                 fast = t.fast_info
                 price = getattr(fast, "last_price", None)
                 if price is not None and price > 0:
@@ -781,7 +787,7 @@ def validate_stock(symbol: str = Query(..., min_length=1)):
     for query_sym in ([clean_sym] if resolved_canonical == clean_sym else [resolved_canonical, clean_sym]):
         for suffix, exch in candidate_suffixes:
             try:
-                t = yf.Ticker(f"{query_sym}{suffix}")
+                t = _get_yf().Ticker(f"{query_sym}{suffix}")
                 fast = t.fast_info
                 price = getattr(fast, "last_price", None)
                 if price is not None and float(price) > 0:

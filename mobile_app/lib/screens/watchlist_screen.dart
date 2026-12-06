@@ -870,59 +870,18 @@ class _WatchlistScreenState extends State<WatchlistScreen> {
                                                         style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 15),
                                                       ),
                                                     ),
-                                                    const SizedBox(width: 6),
-                                                    Container(
-                                                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
-                                                      decoration: BoxDecoration(
-                                                        color: exchange == 'BSE' ? const Color(0xFFF59E0B).withOpacity(0.15) : AppTheme.cyan.withOpacity(0.12),
-                                                        borderRadius: BorderRadius.circular(4),
-                                                        border: Border.all(color: exchange == 'BSE' ? const Color(0xFFF59E0B) : AppTheme.cyan, width: 0.8),
-                                                      ),
-                                                      child: Text(
-                                                        exchange,
-                                                        style: TextStyle(
-                                                          color: exchange == 'BSE' ? const Color(0xFFF59E0B) : AppTheme.cyan,
-                                                          fontSize: 8.5,
-                                                          fontWeight: FontWeight.w900,
-                                                        ),
+                                                    const SizedBox(width: 8),
+                                                    Text(
+                                                      "$exchange · ${isAuto ? 'Demat' : 'Custom'}${hasRealPrice && item['is_high_beta'] == true ? ' · High Beta' : ''}",
+                                                      overflow: TextOverflow.ellipsis,
+                                                      style: TextStyle(
+                                                        color: (hasRealPrice && item['is_high_beta'] == true)
+                                                            ? const Color(0xFFFBBF24)
+                                                            : AppTheme.textMuted,
+                                                        fontSize: 10,
+                                                        fontWeight: FontWeight.w700,
                                                       ),
                                                     ),
-                                                    const SizedBox(width: 4),
-                                                    Container(
-                                                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                                      decoration: BoxDecoration(
-                                                        color: isAuto ? AppTheme.cyan.withOpacity(0.1) : Colors.white.withOpacity(0.05),
-                                                        borderRadius: BorderRadius.circular(4),
-                                                        border: Border.all(color: isAuto ? AppTheme.cyan.withOpacity(0.3) : AppTheme.cardBorder),
-                                                      ),
-                                                      child: Text(
-                                                        isAuto ? "📊 Demat Auto-Sync" : "📌 Custom",
-                                                        style: TextStyle(
-                                                          color: isAuto ? AppTheme.cyan : AppTheme.textMuted,
-                                                          fontSize: 9,
-                                                          fontWeight: FontWeight.w800,
-                                                        ),
-                                                      ),
-                                                    ),
-                                                    if (hasRealPrice && item['is_high_beta'] == true) ...[
-                                                      const SizedBox(width: 4),
-                                                      Container(
-                                                        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-                                                        decoration: BoxDecoration(
-                                                          color: const Color(0xFFF59E0B).withOpacity(0.15),
-                                                          borderRadius: BorderRadius.circular(4),
-                                                          border: Border.all(color: const Color(0xFFF59E0B).withOpacity(0.4), width: 0.8),
-                                                        ),
-                                                        child: const Text(
-                                                          "⚡ High Beta",
-                                                          style: TextStyle(
-                                                            color: Color(0xFFF59E0B),
-                                                            fontSize: 8.5,
-                                                            fontWeight: FontWeight.w900,
-                                                          ),
-                                                        ),
-                                                      ),
-                                                    ],
                                                   ],
                                                 ),
                                                 const SizedBox(height: 2),
