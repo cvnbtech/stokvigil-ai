@@ -1,8 +1,9 @@
 import json
 import logging
+import struct
 import threading
 import time
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 from typing import Dict, Any, List, Optional, Callable
 
 import httpx
@@ -11,6 +12,7 @@ from app.brokers.base import BaseBrokerAdapter
 from app.brokers.http_pool import get_broker_http_client
 
 logger = logging.getLogger("stokvigil.brokers.dhan")
+_IST = timezone(timedelta(hours=5, minutes=30))
 
 
 class DhanBrokerAdapter(BaseBrokerAdapter):
@@ -33,6 +35,9 @@ class DhanBrokerAdapter(BaseBrokerAdapter):
         self._ws_stop_event = threading.Event()
         self._on_tick_cb: Optional[Callable[[Any], None]] = None
         self._subscribed_symbols: List[str] = []
+        self._active_ws: Any = None
+        self._ws_creds: Dict[str, str] = {}
+        self._sec_id_to_sym: Dict[str, str] = {}
 
     def get_login_url(self, redirect_uri: Optional[str] = None) -> str:
         return "https://login.dhan.co/"
@@ -64,7 +69,8 @@ class DhanBrokerAdapter(BaseBrokerAdapter):
         try:
             db.table("user_credentials").upsert(payload, on_conflict="user_id").execute()
         except Exception as e:
-            logger.warning(f"Note on upserting Dhan credentials for user {user_id}: {e}")
+            from app.auth import mask_id
+            logger.warning(f"Note on upserting Dhan credentials for user {mask_id(user_id)}: {e}")
             db.table("user_credentials").update(payload).eq("user_id", user_id).execute()
 
         return {
@@ -163,7 +169,10 @@ class DhanBrokerAdapter(BaseBrokerAdapter):
         else:
             exchange_segment = "NSE_EQ"
         prod = str(order_params.get("product", "cash")).lower()
-        product_type = "INTRADAY" if prod in ["intraday", "mis"] else "CNC"
+        if is_fno:
+            product_type = "INTRADAY" if prod in ["intraday", "mis", "margin"] else "MARGIN"
+        else:
+            product_type = "INTRADAY" if prod in ["intraday", "mis", "margin"] else "CNC"
 
         sec_id = str(order_params.get("security_id") or "").strip()
         if not sec_id:
@@ -235,7 +244,7 @@ class DhanBrokerAdapter(BaseBrokerAdapter):
             logger.debug(f"Dhan order book fetch note: {e}")
             return []
 
-    def get_order_status(self, decrypted_creds: Dict[str, str], broker_order_id: str) -> Dict[str, Any]:
+    def get_order_status(self, decrypted_creds: Dict[str, str], broker_order_id: str, exchange_code: str = "NSE") -> Dict[str, Any]:
         headers = self._dhan_headers(decrypted_creds)
         if not headers["access-token"]:
             return {"status": "error", "message": "Missing Dhan access token."}
@@ -277,7 +286,7 @@ class DhanBrokerAdapter(BaseBrokerAdapter):
         except Exception as e:
             return {"status": "error", "broker": self.broker_id, "message": str(e)}
 
-    def cancel_order(self, decrypted_creds: Dict[str, str], broker_order_id: str) -> Dict[str, Any]:
+    def cancel_order(self, decrypted_creds: Dict[str, str], broker_order_id: str, exchange_code: str = "NSE") -> Dict[str, Any]:
         headers = self._dhan_headers(decrypted_creds)
         if not headers["access-token"]:
             return {"status": "error", "message": "Missing Dhan access token."}
@@ -396,6 +405,48 @@ class DhanBrokerAdapter(BaseBrokerAdapter):
             "volume": int(raw_packet.get("volume") or 0),
         }
 
+    def _parse_dhan_binary_packet(self, payload: bytes) -> Optional[Dict[str, Any]]:
+        """Decodes Dhan HQ WebSocket v2 little-endian binary Ticker (code 2) / Quote (code 4/8) packets."""
+        if not isinstance(payload, (bytes, bytearray)) or len(payload) < 16:
+            return None
+        try:
+            resp_code, _msg_len, _exch_seg, sec_id = struct.unpack("<BHBI", payload[:8])
+            ltp = struct.unpack("<f", payload[8:12])[0]
+            if ltp <= 0:
+                return None
+            sec_str = str(sec_id)
+            sym = self._sec_id_to_sym.get(sec_str, sec_str)
+            tick: Dict[str, Any] = {"stock_code": sym, "last": round(float(ltp), 2)}
+            if resp_code in (4, 8) and len(payload) >= 50:
+                vol = struct.unpack("<i", payload[22:26])[0]
+                high, low = struct.unpack("<ff", payload[42:50])
+                tick["volume"] = max(0, int(vol))
+                if high > 0:
+                    tick["high"] = round(float(high), 2)
+                if low > 0:
+                    tick["low"] = round(float(low), 2)
+            return tick
+        except Exception:
+            return None
+
+    def _build_sub_payload(self, symbols: List[str], decrypted_creds: Dict[str, str]) -> Dict[str, Any]:
+        inst_list = []
+        for s in symbols[:100]:
+            clean = str(s).replace(".NS", "").replace(".BO", "").strip().upper()
+            is_bse = str(s).upper().endswith(".BO")
+            sec_id = self._resolve_sec_id(clean, "BSE" if is_bse else "NSE", decrypted_creds)
+            if sec_id:
+                self._sec_id_to_sym[str(sec_id)] = clean
+            inst_list.append({
+                "ExchangeSegment": "BSE_EQ" if is_bse else "NSE_EQ",
+                "SecurityId": sec_id,
+            })
+        return {
+            "RequestCode": 15,
+            "InstrumentCount": len(inst_list),
+            "InstrumentList": inst_list,
+        }
+
     def start_ticker_stream(
         self,
         decrypted_creds: Dict[str, str],
@@ -408,6 +459,7 @@ class DhanBrokerAdapter(BaseBrokerAdapter):
             return False
         self._on_tick_cb = on_tick_callback
         self._subscribed_symbols = list(symbols or [])
+        self._ws_creds = dict(decrypted_creds)
         self._ws_stop_event.clear()
 
         try:
@@ -421,32 +473,27 @@ class DhanBrokerAdapter(BaseBrokerAdapter):
             ws_uri = f"{self.WS_URL}?version=2&token={access_token}&clientId={client_id}&authType=2"
             try:
                 with ws_client.connect(ws_uri, open_timeout=5) as ws:
+                    self._active_ws = ws
                     self._ws_active = True
-                    req_sub = {
-                        "RequestCode": 15,
-                        "InstrumentCount": len(self._subscribed_symbols[:100]),
-                        "InstrumentList": [
-                            {
-                                "ExchangeSegment": "BSE_EQ" if str(s).upper().endswith(".BO") else "NSE_EQ",
-                                "SecurityId": self._resolve_sec_id(
-                                    str(s).replace(".NS", "").replace(".BO", "").strip().upper(),
-                                    "BSE" if str(s).upper().endswith(".BO") else "NSE",
-                                    decrypted_creds,
-                                ),
-                            }
-                            for s in self._subscribed_symbols[:100]
-                        ],
-                    }
+                    req_sub = self._build_sub_payload(self._subscribed_symbols, decrypted_creds)
                     ws.send(json.dumps(req_sub))
                     while not self._ws_stop_event.is_set():
-                        msg = ws.recv(timeout=2.0)
-                        if isinstance(msg, str):
+                        try:
+                            msg = ws.recv(timeout=2.0)
+                        except TimeoutError:
+                            continue
+                        if isinstance(msg, (bytes, bytearray)):
+                            parsed = self._parse_dhan_binary_packet(msg)
+                            if parsed and self._on_tick_cb:
+                                self._on_tick_cb(parsed)
+                        elif isinstance(msg, str) and msg.strip():
                             parsed = self._parse_dhan_ws_packet(json.loads(msg))
                             if parsed and self._on_tick_cb:
                                 self._on_tick_cb(parsed)
             except Exception as e:
                 logger.debug(f"Dhan WS stream ended: {e}")
             finally:
+                self._active_ws = None
                 self._ws_active = False
 
         self._ws_thread = threading.Thread(target=_runner, daemon=True, name="dhan-ws-feed")
@@ -454,10 +501,20 @@ class DhanBrokerAdapter(BaseBrokerAdapter):
         self._ws_active = True
         return True
 
-    def subscribe_symbols(self, symbols: List[str]) -> None:
+    def subscribe_symbols(self, symbols: List[str]) -> bool:
+        added = []
         for s in symbols or []:
             if s not in self._subscribed_symbols:
                 self._subscribed_symbols.append(s)
+                added.append(s)
+        ws = getattr(self, "_active_ws", None)
+        if added and ws is not None:
+            try:
+                ws.send(json.dumps(self._build_sub_payload(added, self._ws_creds)))
+                return True
+            except Exception as e:
+                logger.debug(f"Dhan live subscribe note: {e}")
+        return bool(added)
 
     def stop_ticker_stream(self) -> None:
         self._ws_stop_event.set()

@@ -6,6 +6,9 @@ on:
     - cron: '20 3 * * 1-5'
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   run-token-reminder:
     name: Morning Demat Refresh Reminder
@@ -32,17 +35,13 @@ jobs:
           fi
 
           TARGET_URL="${BACKEND_URL}/api/cron/morning-token-reminder"
-          echo "🔔 Triggering 08:50 AM Token Reminder to: ${TARGET_URL}"
+          echo "🔔 Triggering 08:50 AM Token Reminder (/api/cron/morning-token-reminder)"
 
-          RESPONSE=$(curl -s -w "\n%{http_code}" -X POST "$TARGET_URL" \
+          HTTP_STATUS=$(curl -s -o /dev/null -w "%{http_code}" -X POST "$TARGET_URL" \
             -H "Content-Type: application/json" \
             -H "X-Cron-Secret: $CRON_SECRET")
 
-          HTTP_STATUS=$(echo "$RESPONSE" | tail -n1)
-          BODY=$(echo "$RESPONSE" | sed '$d')
-
           echo "📡 HTTP Status: $HTTP_STATUS"
-          echo "📄 Response: $BODY"
 
           if [ "$HTTP_STATUS" -ne 200 ]; then
             echo "❌ Morning reminder trigger failed with HTTP status: $HTTP_STATUS"

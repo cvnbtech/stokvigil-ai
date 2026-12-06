@@ -98,10 +98,10 @@ class TestFinancialTradeFlaws(unittest.TestCase):
             confluence_drivers=["Below VWAP", "Heavy Distribution"],
             tactical_levels=tactical_levels
         )
-        self.assertIn("Tactical Defense & Downside Levels", sell_msg)
-        self.assertIn("Sell / Short Zone", sell_msg)
-        self.assertIn("Tactical Support 1", sell_msg)
-        self.assertIn("Protective Buy-Stop", sell_msg)
+        self.assertIn("Key Downside Levels", sell_msg)
+        self.assertIn("Sell Zone", sell_msg)
+        self.assertIn("Downside Target 1", sell_msg)
+        self.assertIn("Stop-Loss", sell_msg)
 
         # TRAILING_SL_ALERT formatting
         sl_msg = format_telegram_alert(
@@ -113,8 +113,8 @@ class TestFinancialTradeFlaws(unittest.TestCase):
             confluence_drivers=["Breached Chandelier Exit"],
             tactical_levels=tactical_levels
         )
-        self.assertIn("Capital Defense & Exit Levels", sl_msg)
-        self.assertIn("Trailing SL (Exit)", sl_msg)
+        self.assertIn("Exit & Protection Levels", sl_msg)
+        self.assertIn("Trailing Stop-Loss (Exit)", sl_msg)
 
     def test_place_order_limit_price_validation(self):
         """Flaw 3: Limit orders strictly require a positive non-zero price."""

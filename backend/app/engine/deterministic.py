@@ -356,24 +356,50 @@ def compute_deterministic_confluence(
     news_score = 0
     has_news = False
 
+    _NEG_NEWS_KW = (
+        "LOSS", "CRASH", "FALL", "FALLS", "DROP", "DROPS", "PLUNGE", "DECLINE",
+        "SLUMP", "MISS", "SLASH", "PENALTY", "FRAUD", "DEFAULT", "DOWNGRADE",
+        "PROBE", "INVESTIGATION", "SEBI NOTICE", "WARNING", "CUTS", "WEAK"
+    )
+    _POS_NEWS_KW = (
+        "BEAT", "SURGE", "JUMP", "RECORD", "PROFIT UP", "PROFIT JUMPS", "PROFIT RISES",
+        "ORDER WIN", "CONTRACT", "BUYBACK", "DIVIDEND", "UPGRADE", "APPROVAL",
+        "ACQUISITION", "EXPANSION"
+    )
     for item in (news_items or []):
-        title_upper = item.get('title', '').upper()
+        title_upper = str(item.get('title', '') or '').upper()
+        if not title_upper:
+            continue
         if "BLOCK DEAL" in title_upper or "BULK DEAL" in title_upper:
-            news_score = max(news_score, 88)
+            is_neg_deal = any(k in title_upper for k in ("SELL", "SOLD", "DUMP", "EXIT", "OFFLOAD"))
+            news_score = max(news_score, 32 if is_neg_deal else 88)
             catalyst_category = "BLOCK_DEAL"
             alert_title = f"{symbol}: Institutional Block/Bulk Deal Reported"
             confluence_drivers.append(f"Exchange Filing: {item['title']}")
             has_news = True
             break
-        elif any(k in title_upper for k in ["PROFIT", "REVENUE", "Q1", "Q2", "Q3", "Q4", "EARNINGS"]):
-            news_score = max(news_score, 82)
-            catalyst_category = "EARNINGS_BEAT"
-            alert_title = f"{symbol}: Quarterly Earnings & Financial Catalyst"
-            confluence_drivers.append(f"Financial Disclosure: {item['title']}")
+        elif any(k in title_upper for k in _NEG_NEWS_KW):
+            news_score = 28 if not has_news else min(news_score, 32)
+            catalyst_category = "NEWS_CATALYST"
+            alert_title = f"{symbol}: Cautionary Corporate / Earnings News"
+            confluence_drivers.append(f"Negative Disclosure: {item['title']}")
             has_news = True
             break
-        elif title_upper:
-            news_score = max(news_score, 65)
+        elif any(k in title_upper for k in ["PROFIT", "REVENUE", "Q1", "Q2", "Q3", "Q4", "EARNINGS"]):
+            if any(k in title_upper for k in _POS_NEWS_KW) or "UP" in title_upper or "GROWTH" in title_upper:
+                news_score = max(news_score, 82)
+                catalyst_category = "EARNINGS_BEAT"
+                alert_title = f"{symbol}: Quarterly Earnings & Financial Catalyst"
+                confluence_drivers.append(f"Financial Disclosure: {item['title']}")
+            else:
+                news_score = max(news_score, 58)
+                catalyst_category = "NEWS_CATALYST"
+                alert_title = f"{symbol}: Earnings / Results Disclosure"
+                confluence_drivers.append(f"Financial Disclosure: {item['title']}")
+            has_news = True
+            break
+        else:
+            news_score = max(news_score, 60)
             has_news = True
 
     flow_score_val = float(raw_fs) if raw_fs is not None else None
@@ -1316,7 +1342,12 @@ def check_has_active_catalyst(
         except (ValueError, TypeError):
             pass
 
-    if technicals.get("rsi_divergence") in ["BULLISH_DIVERGENCE", "BEARISH_DIVERGENCE"]:
+    if technicals.get("rsi_divergence") in [
+        "BULLISH_DIVERGENCE",
+        "BEARISH_DIVERGENCE",
+        "BULLISH_REGULAR_DIVERGENCE",
+        "BEARISH_REGULAR_DIVERGENCE",
+    ]:
         return True, f"RSI Divergence: {technicals.get('rsi_divergence')}"
 
     # 5. MACD Trend Transition

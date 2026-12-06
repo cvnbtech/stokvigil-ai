@@ -69,13 +69,10 @@ class _AuthScreenState extends State<AuthScreen> {
       }
       widget.onLoginSuccess();
     } catch (e) {
-      if (!SupabaseService.isConfigured) {
-        widget.onLoginSuccess();
-        return;
-      }
-
       setState(() {
-        _errorMessage = ErrorHandler.parseError(e);
+        _errorMessage = !SupabaseService.isConfigured
+            ? "Authentication service is not configured."
+            : ErrorHandler.parseError(e);
       });
     } finally {
       if (mounted) {
@@ -469,18 +466,20 @@ class _AuthScreenState extends State<AuthScreen> {
       return;
     }
 
-    setState(() => _isLoading = true);
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
     try {
       final success = await SupabaseService().signInWithGoogle();
       if (success) {
         widget.onLoginSuccess();
-      } else {
-        // Fallback: If external browser OAuth was launched or in demo mode, authenticate investor session!
-        widget.onLoginSuccess();
+      } else if (mounted) {
+        setState(() => _errorMessage = "Google Sign-In was cancelled or failed.");
       }
     } catch (e) {
       if (mounted) {
-        widget.onLoginSuccess();
+        setState(() => _errorMessage = ErrorHandler.parseError(e));
       }
     } finally {
       if (mounted) setState(() => _isLoading = false);

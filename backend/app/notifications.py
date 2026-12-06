@@ -1,4 +1,5 @@
 import asyncio
+from datetime import date
 import time
 import html as html_lib
 import json
@@ -46,7 +47,8 @@ async def send_fcm_notification(fcm_token: str, title: str, body: str, data_payl
         
     app = init_firebase()
     if not app:
-        logger.info(f"[DRY RUN - FCM Push to {fcm_token[:10]}...] Title: {title} | Body: {body}")
+        from app.auth import mask_id
+        logger.info(f"[DRY RUN - FCM Push to {mask_id(fcm_token)}] Title: {title} | Body: {body}")
         return True
         
     try:
@@ -235,37 +237,37 @@ def format_telegram_alert(
     """
     bias_upper = (action_bias or "HOLD_NEUTRAL").upper()
     if "TARGET_1" in bias_upper:
-        header_badge = "🎯 <b>STOKVIGIL PROTOCOL: TACTICAL TARGET 1 HIT — DE-RISK & LOCK PROFITS</b> 🎯"
+        header_badge = "🎯 <b>TARGET 1 HIT: LOCK IN PROFITS</b> 🎯"
     elif "CAPITAL_PRESERVATION" in bias_upper:
-        header_badge = "🚨 <b>STOKVIGIL PROTOCOL: CAPITAL PRESERVATION EXIT TRIGGER</b> 🚨"
+        header_badge = "🚨 <b>EXIT ALERT: PROTECT YOUR CAPITAL</b> 🚨"
     elif "DEFENSIVE" in bias_upper or "TRIM" in bias_upper:
-        header_badge = "⚠️ <b>STOKVIGIL PROTOCOL: DEFENSIVE PROFIT PROTECTION WARNING</b> ⚠️"
+        header_badge = "⚠️ <b>PROFIT PROTECTION: CONSIDER TRIMMING</b> ⚠️"
     elif "ACCUMULATE" in bias_upper:
-        header_badge = "⚡ <b>STOKVIGIL PROTOCOL: INSTITUTIONAL ACCUMULATION & PYRAMID SIGNAL</b> ⚡"
+        header_badge = "⚡ <b>STRONG BUY INTEREST: INSTITUTIONS ADDING</b> ⚡"
     elif "TRAILING" in bias_upper or "TRAIL_ALERT" in bias_upper:
-        header_badge = "🟡 <b>STOKVIGIL ALERT: TRAILING STOP-LOSS TRIGGER</b> 🟡"
+        header_badge = "🟡 <b>TRAILING STOP-LOSS TRIGGERED</b> 🟡"
     elif "BUY" in bias_upper:
-        header_badge = "🟢 <b>STOKVIGIL SIGNAL: FRESH BUY WATCH</b> 🟢"
+        header_badge = "🟢 <b>BUY WATCH: NEW OPPORTUNITY</b> 🟢"
     elif "SELL" in bias_upper:
-        header_badge = "🔴 <b>STOKVIGIL SIGNAL: PROFIT BOOK / SELL WATCH</b> 🔴"
+        header_badge = "🔴 <b>SELL WATCH: BOOK PROFIT / EXIT</b> 🔴"
     elif "HOLD_STEADY" in bias_upper:
-        header_badge = "🛡️ <b>STOKVIGIL GUARDIAN: POSITION HEALTHY & STEADY</b> 🛡️"
+        header_badge = "🛡️ <b>POSITION UPDATE: HOLDING STEADY</b> 🛡️"
     else:
-        header_badge = "⚪ <b>STOKVIGIL UPDATE: MARKET WATCHTOWER</b> ⚪"
+        header_badge = "⚪ <b>MARKET UPDATE</b> ⚪"
 
     raw_sym = str(symbol).strip().upper()
     clean_sym = raw_sym.replace(".NS", "").replace(".BO", "").strip()
     is_bse = raw_sym.endswith(".BO") or (clean_sym.isdigit() and len(clean_sym) == 6)
     exch_label = "BSE" if is_bse else "NSE"
 
-    safe_catalyst = html_lib.escape(catalyst_type.replace('_', ' '), quote=False)
+    safe_catalyst = html_lib.escape(catalyst_type.replace('_', ' ').title(), quote=False)
     safe_title = html_lib.escape(alert_title, quote=False)
 
     html = f"{header_badge}\n"
     html += "━━━━━━━━━━━━━━━━━━━━━━━━\n"
-    html += f"📈 <b>Ticker:</b> #{clean_sym} ({exch_label})\n"
-    html += f"🎯 <b>Confluence Score:</b> <b>{confluence_score}/100</b>\n"
-    html += f"⚡ <b>Catalyst:</b> {safe_catalyst}\n\n"
+    html += f"📈 <b>Stock:</b> #{clean_sym} ({exch_label})\n"
+    html += f"🎯 <b>AI Signal Score:</b> <b>{confluence_score}/100</b>\n"
+    html += f"⚡ <b>Signal Reason:</b> {safe_catalyst}\n\n"
     html += f"📌 <b>{safe_title}</b>\n\n"
 
     # Demat Position Context (if held by user in ICICI Direct)
@@ -286,21 +288,36 @@ def format_telegram_alert(
             except (ValueError, TypeError):
                 pass
 
-        html += "💼 <b>Your ICICI Direct Demat Snapshot:</b>\n"
+        html += "💼 <b>Your Demat Holding:</b>\n"
         html += f"• Position: {qty} Qty @ Avg ₹{avg_p:,.2f}\n"
         html += f"• Current P&L: {pnl_badge} {pnl_pct:+.2f}%{pnl_inr_str}\n"
         if holding_guidance:
             safe_guidance = html_lib.escape(str(holding_guidance), quote=False)
-            html += f"• 💡 <b>Tactical Advisory:</b> <i>{safe_guidance}</i>\n"
+            html += f"• 💡 <b>Suggested Action:</b> <i>{safe_guidance}</i>\n"
         html += "\n"
 
-    # Factual Confluence Drivers
+    # Factual Confluence Drivers (always show a clear reason even if driver list is empty)
     if confluence_drivers:
-        html += "🔍 <b>Multi-Factor Drivers:</b>\n"
+        html += "🔍 <b>Why This Alert Fired:</b>\n"
         for driver in confluence_drivers[:4]:
             safe_driver = html_lib.escape(str(driver), quote=False)
             html += f"• {safe_driver}\n"
         html += "\n"
+    else:
+        if "CAPITAL_PRESERVATION" in bias_upper or "TRAILING" in bias_upper or "TRAIL_ALERT" in bias_upper:
+            fallback_reason = "Price crossed your protective stop-loss threshold."
+        elif "TARGET_1" in bias_upper:
+            fallback_reason = "Stock reached your first profit target zone."
+        elif "DEFENSIVE" in bias_upper or "TRIM" in bias_upper:
+            fallback_reason = "Momentum is slowing near resistance; consider locking partial gains."
+        elif "ACCUMULATE" in bias_upper or "BUY" in bias_upper:
+            fallback_reason = "Price, volume, and trend aligned for a potential upside move."
+        elif "SELL" in bias_upper:
+            fallback_reason = "Weakness detected with selling pressure."
+        else:
+            fallback_reason = safe_title or safe_catalyst
+        html += "🔍 <b>Why This Alert Fired:</b>\n"
+        html += f"• {fallback_reason}\n\n"
 
     # Tactical Levels (Entry, Target, Stop-Loss, R:R)
     # ZERO-DEFAULT RULE: Never display fake 0.00, None, or placeholder levels if not received
@@ -316,37 +333,37 @@ def format_telegram_alert(
         if is_valid_entry:
             rr_str = f" (R:R: {rr})" if rr and str(rr).strip() not in ("N/A", "None", "") else ""
             if "SELL" in bias_upper:
-                html += "📐 <b>Tactical Defense & Downside Levels:</b>\n"
-                html += f"• <b>Sell / Short Zone:</b> {entry}\n"
+                html += "📐 <b>Key Downside Levels:</b>\n"
+                html += f"• <b>Sell Zone:</b> {entry}\n"
                 if t1 and str(t1).strip() not in ("N/A", "None", "-", "") and "₹0.00" not in str(t1):
-                    html += f"• <b>Tactical Support 1 (1.5x ATR):</b> {t1}\n"
+                    html += f"• <b>Downside Target 1:</b> {t1}\n"
                 if t2 and str(t2).strip() not in ("N/A", "None", "-", "") and "₹0.00" not in str(t2):
-                    html += f"• <b>Expansion Support 2 (2.5x ATR):</b> {t2}\n"
+                    html += f"• <b>Downside Target 2:</b> {t2}\n"
                 if sl and str(sl).strip() not in ("N/A", "None", "-", "") and "₹0.00" not in str(sl):
-                    html += f"• <b>Protective Buy-Stop:</b> {sl}{rr_str}\n"
+                    html += f"• <b>Stop-Loss:</b> {sl}{rr_str}\n"
             elif "TRAILING" in bias_upper:
-                html += "🛡️ <b>Capital Defense & Exit Levels:</b>\n"
-                html += f"• <b>Defense Range:</b> {entry}\n"
+                html += "🛡️ <b>Exit & Protection Levels:</b>\n"
+                html += f"• <b>Protection Zone:</b> {entry}\n"
                 if t1 and str(t1).strip() not in ("N/A", "None", "-", "") and "₹0.00" not in str(t1):
-                    html += f"• <b>Tactical Benchmark 1:</b> {t1}\n"
+                    html += f"• <b>Reference Level 1:</b> {t1}\n"
                 if t2 and str(t2).strip() not in ("N/A", "None", "-", "") and "₹0.00" not in str(t2):
-                    html += f"• <b>Expansion Benchmark 2:</b> {t2}\n"
+                    html += f"• <b>Reference Level 2:</b> {t2}\n"
                 if sl and str(sl).strip() not in ("N/A", "None", "-", "") and "₹0.00" not in str(sl):
-                    html += f"• <b>Trailing SL (Exit):</b> {sl}{rr_str}\n"
+                    html += f"• <b>Trailing Stop-Loss (Exit):</b> {sl}{rr_str}\n"
             else:
-                html += "📐 <b>Tactical Risk-Reward Levels:</b>\n"
-                html += f"• <b>Entry Range:</b> {entry}\n"
+                html += "📐 <b>Key Price Levels:</b>\n"
+                html += f"• <b>Buy / Entry Range:</b> {entry}\n"
                 if t1 and str(t1).strip() not in ("N/A", "None", "-", "") and "₹0.00" not in str(t1):
-                    html += f"• <b>Tactical Resistance 1 (1.5x ATR):</b> {t1}\n"
+                    html += f"• <b>Target 1:</b> {t1}\n"
                 if t2 and str(t2).strip() not in ("N/A", "None", "-", "") and "₹0.00" not in str(t2):
-                    html += f"• <b>Expansion Resistance 2 (2.5x ATR):</b> {t2}\n"
+                    html += f"• <b>Target 2:</b> {t2}\n"
                 if sl and str(sl).strip() not in ("N/A", "None", "-", "") and "₹0.00" not in str(sl):
                     html += f"• <b>Stop-Loss:</b> {sl}{rr_str}\n"
             rec_qty = tactical_levels.get("recommended_quantity")
             cap_risk = tactical_levels.get("capital_at_risk")
             if rec_qty and int(rec_qty) > 0 and cap_risk is not None:
-                html += f"• <b>Position Sizing (1% Risk Rule):</b> {int(rec_qty)} shares (Max Risk: ₹{float(cap_risk):,.2f})\n"
-            html += "• <i>Note: Mathematical volatility benchmarks. Not an advisory price target.</i>\n\n"
+                html += f"• <b>Suggested Qty (1% Max Risk):</b> {int(rec_qty)} shares (Max Loss: ₹{float(cap_risk):,.2f})\n"
+            html += "• <i>Note: Volatility-based reference levels, not investment advice.</i>\n\n"
 
     # Technical Metrics Snapshot (ZERO-DEFAULT RULE: Only render actual received metrics)
     if metrics_snapshot and isinstance(metrics_snapshot, dict):
@@ -375,47 +392,57 @@ def format_telegram_alert(
 
         orb_st = metrics_snapshot.get("orb_status")
         if orb_st and str(orb_st).strip() not in ("None", "N/A", "NONE", "DATA_INSUFFICIENT", ""):
-            safe_orb = html_lib.escape(str(orb_st).replace('_', ' '), quote=False)
-            snapshot_lines.append(f"• 15m ORB: <b>{safe_orb}</b>")
-            
+            safe_orb = html_lib.escape(str(orb_st).replace('_', ' ').title(), quote=False)
+            snapshot_lines.append(f"• Opening Range: <b>{safe_orb}</b>")
+
         rsi_15m = metrics_snapshot.get("rsi_15m")
         rsi_5m = metrics_snapshot.get("rsi_5m")
         if rsi_15m is not None and str(rsi_15m).strip() not in ("None", "N/A", ""):
-            rsi_str = f"• 15m RSI: {rsi_15m}"
+            rsi_str = f"• Momentum (RSI): {rsi_15m}"
             if rsi_5m is not None and str(rsi_5m).strip() not in ("None", "N/A", ""):
-                rsi_str += f" | 5m RSI: {rsi_5m}"
+                rsi_str += f" (Short-term: {rsi_5m})"
             snapshot_lines.append(rsi_str)
-            
+
         vwap = metrics_snapshot.get("vwap")
         if vwap is not None and isinstance(vwap, (int, float)) and vwap > 0:
-            snapshot_lines.append(f"• VWAP: ₹{vwap:,.2f}")
-            
+            snapshot_lines.append(f"• Fair Price (VWAP): ₹{vwap:,.2f}")
+
         delivery_pct = metrics_snapshot.get("delivery_pct")
         if delivery_pct is not None and str(delivery_pct).strip() not in ("None", "N/A", ""):
-            snapshot_lines.append(f"• Delivery: {delivery_pct}%")
-            
+            snapshot_lines.append(f"• Delivery Buying: {delivery_pct}%")
+
         vsa_regime = metrics_snapshot.get("vsa_regime")
-        if vsa_regime and str(vsa_regime).strip() not in ("None", "N/A", "UNKNOWN", "NORMAL_VOLUME", ""):
-            safe_vsa = html_lib.escape(str(vsa_regime).replace('_', ' '), quote=False)
-            snapshot_lines.append(f"• Wyckoff VSA: <b>{safe_vsa}</b>")
+        if vsa_regime and str(vsa_regime).strip() not in ("None", "N/A", "UNKNOWN", "NORMAL_VOLUME", "NORMAL_VOLUME_SPREAD", ""):
+            safe_vsa = html_lib.escape(str(vsa_regime).replace('_', ' ').title(), quote=False)
+            snapshot_lines.append(f"• Volume Activity: <b>{safe_vsa}</b>")
 
         ttm_squeeze = metrics_snapshot.get("ttm_squeeze")
-        if ttm_squeeze and str(ttm_squeeze).strip() not in ("None", "N/A", "NORMAL", ""):
-            safe_squeeze = html_lib.escape(str(ttm_squeeze).replace('_', ' '), quote=False)
-            snapshot_lines.append(f"• Squeeze: <b>{safe_squeeze}</b>")
+        if isinstance(ttm_squeeze, dict):
+            sq_on = bool(ttm_squeeze.get("squeeze_on"))
+            sq_rel = bool(ttm_squeeze.get("squeeze_release"))
+            mom_trend = str(ttm_squeeze.get("momentum_trend") or "").replace("_", " ").title().strip()
+            if sq_rel:
+                snapshot_lines.append(f"• Price Squeeze: <b>Breakout Released</b>{f' ({html_lib.escape(mom_trend, quote=False)})' if mom_trend else ''}")
+            elif sq_on:
+                snapshot_lines.append(f"• Price Squeeze: <b>Tight Consolidation</b>{f' ({html_lib.escape(mom_trend, quote=False)})' if mom_trend else ''}")
+            elif mom_trend:
+                snapshot_lines.append(f"• Price Momentum: <b>{html_lib.escape(mom_trend, quote=False)}</b>")
+        elif ttm_squeeze and str(ttm_squeeze).strip() not in ("None", "N/A", "NORMAL", "NO_SQUEEZE", ""):
+            safe_squeeze = html_lib.escape(str(ttm_squeeze).replace('_', ' ').title(), quote=False)
+            snapshot_lines.append(f"• Price Squeeze: <b>{safe_squeeze}</b>")
 
         # Volume Multiplier (RVOL)
         vol_mult = metrics_snapshot.get("volume_multiple")
         if vol_mult is not None and isinstance(vol_mult, (int, float)) and vol_mult > 0:
-            snapshot_lines.append(f"• RVOL: <b>{float(vol_mult):.1f}x</b> (Session Rolling)")
+            snapshot_lines.append(f"• Trading Volume: <b>{float(vol_mult):.1f}x normal</b>")
 
         # Derivatives OI & PCR
         fo_oi = metrics_snapshot.get("fo_oi_status")
         pcr_val = metrics_snapshot.get("pcr")
         if fo_oi and str(fo_oi).strip() not in ("None", "N/A", "CASH_EQUITY", "FO_ACTIVE_CHAIN_PENDING", ""):
-            safe_oi = html_lib.escape(str(fo_oi).replace('_', ' '), quote=False)
-            pcr_str = f" | PCR: {pcr_val}" if (pcr_val is not None and str(pcr_val).strip() not in ("None", "N/A", "")) else ""
-            snapshot_lines.append(f"• Derivatives OI: <b>{safe_oi}</b>{pcr_str}")
+            safe_oi = html_lib.escape(str(fo_oi).replace('_', ' ').title(), quote=False)
+            pcr_str = f" | Put/Call Ratio: {pcr_val}" if (pcr_val is not None and str(pcr_val).strip() not in ("None", "N/A", "")) else ""
+            snapshot_lines.append(f"• Options Activity: <b>{safe_oi}</b>{pcr_str}")
 
         # Top-Down Sector Relative Strength
         sec_name = metrics_snapshot.get("sector_name")
@@ -425,7 +452,7 @@ def format_telegram_alert(
                 sr_f = float(sec_rating)
                 sr_sign = "+" if sr_f > 0 else ""
                 safe_sec = html_lib.escape(str(sec_name), quote=False)
-                snapshot_lines.append(f"• Sector RS: <b>{sr_sign}{sr_f:.1f}%</b> vs {safe_sec}")
+                snapshot_lines.append(f"• Sector Strength: <b>{sr_sign}{sr_f:.1f}%</b> vs {safe_sec}")
             except (ValueError, TypeError):
                 pass
 

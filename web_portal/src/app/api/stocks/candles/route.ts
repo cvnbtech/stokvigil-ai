@@ -4,6 +4,9 @@ export const dynamic = "force-dynamic";
 
 const candleCache = new Map<string, { data: any; timestamp: number }>();
 const CACHE_TTL_MS = 15000; // 15 seconds
+const SYMBOL_REGEX = /^[A-Z0-9_.\-&^]{1,25}$/;
+const ALLOWED_INTERVALS = new Set(["1m", "2m", "5m", "15m", "30m", "60m", "1h", "1d", "1wk", "1mo"]);
+const ALLOWED_PERIODS = new Set(["1d", "5d", "1mo", "3mo", "6mo", "1y", "2y", "5y", "max"]);
 
 function sanitizeUpstreamError(status: number, rawBody: string): string {
   const trimmed = (rawBody || "").trim();
@@ -23,11 +26,17 @@ function sanitizeUpstreamError(status: number, rawBody: string): string {
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
   const symbol = (searchParams.get("symbol") || "").trim().toUpperCase();
-  const interval = searchParams.get("interval") || "5m";
-  const period = searchParams.get("period") || "5d";
+  const interval = (searchParams.get("interval") || "5m").trim();
+  const period = (searchParams.get("period") || "5d").trim();
 
-  if (!symbol) {
-    return NextResponse.json({ error: "Symbol parameter is required." }, { status: 400 });
+  if (!symbol || !SYMBOL_REGEX.test(symbol)) {
+    return NextResponse.json({ error: "Invalid or missing symbol parameter." }, { status: 400 });
+  }
+  if (!ALLOWED_INTERVALS.has(interval)) {
+    return NextResponse.json({ error: "Unsupported candle interval." }, { status: 400 });
+  }
+  if (!ALLOWED_PERIODS.has(period)) {
+    return NextResponse.json({ error: "Unsupported candle period." }, { status: 400 });
   }
 
   const cacheKey = `${symbol}:${interval}:${period}`;
@@ -46,7 +55,7 @@ export async function GET(req: NextRequest) {
     "http://localhost:8000"
   ).replace(/\/+$/, "");
 
-  const backendUrl = `${backendBase}/api/stocks/candles?symbol=${encodeURIComponent(symbol)}&interval=${interval}&period=${period}`;
+  const backendUrl = `${backendBase}/api/stocks/candles?symbol=${encodeURIComponent(symbol)}&interval=${encodeURIComponent(interval)}&period=${encodeURIComponent(period)}`;
 
   let lastStatus = 502;
   let lastBody = "";
@@ -83,7 +92,7 @@ export async function GET(req: NextRequest) {
       if (attempt === 2) {
         return NextResponse.json(
           {
-            error: `Python backend unreachable (${lastErrMsg}). Please verify backend is running on ${backendBase}.`,
+            error: "Market data backend is temporarily unreachable. Please retry in a few seconds.",
             symbol,
             interval,
             period,

@@ -650,7 +650,7 @@ export default function SettingsTab({
 
       {/* Version Badge */}
       <div style={{ textAlign: "center", fontSize: 10, color: C.gray2, padding: "4px 0" }}>
-        StokVigil AI Terminal v2.5.0 • Active Broker: {connectedBroker === "dhan" ? "Dhan HQ v2" : connectedBroker === "angelone" ? "Angel One SmartAPI" : "ICICI Direct Breeze"}
+        StokVigil AI Terminal v2.5.0 • Active Broker: {connectedBroker === "dhan" ? "Dhan HQ v2" : connectedBroker === "angelone" ? "Angel One SmartAPI" : connectedBroker === "zerodha" ? "Zerodha Kite" : "ICICI Direct Breeze"}
       </div>
     </div>
   );

@@ -148,13 +148,8 @@ export function useAuthSession({ onSessionLoaded, onSignedOut }: UseAuthSessionP
       return;
     }
 
-    setTimeout(() => {
-      const fallbackId = "user_" + (email ? email.replace(/[^a-zA-Z0-9]/g, '_') : "investor");
-      setUser({ id: fallbackId, name: name || (email.split("@")[0]) || "Investor", email: email || "investor@gmail.com" });
-      setScreen("app");
-      setLoading(false);
-      if (onSessionLoaded) onSessionLoaded(fallbackId);
-    }, 900);
+    setAuthError("Authentication service is not configured. Please check Supabase configuration or use Practice Demo.");
+    setLoading(false);
   };
 
   const doGoogleOAuth = async () => {
@@ -170,14 +165,7 @@ export function useAuthSession({ onSessionLoaded, onSignedOut }: UseAuthSessionP
       }
       return;
     }
-    setLoading(true);
-    setTimeout(() => {
-      const fallbackId = "user_google_investor";
-      setUser({ id: fallbackId, name: "Google Investor", email: "google.user@gmail.com" });
-      setScreen("app");
-      setLoading(false);
-      if (onSessionLoaded) onSessionLoaded(fallbackId);
-    }, 900);
+    setAuthError("Google Sign-In requires Supabase OAuth configuration. Please use Practice Demo or contact support.");
   };
 
   const doSignOut = async () => {

@@ -15,7 +15,7 @@ def get_auth_client() -> Client:
     if _auth_client is None:
         anon_key = (settings.SUPABASE_ANON_KEY or "").strip().strip('"').strip("'")
         if not anon_key:
-            if settings.ENVIRONMENT == "production":
+            if settings.is_production:
                 logger.critical("FATAL: SUPABASE_ANON_KEY is required for client JWT validation in production.")
                 raise RuntimeError("FATAL SECURITY CONFIGURATION: SUPABASE_ANON_KEY is required for auth client in production.")
             logger.warning("SUPABASE_ANON_KEY unconfigured; falling back to service-role key in non-production.")

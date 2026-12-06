@@ -744,6 +744,10 @@ export default function HomeTab({
           </button>
         </div>
       </div>
+
+      <div style={{ fontSize: 10, color: C.gray2, textAlign: "center", lineHeight: 1.45, padding: "4px 8px" }}>
+        ⚖️ StokVigil AI provides quantitative market surveillance &amp; technical telemetry (not SEBI-registered investment advisory). Trade decisions remain solely yours.
+      </div>
     </div>
   );
 }

@@ -4,6 +4,7 @@ Strictly evaluates whitelisted technical indicators & operators using vectorized
 with zero eval()/exec() execution and identical parity between Backtesting & Live Alerting.
 """
 
+import math
 from typing import Any, Dict, List, Union
 import numpy as np
 import pandas as pd
@@ -36,8 +37,8 @@ def compute_rule_feature_frame(df: pd.DataFrame) -> pd.DataFrame:
     work["EMA_20"] = close.ewm(span=20, adjust=False).mean()
 
     delta = close.diff()
-    gain = delta.clip(lower=0.0).rolling(14, min_periods=1).mean()
-    loss = (-delta.clip(upper=0.0)).rolling(14, min_periods=1).mean().replace(0.0, np.nan)
+    gain = delta.clip(lower=0.0).ewm(alpha=1.0 / 14.0, min_periods=14, adjust=False).mean()
+    loss = (-delta.clip(upper=0.0)).ewm(alpha=1.0 / 14.0, min_periods=14, adjust=False).mean().replace(0.0, np.nan)
     rs = gain / loss
     work["RSI_14"] = (100.0 - (100.0 / (1.0 + rs))).fillna(50.0)
 
@@ -46,11 +47,18 @@ def compute_rule_feature_frame(df: pd.DataFrame) -> pd.DataFrame:
         (high - close.shift(1)).abs(),
         (low - close.shift(1)).abs(),
     ], axis=1).max(axis=1)
-    work["ATR_14"] = tr.rolling(14, min_periods=1).mean()
+    work["ATR_14"] = tr.ewm(alpha=1.0 / 14.0, min_periods=1, adjust=False).mean()
 
     tp = (high + low + close) / 3.0
-    cum_vol = vol.cumsum().replace(0.0, np.nan)
-    work["VWAP"] = ((tp * vol).cumsum() / cum_vol).fillna(close)
+    tp_vol = tp * vol
+    if isinstance(work.index, pd.DatetimeIndex):
+        session_dates = work.index.date
+        cum_tp_vol = tp_vol.groupby(session_dates).cumsum()
+        cum_vol = vol.groupby(session_dates).cumsum().replace(0.0, np.nan)
+    else:
+        cum_tp_vol = tp_vol.cumsum()
+        cum_vol = vol.cumsum().replace(0.0, np.nan)
+    work["VWAP"] = (cum_tp_vol / cum_vol).fillna(close)
 
     prev_h = high.shift(1).fillna(high)
     prev_l = low.shift(1).fillna(low)
@@ -99,9 +107,13 @@ def validate_rule_ast(conditions: Dict[str, Any]) -> Dict[str, Any]:
             raise ValueError(f"Operator '{op}' is not permitted.")
         if rhs is None:
             raise ValueError("Clause 'right' operand is required.")
-        if isinstance(rhs, str) and rhs.strip().upper() not in ALLOWED_INDICATORS:
-            # Verify numeric string
-            float(rhs.strip())
+        if isinstance(rhs, (int, float)):
+            if not math.isfinite(float(rhs)):
+                raise ValueError("Clause 'right' numeric value must be finite.")
+        elif isinstance(rhs, str) and rhs.strip().upper() not in ALLOWED_INDICATORS:
+            val = float(rhs.strip())
+            if not math.isfinite(val):
+                raise ValueError("Clause 'right' numeric value must be finite.")
         norm_clauses.append({"left": lhs, "op": op, "right": rhs})
 
     return {"logic": logic, "clauses": norm_clauses}

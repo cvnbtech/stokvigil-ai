@@ -1,7 +1,8 @@
 import json
 import logging
+import struct
 import threading
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 from typing import Dict, Any, List, Optional, Callable
 
 import httpx
@@ -10,6 +11,7 @@ from app.brokers.base import BaseBrokerAdapter
 from app.brokers.http_pool import get_broker_http_client
 
 logger = logging.getLogger("stokvigil.brokers.angelone")
+_IST = timezone(timedelta(hours=5, minutes=30))
 
 
 class AngelBrokerAdapter(BaseBrokerAdapter):
@@ -31,6 +33,9 @@ class AngelBrokerAdapter(BaseBrokerAdapter):
         self._ws_thread: Optional[threading.Thread] = None
         self._on_tick_cb: Optional[Callable[[Any], None]] = None
         self._subscribed_symbols: List[str] = []
+        self._active_ws: Any = None
+        self._ws_creds: Dict[str, str] = {}
+        self._token_to_sym: Dict[str, str] = {}
 
     def get_login_url(self, redirect_uri: Optional[str] = None) -> str:
         return "https://smartapi.angelbroking.com/publisher-login"
@@ -46,17 +51,28 @@ class AngelBrokerAdapter(BaseBrokerAdapter):
         clean_token = session_token.strip()
         client_code = str(kwargs.get("client_code") or kwargs.get("client_id") or "").strip()
         api_key = str(kwargs.get("api_key") or "").strip()
-        today_str = str(date.today())
+        feed_token = str(kwargs.get("feed_token") or "").strip()
+        today_str = str(datetime.now(_IST).date())
 
         encrypted_token = vault.encrypt(clean_token)
-        encrypted_client = vault.encrypt(client_code) if client_code else None
-        encrypted_key = vault.encrypt(api_key) if api_key else None
+        fields_present = [x for x in (client_code, api_key, feed_token) if x]
+        if len(fields_present) > 1 or feed_token:
+            bundle = json.dumps({
+                "client_code": client_code,
+                "api_key": api_key,
+                "feed_token": feed_token,
+            })
+            encrypted_app = vault.encrypt(bundle)
+        elif client_code or api_key:
+            encrypted_app = vault.encrypt(client_code or api_key)
+        else:
+            encrypted_app = None
 
         payload = {
             "user_id": user_id,
             "broker_id": self.broker_id,
             "encrypted_session_token": encrypted_token,
-            "encrypted_app_key": encrypted_client or encrypted_key,
+            "encrypted_app_key": encrypted_app,
             "token_date": today_str,
             "updated_at": "now()"
         }
@@ -64,7 +80,8 @@ class AngelBrokerAdapter(BaseBrokerAdapter):
         try:
             db.table("user_credentials").upsert(payload, on_conflict="user_id").execute()
         except Exception as e:
-            logger.warning(f"Note on upserting Angel One credentials for user {user_id}: {e}")
+            from app.auth import mask_id
+            logger.warning(f"Note on upserting Angel One credentials for user {mask_id(user_id)}: {e}")
             db.table("user_credentials").update(payload).eq("user_id", user_id).execute()
 
         return {
@@ -171,7 +188,10 @@ class AngelBrokerAdapter(BaseBrokerAdapter):
         trans_type = "BUY" if action == "BUY" else "SELL"
         exch_code = str(order_params.get("exchange_code", "NSE")).upper()
         prod = str(order_params.get("product", "cash")).lower()
-        product_type = "INTRADAY" if prod in ["intraday", "mis"] else "DELIVERY"
+        if exch_code in ("NFO", "BFO", "MCX", "CDS"):
+            product_type = "INTRADAY" if prod in ["intraday", "mis", "margin"] else "CARRYFORWARD"
+        else:
+            product_type = "INTRADAY" if prod in ["intraday", "mis", "margin"] else "DELIVERY"
 
         trading_sym = str(order_params.get("stock_code", ""))
         sym_tok = str(order_params.get("symbol_token") or "").strip()
@@ -262,18 +282,37 @@ class AngelBrokerAdapter(BaseBrokerAdapter):
         if headers["Authorization"] == "Bearer ":
             return {"status": "error", "message": "Missing Angel One JWT token."}
         angel_ot = "STOPLOSS_LIMIT" if req_ot in ["STOP_LOSS", "SL", "SL-L", "STOPLOSS", "STOPLOSS_LIMIT"] else "LIMIT"
+        exch_code = str(order_params.get("exchange_code", "NSE")).upper()
+        prod_raw = str(order_params.get("product", "cash")).lower()
+        if exch_code in ("NFO", "BFO", "MCX", "CDS"):
+            angel_prod = "INTRADAY" if prod_raw in ["intraday", "mis", "margin"] else "CARRYFORWARD"
+        else:
+            angel_prod = "INTRADAY" if prod_raw in ["intraday", "mis", "margin"] else "DELIVERY"
+
+        trading_sym = str(order_params.get("stock_code", ""))
+        sym_tok = str(order_params.get("symbol_token") or "").strip()
+        if not sym_tok and trading_sym:
+            try:
+                from app.engine.security_master import resolve_angel_symbol_token
+                resolved = resolve_angel_symbol_token(trading_sym, exchange=exch_code)
+                if resolved:
+                    sym_tok = str(resolved.get("token") or "")
+                    trading_sym = str(resolved.get("symbol") or trading_sym)
+            except Exception:
+                pass
+
         payload = {
             "variety": "NORMAL",
             "orderid": broker_order_id,
             "ordertype": angel_ot,
-            "producttype": "INTRADAY" if str(order_params.get("product", "cash")).lower() in ["intraday", "mis"] else "DELIVERY",
+            "producttype": angel_prod,
             "duration": "DAY",
             "price": str(order_params.get("price", "0")),
             "triggerprice": str(order_params.get("stoploss", "0")),
             "quantity": str(int(order_params.get("quantity", 1))),
-            "tradingsymbol": str(order_params.get("stock_code", "")),
-            "symboltoken": str(order_params.get("symbol_token", "")),
-            "exchange": str(order_params.get("exchange_code", "NSE")).upper(),
+            "tradingsymbol": trading_sym,
+            "symboltoken": sym_tok,
+            "exchange": exch_code,
         }
         try:
             client = get_broker_http_client()
@@ -288,7 +327,7 @@ class AngelBrokerAdapter(BaseBrokerAdapter):
         except Exception as e:
             return {"status": "error", "broker": self.broker_id, "message": str(e)}
 
-    def cancel_order(self, decrypted_creds: Dict[str, str], broker_order_id: str) -> Dict[str, Any]:
+    def cancel_order(self, decrypted_creds: Dict[str, str], broker_order_id: str, exchange_code: str = "NSE") -> Dict[str, Any]:
         headers = self._angel_headers(decrypted_creds)
         if headers["Authorization"] == "Bearer ":
             return {"status": "error", "message": "Missing Angel One JWT token."}
@@ -306,16 +345,18 @@ class AngelBrokerAdapter(BaseBrokerAdapter):
         except Exception as e:
             return {"status": "error", "broker": self.broker_id, "message": str(e)}
 
-    @staticmethod
-    def _resolve_token(clean_sym: str, exch: str, decrypted_creds: Dict[str, str]) -> str:
+    def _resolve_token(self, clean_sym: str, exch: str, decrypted_creds: Dict[str, str]) -> str:
         explicit = str(decrypted_creds.get("symbol_token") or "").strip()
         if explicit:
+            self._token_to_sym[explicit] = clean_sym
             return explicit
         try:
             from app.engine.security_master import resolve_angel_symbol_token
             resolved = resolve_angel_symbol_token(clean_sym, exchange=exch)
             if resolved and resolved.get("token"):
-                return str(resolved["token"])
+                tok = str(resolved["token"])
+                self._token_to_sym[tok] = clean_sym
+                return tok
         except Exception:
             pass
         return clean_sym
@@ -394,9 +435,34 @@ class AngelBrokerAdapter(BaseBrokerAdapter):
             logger.debug(f"Angel One quote depth note for {symbol}: {e}")
             return None
 
+    def _parse_angel_binary_packet(self, payload: bytes) -> Optional[Dict[str, Any]]:
+        """Decodes Angel SmartWebSocket v2 little-endian binary tick packets (Mode 1/2/3)."""
+        if not isinstance(payload, (bytes, bytearray)) or len(payload) < 51:
+            return None
+        try:
+            token_raw = payload[2:27].split(b"\x00", 1)[0].decode("ascii", errors="ignore").strip()
+            raw_ltp = struct.unpack("<q", payload[43:51])[0]
+            if not token_raw or raw_ltp <= 0:
+                return None
+            ltp_val = round(raw_ltp / 100.0, 2)
+            sym = self._token_to_sym.get(token_raw, token_raw)
+            tick: Dict[str, Any] = {"stock_code": sym, "last": ltp_val}
+            if len(payload) >= 123:
+                vol = struct.unpack("<q", payload[67:75])[0]
+                high = struct.unpack("<q", payload[99:107])[0]
+                low = struct.unpack("<q", payload[107:115])[0]
+                tick["volume"] = max(0, int(vol))
+                if high > 0:
+                    tick["high"] = round(high / 100.0, 2)
+                if low > 0:
+                    tick["low"] = round(low / 100.0, 2)
+            return tick
+        except Exception:
+            return None
+
     @staticmethod
     def _parse_angel_ws_packet(raw_packet: Dict[str, Any]) -> Optional[Dict[str, Any]]:
-        """Normalizes SmartWebSocket v2 decoded payload into StokVigil tick format."""
+        """Normalizes SmartWebSocket v2 decoded JSON payload into StokVigil tick format."""
         if not isinstance(raw_packet, dict):
             return None
         sym = str(raw_packet.get("trading_symbol") or raw_packet.get("symbol") or raw_packet.get("token") or "").strip().upper().replace("-EQ", "")
@@ -404,13 +470,35 @@ class AngelBrokerAdapter(BaseBrokerAdapter):
         if not sym or raw_ltp is None:
             return None
         # SmartWebSocket v2 encodes paise * 100 when integer
-        ltp_val = float(raw_ltp) / 100.0 if isinstance(raw_ltp, int) and raw_ltp > 100000 else float(raw_ltp)
+        ltp_val = float(raw_ltp) / 100.0 if isinstance(raw_ltp, int) else float(raw_ltp)
         return {
             "stock_code": sym,
             "last": round(ltp_val, 2),
             "high": float(raw_packet.get("high_price_of_the_day") or ltp_val),
             "low": float(raw_packet.get("low_price_of_the_day") or ltp_val),
             "volume": int(raw_packet.get("volume_trade_for_the_day") or 0),
+        }
+
+    def _build_angel_sub_msg(self, symbols: List[str], decrypted_creds: Dict[str, str]) -> Dict[str, Any]:
+        tokens_nse = []
+        tokens_bse = []
+        for s in symbols[:50]:
+            clean = str(s).replace(".NS", "").replace(".BO", "").strip().upper()
+            is_bse = str(s).upper().endswith(".BO")
+            tok = self._resolve_token(clean, "BSE" if is_bse else "NSE", decrypted_creds)
+            if is_bse:
+                tokens_bse.append(tok)
+            else:
+                tokens_nse.append(tok)
+        token_list = []
+        if tokens_nse:
+            token_list.append({"exchangeType": 1, "tokens": tokens_nse})
+        if tokens_bse:
+            token_list.append({"exchangeType": 3, "tokens": tokens_bse})
+        return {
+            "correlationID": "stokvigil_smartws",
+            "action": 1,
+            "params": {"mode": 2, "tokenList": token_list},
         }
 
     def start_ticker_stream(
@@ -428,6 +516,7 @@ class AngelBrokerAdapter(BaseBrokerAdapter):
 
         self._on_tick_cb = on_tick_callback
         self._subscribed_symbols = list(symbols or [])
+        self._ws_creds = dict(decrypted_creds)
         self._ws_stop_event.clear()
 
         try:
@@ -446,37 +535,27 @@ class AngelBrokerAdapter(BaseBrokerAdapter):
             }
             try:
                 with ws_client.connect(self.WS_URL, additional_headers=ws_headers, open_timeout=5) as ws:
+                    self._active_ws = ws
                     self._ws_active = True
-                    sub_msg = {
-                        "correlationID": "stokvigil_smartws",
-                        "action": 1,
-                        "params": {
-                            "mode": 2,
-                            "tokenList": [
-                                {
-                                    "exchangeType": 1,
-                                    "tokens": [
-                                        self._resolve_token(
-                                            str(s).replace(".NS", "").replace(".BO", "").strip().upper(),
-                                            "NSE",
-                                            decrypted_creds,
-                                        )
-                                        for s in self._subscribed_symbols[:50]
-                                    ],
-                                }
-                            ],
-                        },
-                    }
+                    sub_msg = self._build_angel_sub_msg(self._subscribed_symbols, decrypted_creds)
                     ws.send(json.dumps(sub_msg))
                     while not self._ws_stop_event.is_set():
-                        msg = ws.recv(timeout=2.0)
-                        if isinstance(msg, str) and msg != "pong":
+                        try:
+                            msg = ws.recv(timeout=2.0)
+                        except TimeoutError:
+                            continue
+                        if isinstance(msg, (bytes, bytearray)):
+                            parsed = self._parse_angel_binary_packet(msg)
+                            if parsed and self._on_tick_cb:
+                                self._on_tick_cb(parsed)
+                        elif isinstance(msg, str) and msg != "pong" and msg.strip():
                             parsed = self._parse_angel_ws_packet(json.loads(msg))
                             if parsed and self._on_tick_cb:
                                 self._on_tick_cb(parsed)
             except Exception as e:
                 logger.debug(f"Angel SmartWebSocket stream ended: {e}")
             finally:
+                self._active_ws = None
                 self._ws_active = False
 
         self._ws_thread = threading.Thread(target=_runner, daemon=True, name="angel-ws-feed")
@@ -484,10 +563,20 @@ class AngelBrokerAdapter(BaseBrokerAdapter):
         self._ws_active = True
         return True
 
-    def subscribe_symbols(self, symbols: List[str]) -> None:
+    def subscribe_symbols(self, symbols: List[str]) -> bool:
+        added = []
         for s in symbols or []:
             if s not in self._subscribed_symbols:
                 self._subscribed_symbols.append(s)
+                added.append(s)
+        ws = getattr(self, "_active_ws", None)
+        if added and ws is not None:
+            try:
+                ws.send(json.dumps(self._build_angel_sub_msg(added, self._ws_creds)))
+                return True
+            except Exception as e:
+                logger.debug(f"Angel live subscribe note: {e}")
+        return bool(added)
 
     def stop_ticker_stream(self) -> None:
         self._ws_stop_event.set()

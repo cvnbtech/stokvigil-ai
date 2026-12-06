@@ -69,6 +69,11 @@ class Settings(BaseSettings):
         return cleaned if cleaned else None
 
     @property
+    def is_production(self) -> bool:
+        env = str(self.ENVIRONMENT or "").strip().lower()
+        return env in ("production", "prod")
+
+    @property
     def active_cron_secret(self) -> str:
         secret = self.CRON_SECRET if (self.CRON_SECRET and self.CRON_SECRET.strip()) else self.CRON_SECRET_KEY
         return str(secret or "").strip().strip('"').strip("'")
@@ -92,7 +97,7 @@ class Settings(BaseSettings):
                     pass
             # Comma-separated string or single URL
             return [x.strip().strip('"').strip("'") for x in val.split(",") if x.strip()]
-        if self.ENVIRONMENT == "production":
+        if self.is_production:
             return []
         return ["*"]
 

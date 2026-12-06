@@ -425,9 +425,11 @@ class _IciciCredentialsScreenState extends State<IciciCredentialsScreen> with Wi
                 Text(
                   _selectedBroker == 'dhan'
                       ? "Generate or copy your Dhan Access Token from web.dhan.co -> My Profile -> DhanHQ Trading APIs."
-                      : (_selectedBroker == 'angel'
+                      : ((_selectedBroker == 'angelone' || _selectedBroker == 'angel')
                           ? "Enter your Angel One Client Code, API Key & daily login code."
-                          : "Opens the official, secure ICICI Direct authentication portal in your browser."),
+                          : (_selectedBroker == 'zerodha'
+                              ? "Sign in with Zerodha Kite and paste your daily request_token / access_token."
+                              : "Opens the official, secure ICICI Direct authentication portal in your browser.")),
                   style: const TextStyle(color: AppTheme.textSecondary, fontSize: 12, height: 1.4),
                 ),
                 const SizedBox(height: 12),
@@ -451,8 +453,10 @@ class _IciciCredentialsScreenState extends State<IciciCredentialsScreen> with Wi
                           children: [
                             if (_selectedBroker == 'dhan')
                               const DhanHqLogo(size: 18)
-                            else if (_selectedBroker == 'angel')
+                            else if (_selectedBroker == 'angelone' || _selectedBroker == 'angel')
                               const AngelOneLogo(size: 18)
+                            else if (_selectedBroker == 'zerodha')
+                              const ZerodhaLogo(size: 18)
                             else
                               const IciciDirectLogo(size: 18),
                             const SizedBox(width: 8),

@@ -10,7 +10,7 @@ import json
 import logging
 import struct
 import threading
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 from typing import Dict, Any, List, Optional, Callable
 
 from app.brokers.base import BaseBrokerAdapter
@@ -18,6 +18,7 @@ from app.brokers.http_pool import get_broker_http_client
 from app.config import settings
 
 logger = logging.getLogger("stokvigil.brokers.zerodha")
+_IST = timezone(timedelta(hours=5, minutes=30))
 
 
 class ZerodhaBrokerAdapter(BaseBrokerAdapter):
@@ -37,6 +38,7 @@ class ZerodhaBrokerAdapter(BaseBrokerAdapter):
         self._ws_thread: Optional[threading.Thread] = None
         self._on_tick_cb: Optional[Callable[[Any], None]] = None
         self._subscribed_symbols: List[str] = []
+        self._active_ws: Any = None
 
     def get_login_url(self, redirect_uri: Optional[str] = None) -> str:
         api_key = (settings.ZERODHA_MASTER_API_KEY or "").strip()
@@ -76,9 +78,11 @@ class ZerodhaBrokerAdapter(BaseBrokerAdapter):
         session_token: str,
         **kwargs,
     ) -> Dict[str, Any]:
-        clean_token = session_token.strip()
-        if "request_token=" in clean_token:
-            clean_token = clean_token.split("request_token=", 1)[1].split("&", 1)[0].strip()
+        raw_input = session_token.strip()
+        explicit_req_token = "request_token=" in raw_input
+        clean_token = raw_input
+        if explicit_req_token:
+            clean_token = raw_input.split("request_token=", 1)[1].split("&", 1)[0].strip()
 
         api_key = str(
             kwargs.get("api_key")
@@ -94,6 +98,7 @@ class ZerodhaBrokerAdapter(BaseBrokerAdapter):
 
         # If user pasted a Kite request_token and server holds api_secret, exchange via POST /session/token
         if clean_token and api_key and api_secret and kwargs.get("exchange_request_token", True) and len(clean_token) <= 40:
+            exchanged = ""
             try:
                 checksum = self.compute_session_checksum(api_key, clean_token, api_secret)
                 client = get_broker_http_client()
@@ -112,10 +117,28 @@ class ZerodhaBrokerAdapter(BaseBrokerAdapter):
                     exchanged = ((body.get("data") or {}).get("access_token") or "").strip()
                     if exchanged:
                         clean_token = exchanged
+                elif explicit_req_token:
+                    return {
+                        "status": "error",
+                        "message": f"Zerodha Kite request_token exchange failed (HTTP {resp.status_code}). Re-authorize OAuth login.",
+                        "broker": self.broker_id,
+                    }
             except Exception as exc:
+                if explicit_req_token:
+                    return {
+                        "status": "error",
+                        "message": f"Zerodha Kite request_token exchange failed: {exc}",
+                        "broker": self.broker_id,
+                    }
                 logger.debug(f"Kite request_token exchange note (using raw token if direct access_token): {exc}")
+            if explicit_req_token and not exchanged:
+                return {
+                    "status": "error",
+                    "message": "Zerodha Kite did not return an access_token during session exchange.",
+                    "broker": self.broker_id,
+                }
 
-        today_str = str(date.today())
+        today_str = str(datetime.now(_IST).date())
         encrypted_token = vault.encrypt(clean_token)
         app_ref = api_key or client_id
         encrypted_app = vault.encrypt(app_ref) if app_ref else None
@@ -289,7 +312,10 @@ class ZerodhaBrokerAdapter(BaseBrokerAdapter):
         )
         kite_ot = "SL" if req_ot in ["STOPLOSS", "STOPLOSS_LIMIT", "SL-L", "SL"] else ("LIMIT" if req_ot == "LIMIT" else "MARKET")
         prod_raw = str(order_params.get("product", "cash")).lower()
-        kite_prod = "CNC" if prod_raw == "cash" and exch in ("NSE", "BSE") else ("MIS" if prod_raw == "margin" and exch in ("NSE", "BSE") else "NRML")
+        if exch in ("NSE", "BSE"):
+            kite_prod = "CNC" if prod_raw == "cash" else "MIS"
+        else:
+            kite_prod = "MIS" if prod_raw in ("margin", "intraday", "mis") else "NRML"
 
         form_data = {
             "tradingsymbol": meta.get("tradingsymbol") or str(order_params.get("stock_code", "")).upper(),
@@ -361,7 +387,7 @@ class ZerodhaBrokerAdapter(BaseBrokerAdapter):
         except Exception as e:
             return {"status": "error", "broker": self.broker_id, "message": str(e)}
 
-    def cancel_order(self, decrypted_creds: Dict[str, str], broker_order_id: str) -> Dict[str, Any]:
+    def cancel_order(self, decrypted_creds: Dict[str, str], broker_order_id: str, exchange_code: str = "NSE") -> Dict[str, Any]:
         access_token, headers = self._auth_headers(decrypted_creds)
         if not access_token:
             return {"status": "error", "message": "Missing Zerodha Kite access token."}
@@ -379,7 +405,7 @@ class ZerodhaBrokerAdapter(BaseBrokerAdapter):
         except Exception as e:
             return {"status": "error", "broker": self.broker_id, "message": str(e)}
 
-    def get_order_status(self, decrypted_creds: Dict[str, str], broker_order_id: str) -> Dict[str, Any]:
+    def get_order_status(self, decrypted_creds: Dict[str, str], broker_order_id: str, exchange_code: str = "NSE") -> Dict[str, Any]:
         access_token, headers = self._auth_headers(decrypted_creds)
         if not access_token:
             return {"status": "error", "message": "Missing Zerodha Kite access token."}
@@ -414,7 +440,8 @@ class ZerodhaBrokerAdapter(BaseBrokerAdapter):
             return None
         clean_s = symbol.replace(".NS", "").replace(".BO", "").strip().upper()
         exch = exchange.upper()
-        inst_key = f"{exch}:{clean_s}"
+        meta = self._resolve_symbol_meta(clean_s, exchange=exch)
+        inst_key = f"{meta.get('exchange') or exch}:{meta.get('tradingsymbol') or clean_s}"
         try:
             client = get_broker_http_client()
             resp = client.get(f"{self.BASE_URL}/quote", headers=headers, params={"i": inst_key}, timeout=4.0)
@@ -531,11 +558,15 @@ class ZerodhaBrokerAdapter(BaseBrokerAdapter):
             ws_uri = f"{self.WS_URL}?api_key={api_key}&access_token={access_token}"
             try:
                 with ws_client.connect(ws_uri, open_timeout=5) as ws:
+                    self._active_ws = ws
                     self._ws_active = True
                     ws.send(json.dumps({"a": "subscribe", "v": tokens}))
                     ws.send(json.dumps({"a": "mode", "v": ["quote", tokens]}))
                     while not self._ws_stop_event.is_set():
-                        msg = ws.recv(timeout=2.0)
+                        try:
+                            msg = ws.recv(timeout=2.0)
+                        except TimeoutError:
+                            continue
                         if isinstance(msg, bytes):
                             for parsed in self._parse_kite_binary_packet(msg):
                                 if self._on_tick_cb:
@@ -543,6 +574,7 @@ class ZerodhaBrokerAdapter(BaseBrokerAdapter):
             except Exception as e:
                 logger.debug(f"Zerodha Kite WS ended: {e}")
             finally:
+                self._active_ws = None
                 self._ws_active = False
 
         self._ws_thread = threading.Thread(target=_runner, daemon=True, name="zerodha-ws-feed")
@@ -550,10 +582,27 @@ class ZerodhaBrokerAdapter(BaseBrokerAdapter):
         self._ws_active = True
         return True
 
-    def subscribe_symbols(self, symbols: List[str]) -> None:
+    def subscribe_symbols(self, symbols: List[str]) -> bool:
+        added = []
         for s in symbols or []:
             if s not in self._subscribed_symbols:
                 self._subscribed_symbols.append(s)
+                added.append(s)
+        ws = getattr(self, "_active_ws", None)
+        if added and ws is not None:
+            new_tokens = []
+            for s in added:
+                meta = self._resolve_symbol_meta(str(s), exchange="BSE" if str(s).upper().endswith(".BO") else "NSE")
+                if str(meta.get("instrument_token") or "").isdigit():
+                    new_tokens.append(int(meta["instrument_token"]))
+            if new_tokens:
+                try:
+                    ws.send(json.dumps({"a": "subscribe", "v": new_tokens}))
+                    ws.send(json.dumps({"a": "mode", "v": ["quote", new_tokens]}))
+                    return True
+                except Exception as e:
+                    logger.debug(f"Zerodha live subscribe note: {e}")
+        return bool(added)
 
     def stop_ticker_stream(self) -> None:
         self._ws_stop_event.set()

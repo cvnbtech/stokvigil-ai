@@ -16,7 +16,7 @@ import logging
 import urllib.request
 import zipfile
 import threading
-from typing import Dict, Any, Optional
+from typing import Dict, Any, Optional, List
 
 logger = logging.getLogger("stokvigil.engine.security_master")
 
@@ -425,6 +425,7 @@ _DHAN_SCRIP_MASTER_FILE = os.path.join(_DATA_DIR, "scrip_master_dhan.csv")
 _ANGEL_SCRIP_MASTER_FILE = os.path.join(_DATA_DIR, "scrip_master_angel.json")
 _DHAN_TOKEN_INDEX: Dict[str, str] = {}
 _ANGEL_TOKEN_INDEX: Dict[str, Dict[str, str]] = {}
+_FNO_LOT_SIZES: Dict[str, int] = {}
 _BROKER_MASTER_INIT_TS: float = 0.0
 _BROKER_MASTER_TTL_SEC = 86400.0
 
@@ -434,6 +435,24 @@ def _norm_strike_key(strike: Optional[float]) -> str:
         return ""
     val = float(strike)
     return str(int(val)) if val.is_integer() else f"{val:.2f}".rstrip("0").rstrip(".")
+
+
+def _norm_expiry_variants(raw_exp: Optional[str]) -> List[str]:
+    """Normalizes expiry dates across ISO (YYYY-MM-DD), Angel (DDMMMYYYY), and DD-MMM-YYYY formats."""
+    s = str(raw_exp or "").strip().upper()
+    if not s:
+        return []
+    out = [s]
+    from datetime import datetime as _dt
+    for fmt in ("%Y-%m-%d", "%d%b%Y", "%d-%b-%Y", "%Y-%m-%d %H:%M:%S"):
+        try:
+            dt = _dt.strptime(s[:19], fmt)
+            out.append(dt.strftime("%Y-%m-%d"))
+            out.append(dt.strftime("%d%b%Y").upper())
+            break
+        except Exception:
+            continue
+    return list(dict.fromkeys(out))
 
 
 def index_dhan_scrip_master_csv(csv_content: str) -> int:
@@ -456,6 +475,12 @@ def index_dhan_scrip_master_csv(csv_content: str) -> int:
                 exp = str(row.get("SEM_EXPIRY_DATE") or "").strip()[:10]
                 strike = str(row.get("SEM_STRIKE_PRICE") or "").strip()
                 opt_t = str(row.get("SEM_OPTION_TYPE") or "").strip().upper()
+                try:
+                    lot_u = int(float(row.get("SEM_LOT_UNITS") or 0))
+                    if lot_u > 0 and bare:
+                        _FNO_LOT_SIZES[bare] = lot_u
+                except Exception:
+                    pass
                 try:
                     k_strike = _norm_strike_key(float(strike))
                 except Exception:
@@ -502,6 +527,12 @@ def index_zerodha_instruments_csv(csv_content: str) -> int:
             if exch in ("NFO", "BFO") or inst_type in ("CE", "PE", "FUT"):
                 exp = (norm_row.get("expiry") or "")[:10]
                 k_strike = _norm_strike_key(norm_row.get("strike"))
+                try:
+                    lot_u = int(float(norm_row.get("lot_size") or 0))
+                    if lot_u > 0 and name:
+                        _FNO_LOT_SIZES[name] = lot_u
+                except Exception:
+                    pass
                 if name and exp and k_strike and inst_type in ("CE", "PE"):
                     _ZERODHA_TOKEN_INDEX[f"NFO:{name}:{exp}:{k_strike}:{inst_type}"] = entry
                 if name and k_strike and inst_type in ("CE", "PE"):
@@ -544,17 +575,24 @@ def index_angel_scrip_master_json(json_content: str) -> int:
             if exch_seg in ("NFO", "BFO") or row.get("instrumenttype") in ("OPTIDX", "OPTSTK", "FUTIDX", "FUTSTK"):
                 exp = str(row.get("expiry") or "").strip().upper()
                 opt_t = "CE" if tsym.endswith("CE") else ("PE" if tsym.endswith("PE") else "")
+                try:
+                    lot_u = int(float(row.get("lotsize") or 0))
+                    if lot_u > 0 and name:
+                        _FNO_LOT_SIZES.setdefault(name, lot_u)
+                except Exception:
+                    pass
                 raw_strike = row.get("strike")
                 try:
                     s_val = float(raw_strike)
-                    # SmartAPI JSON often scales strikes * 100
-                    if s_val > 100000 and name in ("NIFTY", "BANKNIFTY", "FINNIFTY", "MIDCPNIFTY"):
+                    # SmartAPI JSON often encodes strikes * 100 across both index & stock F&O
+                    if s_val > 100000:
                         s_val = s_val / 100.0
                     k_strike = _norm_strike_key(s_val)
                 except Exception:
                     k_strike = ""
                 if name and exp and k_strike and opt_t:
-                    _ANGEL_TOKEN_INDEX[f"NFO:{name}:{exp}:{k_strike}:{opt_t}"] = entry
+                    for exp_v in _norm_expiry_variants(exp):
+                        _ANGEL_TOKEN_INDEX[f"NFO:{name}:{exp_v}:{k_strike}:{opt_t}"] = entry
                 if name and k_strike and opt_t:
                     _ANGEL_TOKEN_INDEX.setdefault(f"NFO:{name}::{k_strike}:{opt_t}", entry)
                 _ANGEL_TOKEN_INDEX[f"NFO:{tsym}"] = entry
@@ -566,16 +604,26 @@ def index_angel_scrip_master_json(json_content: str) -> int:
     return count
 
 
+_LAST_LAZY_FETCH_ATTEMPT: float = 0.0
+
+
 def init_broker_scrip_masters(force_refresh: bool = False) -> bool:
-    """Loads cached Dhan/Angel scrip masters from disk or fetches daily snapshots."""
-    global _BROKER_MASTER_INIT_TS
+    """Loads cached Dhan/Angel/Zerodha scrip masters from disk or fetches daily snapshots."""
+    global _BROKER_MASTER_INIT_TS, _LAST_LAZY_FETCH_ATTEMPT
     now = time.time()
     if not force_refresh and (_DHAN_TOKEN_INDEX or _ANGEL_TOKEN_INDEX or _ZERODHA_TOKEN_INDEX) and (now - _BROKER_MASTER_INIT_TS) < _BROKER_MASTER_TTL_SEC:
         return True
 
     os.makedirs(_DATA_DIR, exist_ok=True)
     from app.config import settings
-    if settings.ENVIRONMENT != "test" and force_refresh:
+    missing_disk = not (
+        os.path.exists(_DHAN_SCRIP_MASTER_FILE)
+        and os.path.exists(_ANGEL_SCRIP_MASTER_FILE)
+        and os.path.exists(_ZERODHA_SCRIP_MASTER_FILE)
+    )
+    should_fetch = force_refresh or (missing_disk and (now - _LAST_LAZY_FETCH_ATTEMPT) >= 300.0)
+    if settings.ENVIRONMENT != "test" and should_fetch:
+        _LAST_LAZY_FETCH_ATTEMPT = now
         try:
             from app.brokers.http_pool import get_broker_http_client
             client = get_broker_http_client()
@@ -679,10 +727,33 @@ def resolve_angel_symbol_token(
     if exch in ("NFO", "BFO") or (strike and option_type):
         ks = _norm_strike_key(strike)
         opt = str(option_type or "").upper()
-        exp = str(expiry or "").upper()
+        for exp_v in (_norm_expiry_variants(expiry) or [""]):
+            hit = _ANGEL_TOKEN_INDEX.get(f"NFO:{clean}:{exp_v}:{ks}:{opt}")
+            if hit:
+                return hit
         return (
-            _ANGEL_TOKEN_INDEX.get(f"NFO:{clean}:{exp}:{ks}:{opt}")
-            or _ANGEL_TOKEN_INDEX.get(f"NFO:{clean}::{ks}:{opt}")
+            _ANGEL_TOKEN_INDEX.get(f"NFO:{clean}::{ks}:{opt}")
             or _ANGEL_TOKEN_INDEX.get(f"NFO:{clean}")
         )
     return _ANGEL_TOKEN_INDEX.get(f"{exch}:EQ:{clean}") or _ANGEL_TOKEN_INDEX.get(f"EQ:{clean}")
+
+
+def resolve_fno_lot_size(symbol: str) -> Optional[int]:
+    """Resolves current F&O contract lot size dynamically from loaded exchange/broker scrip masters."""
+    clean = str(symbol or "").replace(".NS", "").replace(".BO", "").strip().upper()
+    if not clean:
+        return None
+    init_broker_scrip_masters(force_refresh=False)
+    if clean in _FNO_LOT_SIZES and _FNO_LOT_SIZES[clean] > 0:
+        return _FNO_LOT_SIZES[clean]
+    for idx in (_ZERODHA_TOKEN_INDEX, _ANGEL_TOKEN_INDEX):
+        for k, v in idx.items():
+            if k.startswith(f"NFO:{clean}:"):
+                try:
+                    ls = int(float(v.get("lot_size") or 0))
+                    if ls > 0:
+                        _FNO_LOT_SIZES[clean] = ls
+                        return ls
+                except Exception:
+                    continue
+    return None

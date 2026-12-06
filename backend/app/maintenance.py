@@ -21,8 +21,8 @@ async def prune_historical_alerts(db: Client, retention_days: int = 30) -> Dict[
     
     # 1. Try high-performance direct SQL via PgBouncer pool
     try:
-        from app.db_pool import execute_query
-        result = await execute_query(
+        from app.db_pool import execute
+        result = await execute(
             "DELETE FROM public.stok_alerts WHERE created_at < $1",
             cutoff_dt
         )

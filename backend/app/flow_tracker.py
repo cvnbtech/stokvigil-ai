@@ -234,8 +234,10 @@ def calculate_delta_oi_velocity(chain_rows: List[Dict[str, Any]]) -> Dict[str, A
         else:
             ce = row.get("CE", {})
             pe = row.get("PE", {})
-            ce_change = int(ce.get("changeinOpenInterest", 0) or ce.get("pchangeinOpenInterest", 0) or 0)
-            pe_change = int(pe.get("changeinOpenInterest", 0) or pe.get("pchangeinOpenInterest", 0) or 0)
+            ce_chg_raw = ce.get("changeinOpenInterest")
+            pe_chg_raw = pe.get("changeinOpenInterest")
+            ce_change = int(ce_chg_raw) if ce_chg_raw is not None else 0
+            pe_change = int(pe_chg_raw) if pe_chg_raw is not None else 0
 
         total_ce_change_oi += ce_change
         total_pe_change_oi += pe_change
@@ -351,8 +353,10 @@ def fetch_nse_option_chain(
                 pe = row.get("PE", {}) or {}
                 ce_oi = int(ce.get("openInterest", 0) or 0)
                 pe_oi = int(pe.get("openInterest", 0) or 0)
-                ce_change = int(ce.get("changeinOpenInterest", 0) or ce.get("pchangeinOpenInterest", 0) or 0)
-                pe_change = int(pe.get("changeinOpenInterest", 0) or pe.get("pchangeinOpenInterest", 0) or 0)
+                ce_chg_raw = ce.get("changeinOpenInterest")
+                pe_chg_raw = pe.get("changeinOpenInterest")
+                ce_change = int(ce_chg_raw) if ce_chg_raw is not None else 0
+                pe_change = int(pe_chg_raw) if pe_chg_raw is not None else 0
 
                 if strike > 0:
                     strikes_data.append((strike, ce_oi, pe_oi))
@@ -408,19 +412,32 @@ def fetch_nse_option_chain(
             max_pain_strike = candidate_strikes[0]
 
             for k in candidate_strikes:
+                # At expiry settlement price k: Call option at strike s pays max(0, k - s),
+                # Put option at strike s pays max(0, s - k). Max Pain minimizes total writer payout.
                 loss_k = sum(
-                    (max(0.0, s - k) * c_oi) + (max(0.0, k - s) * p_oi)
+                    (max(0.0, k - s) * c_oi) + (max(0.0, s - k) * p_oi)
                     for s, c_oi, p_oi in strikes_data
                 )
                 if loss_k < min_loss:
                     min_loss = loss_k
                     max_pain_strike = k
 
+            lot_sz = None
+            for row in data_rows[:5]:
+                for side_k in ("CE", "PE"):
+                    leg = row.get(side_k)
+                    if isinstance(leg, dict) and int(leg.get("marketLot") or 0) > 0:
+                        lot_sz = int(leg["marketLot"])
+                        break
+                if lot_sz:
+                    break
+
             result: Dict[str, Any] = {
                 "symbol": clean_sym,
                 "spot_price": round(spot_price, 2) if spot_price > 0 else None,
                 "expiry_date": current_expiry,
                 "expiries": expiry_dates[:6],
+                "lot_size": lot_sz,
                 "pcr": pcr,
                 "max_pain_strike": max_pain_strike,
                 "major_support_strike": sup_strike,
@@ -500,7 +517,7 @@ def fetch_delivery_and_fo_flow(
         net_oi_bias = None
         net_oi_change = None
         
-        # 1. Primary: Official NSE Real-Time Option Chain (For dynamically confirmed NSE F&O Equities & Indices)
+        # 1. Primary: Official NSE Real-Time Option Chain & Futures OI
         if is_fo:
             chain_data = fetch_nse_option_chain(clean_sym)
             if chain_data:
@@ -510,6 +527,21 @@ def fetch_delivery_and_fo_flow(
                 res_strike = chain_data.get("major_resistance_strike")
                 net_oi_bias = chain_data.get("net_oi_bias")
                 net_oi_change = chain_data.get("net_oi_change")
+                # Register scrip OI change into derivatives_tracker for 4-quadrant OI vetoes
+                try:
+                    from app.derivatives_tracker import register_scrip_oi
+                    tot_oi = int((chain_data.get("total_call_oi") or 0) + (chain_data.get("total_put_oi") or 0))
+                    tot_chg_oi = int((chain_data.get("total_call_change_oi") or 0) + (chain_data.get("total_put_change_oi") or 0))
+                    if tot_oi > 0 and effective_pct != 0.0:
+                        oi_chg_pct = round((tot_chg_oi / max(1, tot_oi - tot_chg_oi)) * 100.0, 2)
+                        register_scrip_oi(
+                            clean_sym,
+                            price_change_pct=effective_pct,
+                            oi_change_pct=oi_chg_pct,
+                            current_oi=tot_oi,
+                        )
+                except Exception:
+                    pass
 
         # 2. Secondary Fallback: Yahoo Finance Option Chain (Strictly for confirmed F&O stocks with bounded 2.0s execution)
         if is_fo and pcr is None:
@@ -534,26 +566,26 @@ def fetch_delivery_and_fo_flow(
             except Exception:
                 pass
 
-        # Institutional F&O Flow Classification
+        # Institutional Option-Chain Flow Classification (distinct from Futures 4-quadrant OI)
         if is_bse and not is_fo:
             fo_status = "BSE_CASH_DELIVERY"
             flow_bias = "CASH_ACCUMULATION" if effective_pct > 0.5 else "NEUTRAL"
             flow_score = 65 if effective_pct > 0.5 else 50
         elif is_fo and pcr is not None:
             if pcr >= 1.25 or (effective_pct > 1.5 and pcr >= 1.0):
-                fo_status = "LONG_BUILDUP"
+                fo_status = "PUT_WRITING_ACCUMULATION"
                 flow_bias = "INSTITUTIONAL_ACCUMULATION"
                 flow_score = min(92, int(75 + (pcr * 10)))
             elif pcr <= 0.70 or (effective_pct < -1.5 and pcr < 0.9):
-                fo_status = "SHORT_BUILDUP"
+                fo_status = "CALL_WRITING_DISTRIBUTION"
                 flow_bias = "INSTITUTIONAL_DISTRIBUTION"
                 flow_score = max(15, int(35 - ((1.0 - pcr) * 20)))
             elif effective_pct >= 0.0:
-                fo_status = "SHORT_COVERING"
+                fo_status = "OPTION_SHORT_COVERING"
                 flow_bias = "MILD_BULLISH_FLOW"
                 flow_score = 65
             else:
-                fo_status = "LONG_UNWINDING"
+                fo_status = "OPTION_LONG_UNWINDING"
                 flow_bias = "MILD_BEARISH_FLOW"
                 flow_score = 40
         elif is_fo and pcr is None:

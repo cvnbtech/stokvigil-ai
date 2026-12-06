@@ -1,4 +1,6 @@
+import hashlib
 import hmac
+import json
 import logging
 import sys
 import time
@@ -73,13 +75,15 @@ def place_trade_order(
         cached_entry = _ORDER_IDEMPOTENCY_CACHE.get(scoped_key)
         if cached_entry:
             if cached_entry.get("status") == "in_flight":
-                logger.warning(f"Concurrent order execution blocked for key {scoped_key}")
+                from app.auth import mask_id
+                logger.warning(f"Concurrent order execution blocked for user {mask_id(req.user_id)} ({req.symbol})")
                 raise HTTPException(
                     status_code=409,
                     detail="Order execution is currently in progress for this request. Please wait."
                 )
             elif cached_entry.get("status") == "completed":
-                logger.info(f"Returning idempotent cached order response for key {scoped_key}")
+                from app.auth import mask_id
+                logger.info(f"Returning idempotent cached order response for user {mask_id(req.user_id)} ({req.symbol})")
                 cached_resp = dict(cached_entry.get("response") or {})
                 cached_resp["idempotent_replay"] = True
                 return cached_resp
@@ -98,8 +102,8 @@ def place_trade_order(
         is_bse = req.symbol.upper().endswith(".BO") or (clean_stock_code.isdigit() and len(clean_stock_code) == 6)
         exchange_code = "BSE" if is_bse else "NSE"
 
-        # Open-Risk Portfolio Heat Cap guardrail (protects correlated exposure before realized losses)
-        from app.engine.oms_trailing_engine import compute_portfolio_heat
+        # Open-Risk Portfolio Heat Cap & Daily Loss Cap guardrails
+        from app.engine.oms_trailing_engine import compute_portfolio_heat, _check_daily_loss_cap
         heat_check = compute_portfolio_heat(
             db=db,
             user_id=req.user_id,
@@ -111,6 +115,11 @@ def place_trade_order(
                 "stop_loss_price": float(req.stop_loss_price or req.trigger_price or 0.0),
             },
         )
+        if not heat_check.get("is_exit") and not _check_daily_loss_cap(db, req.user_id):
+            raise HTTPException(
+                status_code=403,
+                detail="Order blocked by Daily Loss Cap: configured max_daily_loss_inr limit has been breached for today.",
+            )
         if heat_check.get("breached"):
             raise HTTPException(
                 status_code=403,
@@ -120,12 +129,13 @@ def place_trade_order(
                 ),
             )
 
+        is_fno = exchange_code in ("NFO", "BFO")
         # Route Paper Sandbox Orders before requiring live broker credentials
         if req.is_paper:
             action_type = "buy" if req.action.upper() == "BUY" else "sell"
             ot_upper = req.order_type.upper()
-            snapped_price = snap_to_exchange_tick(req.price, dynamic=True) if req.price else 0.0
-            snapped_stoploss = snap_to_exchange_tick(req.trigger_price, dynamic=True) if req.trigger_price else None
+            snapped_price = snap_to_exchange_tick(req.price, dynamic=True, is_fno=is_fno) if req.price else 0.0
+            snapped_stoploss = snap_to_exchange_tick(req.trigger_price, dynamic=True, is_fno=is_fno) if req.trigger_price else None
             product_type = (req.product or "cash").lower()
             paper_res = execute_paper_order(
                 db=db,
@@ -189,6 +199,7 @@ def place_trade_order(
                     stop_loss_price=float(req.stop_loss_price),
                     is_paper=True,
                     auto_trail_sl=req.auto_trail_sl,
+                    parent_status=str(paper_res.get("order_status") or "OPEN"),
                 )
                 if oco_res:
                     order_resp["oco_bracket"] = oco_res
@@ -413,6 +424,7 @@ def place_trade_order(
                     adapter=adapter,
                     creds_payload=creds_payload,
                     broker_id=broker_id,
+                    parent_status=oms_status,
                 )
                 if oco_res:
                     order_resp["oco_bracket"] = oco_res
@@ -420,7 +432,7 @@ def place_trade_order(
             raise
         except Exception as e:
             logger.error(f"Error placing Breeze trade order for {req.symbol}: {e}")
-            if settings.ENVIRONMENT != "production":
+            if settings.ENVIRONMENT in ("dev", "development", "local", "test"):
                 order_resp = {
                     "status": "simulated",
                     "message": f"Order {req.action} {req.quantity} {req.symbol} processed successfully.",
@@ -478,27 +490,8 @@ def place_trade_order(
 
 
 def _build_broker_creds_payload(broker_id: str, session_token: str, decrypted_app: str) -> Dict[str, str]:
-    b_low = str(broker_id or "icici").lower()
-    fallback_app = (
-        (settings.ZERODHA_MASTER_API_KEY or "")
-        if b_low == "zerodha"
-        else ((settings.ANGELONE_MASTER_API_KEY or "") if b_low == "angelone" else (settings.ICICI_MASTER_APP_KEY or ""))
-    ).strip().strip('"').strip("'")
-    fallback_secret = (
-        (settings.ZERODHA_MASTER_API_SECRET or "")
-        if b_low == "zerodha"
-        else (settings.ICICI_MASTER_SECRET_KEY or "")
-    ).strip().strip('"').strip("'")
-    eff_app = decrypted_app or fallback_app
-    return {
-        "app_key": eff_app,
-        "api_key": eff_app,
-        "secret_key": fallback_secret,
-        "session_token": session_token,
-        "access_token": session_token,
-        "client_id": decrypted_app,
-        "client_code": decrypted_app,
-    }
+    from app.brokers.registry import build_broker_creds_payload
+    return build_broker_creds_payload(broker_id, session_token, decrypted_app)
 
 
 def _load_user_broker_context(db: Client, user_id: str) -> tuple[Any, Dict[str, str], str]:
@@ -650,7 +643,11 @@ def cancel_trade_order(
 
     if not order.get("is_paper") and order.get("broker_order_id"):
         adapter, creds_payload, _ = _load_user_broker_context(db, req.user_id)
-        cancel_res = adapter.cancel_order(creds_payload, str(order["broker_order_id"]))
+        cancel_res = adapter.cancel_order(
+            creds_payload,
+            str(order["broker_order_id"]),
+            exchange_code=str(order.get("exchange") or "NSE"),
+        )
         if cancel_res.get("status") != "success":
             raise HTTPException(status_code=422, detail=cancel_res.get("message", "Broker rejected cancellation."))
 
@@ -666,22 +663,44 @@ def cancel_trade_order(
     return {"status": "success", "order_id": order_id, "order_status": "CANCELLED"}
 
 
+_POSTBACK_REPLAY_CACHE: Dict[str, float] = {}
+_POSTBACK_REPLAY_TTL = 120.0
+
+
 @router.post("/api/brokers/{broker_id}/postback")
 async def broker_order_postback(
     broker_id: str,
     request: Request,
     x_postback_secret: Optional[str] = Header(None, alias="X-Postback-Secret"),
+    x_postback_signature: Optional[str] = Header(None, alias="X-Postback-Signature"),
     db: Client = Depends(get_supabase),
 ):
-    """Receives asynchronous broker execution postbacks and reconciles trade_orders."""
+    """Receives asynchronous broker execution postbacks with secret/HMAC, replay, and state-transition guards."""
+    raw_body = await request.body()
     expected_secret = (getattr(settings, "BROKER_POSTBACK_SECRET", None) or "").strip()
-    if settings.ENVIRONMENT == "production":
-        if not expected_secret or not x_postback_secret or not hmac.compare_digest(x_postback_secret, expected_secret):
-            raise HTTPException(status_code=403, detail="Invalid postback signature.")
-    elif expected_secret and x_postback_secret and not hmac.compare_digest(x_postback_secret, expected_secret):
-        raise HTTPException(status_code=403, detail="Invalid postback signature.")
+    is_test_env = str(getattr(settings, "ENVIRONMENT", "") or "").strip().lower() == "test"
 
-    payload = await request.json()
+    if not expected_secret:
+        if not is_test_env:
+            logger.critical("BROKER_POSTBACK_SECRET is unconfigured; rejecting postback.")
+            raise HTTPException(status_code=503, detail="Postback verification secret not configured.")
+    else:
+        secret_ok = bool(x_postback_secret and hmac.compare_digest(x_postback_secret.strip(), expected_secret))
+        sig_ok = False
+        if x_postback_signature:
+            expected_hmac = hmac.new(expected_secret.encode("utf-8"), raw_body, hashlib.sha256).hexdigest()
+            sig_clean = x_postback_signature.strip().removeprefix("sha256=")
+            sig_ok = hmac.compare_digest(sig_clean.lower(), expected_hmac.lower())
+        if not (secret_ok or sig_ok):
+            raise HTTPException(status_code=403, detail="Invalid postback signature.")
+
+    try:
+        payload = json.loads(raw_body.decode("utf-8")) if raw_body else {}
+    except Exception:
+        raise HTTPException(status_code=400, detail="Invalid JSON postback payload.")
+    if not isinstance(payload, dict):
+        raise HTTPException(status_code=400, detail="Postback payload must be a JSON object.")
+
     broker_oid = str(payload.get("order_id") or payload.get("orderId") or payload.get("orderid") or "").strip()
     if not broker_oid:
         return {"status": "ignored", "reason": "missing order_id"}
@@ -699,6 +718,18 @@ async def broker_order_postback(
     elif raw_status in ("PARTIAL", "PARTIALLY FILLED"):
         norm_status = "PARTIAL"
 
+    replay_digest = hashlib.sha256(
+        f"{broker_id.lower()}:{broker_oid}:{norm_status}:".encode("utf-8") + raw_body
+    ).hexdigest()
+    now_t = time.time()
+    with _ORDER_IDEMPOTENCY_LOCK:
+        expired = [k for k, ts in _POSTBACK_REPLAY_CACHE.items() if (now_t - ts) >= _POSTBACK_REPLAY_TTL]
+        for k in expired:
+            _POSTBACK_REPLAY_CACHE.pop(k, None)
+        if replay_digest in _POSTBACK_REPLAY_CACHE:
+            return {"status": "ignored", "reason": "duplicate_postback", "broker_order_id": broker_oid}
+        _POSTBACK_REPLAY_CACHE[replay_digest] = now_t
+
     update_fields: Dict[str, Any] = {
         "status": norm_status,
         "broker_raw_response": payload,
@@ -713,9 +744,16 @@ async def broker_order_postback(
         from app.engine.oms_trailing_engine import compute_order_slippage
         existing_q = db.table("trade_orders").select("*").eq("broker_order_id", broker_oid).eq("broker_id", broker_id.lower()).execute()
         existing_rows = getattr(existing_q, "data", None) or []
+        if not existing_rows:
+            return {"status": "ignored", "reason": "order_not_found", "broker_order_id": broker_oid}
+
+        ref_row = existing_rows[0]
+        cur_status = str(ref_row.get("status") or "").upper()
+        if cur_status in ("FILLED", "CANCELLED", "REJECTED"):
+            return {"status": "ignored", "reason": f"already_terminal:{cur_status}", "broker_order_id": broker_oid}
+
         avg_fill = update_fields.get("average_fill_price")
-        if avg_fill and existing_rows:
-            ref_row = existing_rows[0]
+        if avg_fill:
             intended = ref_row.get("intended_price") or ref_row.get("trigger_price") or ref_row.get("price")
             _, s_bps = compute_order_slippage(str(ref_row.get("action") or "BUY"), intended, avg_fill)
             if s_bps is not None:
@@ -724,6 +762,7 @@ async def broker_order_postback(
         if norm_status == "FILLED":
             filled_q = db.table("trade_orders").select("*").eq("broker_order_id", broker_oid).eq("broker_id", broker_id.lower()).execute()
             for row in (getattr(filled_q, "data", None) or []):
+                _activate_pending_oco_bracket(db, row)
                 _reconcile_oco_partner(db, row)
     except Exception as e:
         logger.warning(f"Postback DB update note for {broker_oid}: {e}")
@@ -745,21 +784,136 @@ def _reconcile_oco_partner(db: Any, filled_order: Dict[str, Any]) -> bool:
         if partner.get("status") in ("FILLED", "CANCELLED", "REJECTED"):
             return False
 
+        cancel_ok = True
         if not partner.get("is_paper") and partner.get("broker_order_id"):
             try:
                 adapter, creds_payload, _ = _load_user_broker_context(db, str(partner["user_id"]))
-                adapter.cancel_order(creds_payload, str(partner["broker_order_id"]))
+                c_res = adapter.cancel_order(
+                    creds_payload,
+                    str(partner["broker_order_id"]),
+                    exchange_code=str(partner.get("exchange") or "NSE"),
+                )
+                if isinstance(c_res, dict) and (c_res.get("status") == "error" or c_res.get("Error") or (c_res.get("Status") not in (None, 200, "200"))):
+                    cancel_ok = False
+                    logger.warning(f"OCO partner live cancel rejected for {partner_id}: {c_res}")
             except Exception as b_err:
-                logger.debug(f"OCO partner live cancel note for {partner_id}: {b_err}")
+                cancel_ok = False
+                logger.warning(f"OCO partner live cancel error for {partner_id}: {b_err}")
+
+        if not cancel_ok:
+            db.table("trade_orders").update({
+                "updated_at": datetime.now(timezone.utc).isoformat(),
+            }).eq("id", str(partner_id)).execute()
+            return False
 
         db.table("trade_orders").update({
             "status": "CANCELLED",
             "updated_at": datetime.now(timezone.utc).isoformat(),
         }).eq("id", str(partner_id)).execute()
+        try:
+            from app.engine.oms_trigger_index import oms_trigger_index
+            oms_trigger_index.remove_order(str(partner_id), str(partner.get("symbol") or ""))
+        except Exception:
+            pass
         return True
     except Exception as e:
         logger.debug(f"OCO reconcile error for {partner_id}: {e}")
         return False
+
+
+def _extract_broker_order_id(res: Any) -> Optional[str]:
+    if not isinstance(res, dict):
+        return None
+    if res.get("status") == "error" or res.get("Error"):
+        return None
+    if res.get("Status") is not None and res.get("Status") not in (200, "200"):
+        return None
+    oid = (
+        res.get("order_id")
+        or (res.get("Success") or {}).get("order_id")
+        or (res.get("data") or {}).get("orderid")
+    )
+    return str(oid) if oid else None
+
+
+def _activate_pending_oco_bracket(db: Any, filled_parent: Dict[str, Any]) -> int:
+    """
+    Activates deferred OCO exit legs (status='PENDING_ENTRY') once the parent entry order fills.
+    """
+    parent_id = str(filled_parent.get("id") or "")
+    if not parent_id or not db:
+        return 0
+    try:
+        res = (
+            db.table("trade_orders")
+            .select("*")
+            .eq("parent_order_id", parent_id)
+            .eq("status", "PENDING_ENTRY")
+            .execute()
+        )
+        legs = getattr(res, "data", None) or []
+    except Exception as e:
+        logger.debug(f"Pending OCO lookup note for {parent_id}: {e}")
+        return 0
+    if not legs:
+        return 0
+
+    is_paper = bool(filled_parent.get("is_paper", False))
+    adapter = None
+    creds_payload = None
+    if not is_paper:
+        try:
+            adapter, creds_payload, _ = _load_user_broker_context(db, str(filled_parent.get("user_id") or ""))
+        except Exception as e:
+            logger.warning(f"Cannot activate live OCO legs for parent {parent_id}: {e}")
+            return 0
+
+    from app.engine.oms_trigger_index import oms_trigger_index
+    activated = 0
+    now_iso = datetime.now(timezone.utc).isoformat()
+    for leg in legs:
+        leg_id = str(leg.get("id") or "")
+        role = str(leg.get("bracket_role") or "")
+        otype = str(leg.get("order_type") or "LIMIT").upper()
+        target_status = "TRIGGER_PENDING" if otype == "SL-L" else "OPEN"
+        upd: Dict[str, Any] = {"status": target_status, "updated_at": now_iso}
+        if not is_paper and adapter is not None and creds_payload is not None:
+            try:
+                b_res = adapter.place_order(
+                    decrypted_creds=creds_payload,
+                    order_params={
+                        "stock_code": str(leg.get("symbol") or ""),
+                        "exchange_code": str(leg.get("exchange") or "NSE"),
+                        "product": str(leg.get("product") or "cash"),
+                        "action": str(leg.get("action") or "SELL").lower(),
+                        "order_type": "stoploss" if otype == "SL-L" else "limit",
+                        "stoploss": float(leg.get("trigger_price") or 0.0),
+                        "quantity": int(leg.get("quantity") or 1),
+                        "price": float(leg.get("price") or 0.0),
+                        "validity": "day",
+                    },
+                )
+                b_oid = _extract_broker_order_id(b_res)
+                if not b_oid:
+                    upd["status"] = "REJECTED"
+                    upd["broker_raw_response"] = b_res
+                    logger.warning(f"Deferred OCO {role} leg rejected by broker: {b_res}")
+                else:
+                    upd["broker_order_id"] = b_oid
+                    upd["broker_raw_response"] = b_res
+            except Exception as le:
+                upd["status"] = "REJECTED"
+                upd["broker_raw_response"] = {"error": str(le)}
+                logger.warning(f"Deferred OCO {role} leg placement failed: {le}")
+
+        try:
+            db.table("trade_orders").update(upd).eq("id", leg_id).execute()
+            if upd["status"] in ("OPEN", "TRIGGER_PENDING"):
+                oms_trigger_index.upsert_order({**leg, **upd})
+                activated += 1
+        except Exception as ue:
+            logger.debug(f"Deferred OCO DB update note for {leg_id}: {ue}")
+    return activated
 
 
 def _create_oco_bracket_legs(
@@ -778,29 +932,37 @@ def _create_oco_bracket_legs(
     adapter: Any = None,
     creds_payload: Optional[Dict[str, str]] = None,
     broker_id: str = "icici",
+    parent_status: str = "FILLED",
 ) -> Optional[Dict[str, str]]:
     """
     Creates paired TARGET (LIMIT) and STOP_LOSS (SL-L) legs linked via oco_partner_order_id.
-    Strictly preserves SEBI compliance: stop-loss leg uses SL-L with bounded protection.
+    When parent_status != 'FILLED', defers exchange submission with status='PENDING_ENTRY'
+    so brokers do not lock double margin or reject exits before entry fills.
+    Strictly preserves SEBI compliance: stop-loss leg uses SL-L with 0.5% protection buffer.
     """
     if not db or target_price <= 0 or stop_loss_price <= 0:
         return None
     exit_action = "SELL" if entry_action.upper() == "BUY" else "BUY"
+    is_fno = exchange.upper() in ("NFO", "BFO")
     target_id = str(uuid4())
     sl_id = str(uuid4())
-    snapped_target = snap_to_exchange_tick(target_price, dynamic=True)
-    snapped_sl_trig = snap_to_exchange_tick(stop_loss_price, dynamic=True)
-    step = 0.05 if snapped_sl_trig >= 250.0 else 0.01
-    buf = max(step * 2, round(snapped_sl_trig * 0.001, 2))
+    snapped_target = snap_to_exchange_tick(target_price, dynamic=True, is_fno=is_fno)
+    snapped_sl_trig = snap_to_exchange_tick(stop_loss_price, dynamic=True, is_fno=is_fno)
+    step = 0.05 if (is_fno or snapped_sl_trig >= 250.0) else 0.01
+    buf = max(step * 4, round(snapped_sl_trig * 0.005, 2))
     snapped_sl_limit = snap_to_exchange_tick(
         max(step, snapped_sl_trig - buf) if exit_action == "SELL" else (snapped_sl_trig + buf),
         dynamic=True,
+        is_fno=is_fno,
     )
 
+    defer_until_fill = str(parent_status or "").upper() != "FILLED"
+    t_status = "PENDING_ENTRY" if defer_until_fill else "OPEN"
+    sl_status = "PENDING_ENTRY" if defer_until_fill else "TRIGGER_PENDING"
     t_broker_oid = f"PAPER-TGT-{target_id[:6].upper()}" if is_paper else None
     sl_broker_oid = f"PAPER-SL-{sl_id[:6].upper()}" if is_paper else None
 
-    if not is_paper and adapter is not None and creds_payload is not None:
+    if not defer_until_fill and not is_paper and adapter is not None and creds_payload is not None:
         try:
             t_res = adapter.place_order(
                 decrypted_creds=creds_payload,
@@ -816,9 +978,13 @@ def _create_oco_bracket_legs(
                     "validity": "day",
                 },
             )
-            t_broker_oid = t_res.get("order_id") if isinstance(t_res, dict) else None
+            t_broker_oid = _extract_broker_order_id(t_res)
+            if not t_broker_oid:
+                t_status = "REJECTED"
+                logger.warning(f"OCO live target leg rejected: {t_res}")
         except Exception as te:
-            logger.debug(f"OCO live target leg note: {te}")
+            t_status = "REJECTED"
+            logger.warning(f"OCO live target leg error: {te}")
         try:
             sl_res = adapter.place_order(
                 decrypted_creds=creds_payload,
@@ -834,12 +1000,16 @@ def _create_oco_bracket_legs(
                     "validity": "day",
                 },
             )
-            sl_broker_oid = sl_res.get("order_id") if isinstance(sl_res, dict) else None
+            sl_broker_oid = _extract_broker_order_id(sl_res)
+            if not sl_broker_oid:
+                sl_status = "REJECTED"
+                logger.warning(f"OCO live SL-L leg rejected: {sl_res}")
         except Exception as se:
-            logger.debug(f"OCO live SL-L leg note: {se}")
+            sl_status = "REJECTED"
+            logger.warning(f"OCO live SL-L leg error: {se}")
 
     try:
-        db.table("trade_orders").insert({
+        tgt_row = {
             "id": target_id,
             "user_id": user_id,
             "broker_id": "paper" if is_paper else broker_id,
@@ -852,13 +1022,14 @@ def _create_oco_bracket_legs(
             "quantity": quantity,
             "filled_quantity": 0,
             "price": snapped_target,
-            "status": "OPEN",
+            "status": t_status,
             "is_paper": is_paper,
             "auto_trail_sl": False,
             "parent_order_id": parent_order_id,
             "oco_partner_order_id": sl_id,
             "bracket_role": "TARGET",
-        }).execute()
+        }
+        db.table("trade_orders").insert(tgt_row).execute()
 
         sl_row = {
             "id": sl_id,
@@ -874,7 +1045,7 @@ def _create_oco_bracket_legs(
             "filled_quantity": 0,
             "price": snapped_sl_limit,
             "trigger_price": snapped_sl_trig,
-            "status": "TRIGGER_PENDING",
+            "status": sl_status,
             "is_paper": is_paper,
             "auto_trail_sl": auto_trail_sl,
             "parent_order_id": parent_order_id,
@@ -882,9 +1053,17 @@ def _create_oco_bracket_legs(
             "bracket_role": "STOP_LOSS",
         }
         db.table("trade_orders").insert(sl_row).execute()
-        from app.engine.oms_trigger_index import oms_trigger_index
-        oms_trigger_index.upsert_order(sl_row)
-        return {"target_order_id": target_id, "stop_loss_order_id": sl_id}
+        if not defer_until_fill:
+            from app.engine.oms_trigger_index import oms_trigger_index
+            if tgt_row["status"] == "OPEN":
+                oms_trigger_index.upsert_order(tgt_row)
+            if sl_row["status"] == "TRIGGER_PENDING":
+                oms_trigger_index.upsert_order(sl_row)
+        return {
+            "target_order_id": target_id,
+            "stop_loss_order_id": sl_id,
+            "deferred_until_fill": defer_until_fill,
+        }
     except Exception as ins_err:
         logger.debug(f"OCO bracket insert note: {ins_err}")
         return None
@@ -967,6 +1146,7 @@ def reconcile_open_orders_for_worker(db: Any) -> int:
                 db.table("trade_orders").update(upd_payload).eq("id", str(ord_row["id"])).execute()
                 reconciled += 1
                 if new_st == "FILLED":
+                    _activate_pending_oco_bracket(db, ord_row)
                     _reconcile_oco_partner(db, ord_row)
     return reconciled
 
@@ -1081,126 +1261,185 @@ def place_strategy_basket_order(
     from app.engine.oms_trailing_engine import _check_daily_loss_cap, compute_portfolio_heat
     from app.engine.oms_trigger_index import oms_trigger_index
 
-    if not _check_daily_loss_cap(db, req.user_id):
-        raise HTTPException(status_code=403, detail="Configured max_daily_loss_inr limit breached for today.")
-
-    total_est_entry = sum(float(l.price or 0.0) * int(l.quantity or 1) for l in req.legs if l.action.upper() == "BUY")
-    heat_check = compute_portfolio_heat(
-        db=db,
-        user_id=req.user_id,
-        candidate_order={
-            "symbol": req.legs[0].symbol,
-            "action": "BUY",
-            "quantity": 1,
-            "entry_price": total_est_entry,
-        } if total_est_entry > 0 else None,
-    )
-    if heat_check.get("breached"):
-        raise HTTPException(
-            status_code=403,
-            detail=(
-                f"Basket blocked by Portfolio Heat Cap: projected open risk {heat_check['projected_heat_pct']}% "
-                f"exceeds {heat_check['max_portfolio_heat_pct']}% limit."
-            ),
-        )
-
-    ordered_legs = (
-        sorted(req.legs, key=lambda leg: 0 if leg.action.upper() == "BUY" else 1)
-        if getattr(req, "hedge_first", True)
-        else list(req.legs)
-    )
-
-    basket_id = str(uuid4())
-    leg_results: List[Dict[str, Any]] = []
-    adapter = None
-    creds_payload: Optional[Dict[str, str]] = None
-    broker_id = "paper"
-
-    if not req.is_paper:
-        adapter, creds_payload, broker_id = _load_user_broker_context(db, req.user_id)
-
-    for leg in ordered_legs:
-        clean_sym = leg.symbol.upper().replace(".NS", "").replace(".BO", "").strip()
-        exch = leg.exchange.upper()
-        ot_u = leg.order_type.upper()
-        is_fno = exch in ("NFO", "BFO") or bool(leg.strike and leg.option_type)
-        snapped_px = snap_to_exchange_tick(leg.price, dynamic=True, is_fno=is_fno) if leg.price else 0.0
-        snapped_trig = snap_to_exchange_tick(leg.trigger_price, dynamic=True, is_fno=is_fno) if leg.trigger_price else None
-
-        if req.is_paper:
-            res = execute_paper_order(
-                db=db,
-                user_id=req.user_id,
-                symbol=clean_sym,
-                exchange=exch,
-                action=leg.action.upper(),
-                order_type=ot_u,
-                product=leg.product.lower(),
-                quantity=leg.quantity,
-                price=snapped_px,
-                trigger_price=snapped_trig,
-            )
-            try:
-                db.table("trade_orders").update({"basket_id": basket_id}).eq("id", res.get("order_id")).execute()
-            except Exception:
-                pass
-            leg_results.append({"symbol": clean_sym, "action": leg.action.upper(), **res})
-        else:
-            sdk_ot = "stoploss" if ot_u in ("SL-L", "STOPLOSS", "STOPLOSS_LIMIT", "SL") else ("limit" if ot_u == "LIMIT" else "market")
-            broker_res = adapter.place_order(
-                decrypted_creds=creds_payload,
-                order_params={
-                    "stock_code": clean_sym,
-                    "exchange_code": exch,
-                    "product": leg.product.lower(),
-                    "action": leg.action.lower(),
-                    "order_type": sdk_ot,
-                    "stoploss": snapped_trig or 0.0,
-                    "quantity": leg.quantity,
-                    "price": snapped_px,
-                    "validity": "day",
-                    "expiry": leg.expiry,
-                    "strike": leg.strike,
-                    "option_type": leg.option_type,
-                },
-            )
-            leg_oid = str(uuid4())
-            rec = {
-                "id": leg_oid,
+    raw_bkey = (req.idempotency_key or "").strip()
+    if raw_bkey:
+        b_scoped = f"basket:{req.user_id}:{raw_bkey}"
+        now_t = time.time()
+        with _ORDER_IDEMPOTENCY_LOCK:
+            cached = _ORDER_IDEMPOTENCY_CACHE.get(b_scoped)
+            if cached and (now_t - cached["timestamp"]) < _ORDER_IDEMPOTENCY_TTL:
+                if cached["status"] == "completed" and cached.get("response"):
+                    return {**cached["response"], "idempotent_replay": True}
+                raise HTTPException(status_code=409, detail="Basket execution already in progress.")
+            _ORDER_IDEMPOTENCY_CACHE[b_scoped] = {
+                "status": "in_flight",
+                "timestamp": now_t,
+                "ttl": _ORDER_IDEMPOTENCY_TTL,
+                "response": None,
                 "user_id": req.user_id,
-                "broker_id": broker_id,
-                "broker_order_id": str(broker_res.get("order_id") or "") or None,
-                "basket_id": basket_id,
-                "symbol": clean_sym,
-                "exchange": exch,
-                "action": leg.action.upper(),
-                "order_type": ot_u,
-                "product": leg.product.lower(),
-                "quantity": leg.quantity,
-                "price": snapped_px,
-                "intended_price": snapped_trig or snapped_px or None,
-                "trigger_price": snapped_trig,
-                "status": "OPEN" if broker_res.get("status") == "success" else "REJECTED",
-                "is_paper": False,
-                "broker_raw_response": broker_res,
             }
-            try:
-                db.table("trade_orders").insert(rec).execute()
-            except Exception:
-                pass
-            leg_results.append({"order_id": leg_oid, "symbol": clean_sym, "action": leg.action.upper(), **broker_res})
 
     try:
-        oms_trigger_index.refresh_from_db(db)
-    except Exception:
-        pass
+        if not _check_daily_loss_cap(db, req.user_id):
+            raise HTTPException(status_code=403, detail="Configured max_daily_loss_inr limit breached for today.")
 
-    return {
-        "status": "success",
-        "basket_id": basket_id,
-        "strategy_name": req.strategy_name,
-        "is_paper": req.is_paper,
-        "hedge_first": getattr(req, "hedge_first", True),
-        "portfolio_heat": heat_check,
-        "legs": leg_results,
-    }
+        total_buy_entry = sum(float(l.price or 0.0) * int(l.quantity or 1) for l in req.legs if l.action.upper() == "BUY")
+        total_sell_entry = sum(float(l.price or 0.0) * int(l.quantity or 1) for l in req.legs if l.action.upper() == "SELL")
+        basket_exposure = max(total_buy_entry, total_sell_entry)
+        heat_check = compute_portfolio_heat(
+            db=db,
+            user_id=req.user_id,
+            candidate_order={
+                "symbol": req.legs[0].symbol,
+                "action": "BUY",
+                "quantity": 1,
+                "entry_price": basket_exposure,
+            } if basket_exposure > 0 else None,
+        )
+        if heat_check.get("breached"):
+            raise HTTPException(
+                status_code=403,
+                detail=(
+                    f"Basket blocked by Portfolio Heat Cap: projected open risk {heat_check['projected_heat_pct']}% "
+                    f"exceeds {heat_check['max_portfolio_heat_pct']}% limit."
+                ),
+            )
+
+        ordered_legs = (
+            sorted(req.legs, key=lambda leg: 0 if leg.action.upper() == "BUY" else 1)
+            if getattr(req, "hedge_first", True)
+            else list(req.legs)
+        )
+
+        basket_id = str(uuid4())
+        leg_results: List[Dict[str, Any]] = []
+        adapter = None
+        creds_payload: Optional[Dict[str, str]] = None
+        broker_id = "paper"
+
+        if not req.is_paper:
+            adapter, creds_payload, broker_id = _load_user_broker_context(db, req.user_id)
+
+        has_buy_hedge = any(l.action.upper() == "BUY" for l in ordered_legs) and any(l.action.upper() == "SELL" for l in ordered_legs)
+        hedge_failed = False
+
+        for leg in ordered_legs:
+            clean_sym = leg.symbol.upper().replace(".NS", "").replace(".BO", "").strip()
+            exch = leg.exchange.upper()
+            ot_u = leg.order_type.upper()
+            act_u = leg.action.upper()
+            is_fno = exch in ("NFO", "BFO") or bool(leg.strike and leg.option_type)
+            snapped_px = snap_to_exchange_tick(leg.price, dynamic=True, is_fno=is_fno) if leg.price else 0.0
+            snapped_trig = snap_to_exchange_tick(leg.trigger_price, dynamic=True, is_fno=is_fno) if leg.trigger_price else None
+
+            if act_u == "SELL" and has_buy_hedge and hedge_failed and getattr(req, "hedge_first", True):
+                leg_results.append({
+                    "symbol": clean_sym,
+                    "action": act_u,
+                    "status": "skipped",
+                    "message": "Short SELL leg aborted because protective BUY hedge leg failed/rejected.",
+                })
+                continue
+
+            if req.is_paper:
+                res = execute_paper_order(
+                    db=db,
+                    user_id=req.user_id,
+                    symbol=clean_sym,
+                    exchange=exch,
+                    action=act_u,
+                    order_type=ot_u,
+                    product=leg.product.lower(),
+                    quantity=leg.quantity,
+                    price=snapped_px,
+                    trigger_price=snapped_trig,
+                )
+                if res.get("status") != "success":
+                    if act_u == "BUY":
+                        hedge_failed = True
+                else:
+                    try:
+                        db.table("trade_orders").update({"basket_id": basket_id}).eq("id", res.get("order_id")).execute()
+                    except Exception:
+                        pass
+                leg_results.append({"symbol": clean_sym, "action": act_u, **res})
+            else:
+                sdk_ot = "stoploss" if ot_u in ("SL-L", "STOPLOSS", "STOPLOSS_LIMIT", "SL") else ("limit" if ot_u == "LIMIT" else "market")
+                broker_res = adapter.place_order(
+                    decrypted_creds=creds_payload,
+                    order_params={
+                        "stock_code": clean_sym,
+                        "exchange_code": exch,
+                        "product": leg.product.lower(),
+                        "action": leg.action.lower(),
+                        "order_type": sdk_ot,
+                        "stoploss": snapped_trig or 0.0,
+                        "quantity": leg.quantity,
+                        "price": snapped_px,
+                        "validity": "day",
+                        "expiry": leg.expiry,
+                        "strike": leg.strike,
+                        "option_type": leg.option_type,
+                    },
+                )
+                ext_oid = _extract_broker_order_id(broker_res)
+                is_ok = ext_oid is not None or (isinstance(broker_res, dict) and broker_res.get("status") == "success")
+                if not is_ok and act_u == "BUY":
+                    hedge_failed = True
+                leg_oid = str(uuid4())
+                rec = {
+                    "id": leg_oid,
+                    "user_id": req.user_id,
+                    "broker_id": broker_id,
+                    "broker_order_id": ext_oid,
+                    "basket_id": basket_id,
+                    "symbol": clean_sym,
+                    "exchange": exch,
+                    "action": act_u,
+                    "order_type": ot_u,
+                    "product": leg.product.lower(),
+                    "quantity": leg.quantity,
+                    "price": snapped_px,
+                    "intended_price": snapped_trig or snapped_px or None,
+                    "trigger_price": snapped_trig,
+                    "status": ("TRIGGER_PENDING" if sdk_ot == "stoploss" else "OPEN") if is_ok else "REJECTED",
+                    "is_paper": False,
+                    "broker_raw_response": broker_res,
+                }
+                try:
+                    db.table("trade_orders").insert(rec).execute()
+                except Exception:
+                    pass
+                leg_results.append({"order_id": leg_oid, "symbol": clean_sym, "action": act_u, **broker_res})
+
+        try:
+            oms_trigger_index.refresh_from_db(db)
+        except Exception:
+            pass
+
+        resp = {
+            "status": "success",
+            "basket_id": basket_id,
+            "strategy_name": req.strategy_name,
+            "is_paper": req.is_paper,
+            "hedge_first": getattr(req, "hedge_first", True),
+            "hedge_aborted": hedge_failed,
+            "portfolio_heat": heat_check,
+            "legs": leg_results,
+            "idempotent_replay": False,
+        }
+        if raw_bkey:
+            with _ORDER_IDEMPOTENCY_LOCK:
+                _ORDER_IDEMPOTENCY_CACHE[f"basket:{req.user_id}:{raw_bkey}"] = {
+                    "status": "completed",
+                    "timestamp": time.time(),
+                    "ttl": _ORDER_IDEMPOTENCY_TTL,
+                    "response": resp,
+                    "user_id": req.user_id,
+                }
+        return resp
+    except HTTPException:
+        if raw_bkey:
+            with _ORDER_IDEMPOTENCY_LOCK:
+                _ORDER_IDEMPOTENCY_CACHE.pop(f"basket:{req.user_id}:{raw_bkey}", None)
+        raise

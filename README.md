@@ -60,7 +60,7 @@ The retail market is plagued by three fatal pitfalls:
   - `SHORT_COVERING` ($\Delta \text{Price} > 0, \Delta \text{OI} < 0$): Fragile squeeze (+3 pts).
   - `SHORT_BUILDUP` ($\Delta \text{Price} < 0, \Delta \text{OI} > 0$): Aggressive shorting (-12 pts, hard BUY veto).
   - `LONG_UNWINDING` ($\Delta \text{Price} < 0, \Delta \text{OI} < 0$): Liquidation (-10 pts, triggers Demat `DEFENSIVE_TRIM_ALERT`).
-* **Front-Month Option Chain & Black-Scholes-Merton Engine (`options_analytics.py`):** Evaluates Put-Call Ratio (PCR), Max Pain strike, major call/put OI support/resistance walls, live multi-strike Option Chain IV/Bid/Ask (`GET /api/market/options/chain`), theoretical BSM Greeks ($\Delta, \Gamma, \Theta, \text{Vega}$), multi-leg strategy payoff curves (`POST /api/market/options/payoff`), and atomic multi-leg basket execution (`POST /api/v1/orders/basket`).
+* **Front-Month Option Chain & Black-Scholes-Merton Engine (`options_analytics.py`):** Evaluates Put-Call Ratio (PCR), writer-payout-minimized Max Pain strike, major call/put OI support/resistance walls, live multi-strike Option Chain IV/Bid/Ask (`GET /api/market/options/chain`), theoretical BSM Greeks ($\Delta, \Gamma, \Theta, \text{Vega}$), Newton-Raphson/bisection IV solver, dynamic NSE/BSE F&O lot-size resolution (`resolve_option_lot_size` via live scrip masters & NSE `marketLot`), multi-leg strategy payoff curves (`POST /api/market/options/payoff`), and atomic multi-leg basket execution (`POST /api/v1/orders/basket`).
 
 ### 3. 🌐 Macro Gatekeeper, Custom Rule Builder & Event Risk Shields
 * **Top-Down Sector Gatekeeper:** Inspects parent sector index alignment (`ind_nifty*list.csv`); vetoes individual stock breakouts when the sector is negative and dragging $< -0.40\%$ vs NIFTY 50.
@@ -70,7 +70,7 @@ The retail market is plagued by three fatal pitfalls:
 * **Zero-Eval AST Custom Rule Builder & TradingView Webhooks (`rule_engine.py`, `routers/rules.py`):** Build safe declarative strategies (e.g., `RSI(14) < 35 AND Close > VWAP`), backtest them with identical vectorized math (`POST /api/v1/rules/backtest`), manage saved rules via a drawer (`GET/PATCH/DELETE /api/v1/rules`), and ingest external TradingView alerts (`POST /api/v1/webhooks/tradingview/{rule_id}`).
 
 ### 4. 💼 5-State Demat Portfolio Risk Lifecycle & ₹2,00,000 Paper Sandbox
-Connected Demat holdings (**ICICI Direct Breeze**, **Dhan HQ v2**, and **Angel One SmartAPI**—all selectable across both Next.js Web and Flutter Mobile, backed by automated daily Dhan CSV & Angel JSON EQ/NFO Scrip Master resolution) plus the built-in **₹2,00,000 Paper Trading Sandbox** (`paper_trading.py`) are monitored continuously:
+Connected Demat holdings (**ICICI Direct Breeze**, **Dhan HQ v2**, **Angel One SmartAPI**, and **Zerodha Kite**—all selectable across both Next.js Web and Flutter Mobile, backed by automated daily ICICI/Dhan/Angel/Zerodha EQ & NFO Scrip Master resolution) plus the built-in **₹2,00,000 Paper Trading Sandbox** (`paper_trading.py` with resting `OPEN` `LIMIT` fills, CNC short rejection, MIS short tracking, and leg-specific statutory charges) are monitored continuously:
 * 🔴 **`CAPITAL_PRESERVATION_EXIT`:** Triggered when P&L reaches $\le -3.5\%$ or price suffers a severe breakdown / $L_4$ breach.
 * 🟡 **`DEFENSIVE_TRIM_ALERT`:** Triggered by institutional block dumps, multiday breakdowns, VWAP weakness ($\le -0.8\%$ below VWAP with $< 3\%$ P&L), or derivatives `LONG_UNWINDING`.
 * 🟢 **`TRAILING_SL_ALERT`:** Activated on strong profit runs ($\ge 5.0\%$ P&L with 15m RSI $> 72$) alongside Chandelier ATR trailing stops ($2.0\times$ ATR high-beta / $1.5\times$ ATR standard) and O(1) RAM trailing SL-L ratchets (`oms_trailing_engine.py`).
@@ -78,10 +78,10 @@ Connected Demat holdings (**ICICI Direct Breeze**, **Dhan HQ v2**, and **Angel O
 * ⚪ **`HOLD_STEADY`:** Normal trend progression within tolerance bounds.
 
 ### 5. ⚖️ Institutional OMS & SEBI-Compliant Execution Guardrails
-* **Mandatory Stop-Loss Limit (SL-L) & OCO Bracket Routing:** `SL-M` / `STOPLOSS_MARKET` orders are strictly blocked at schema validation and broker adapter layers to eliminate freak-trade slippage. Both Next.js Web (`TradeOrderModal.tsx` + Desktop hotkeys `B`/`S`/`C`/`Esc`) and Flutter Mobile (`TradeOrderModal` + biometric `local_auth` verification) support `MARKET | LIMIT | SL-L`, **OCO Target + Stop-Loss Brackets** (`oco_partner_order_id`, `bracket_role`), **Multi-Leg Baskets** (`POST /api/v1/orders/basket`), and **Paper Mode Simulation**.
+* **Mandatory Stop-Loss Limit (SL-L) & Deferred OCO Bracket Routing:** `SL-M` / `STOPLOSS_MARKET` orders are strictly blocked at schema validation and broker adapter layers to eliminate freak-trade slippage. Both Next.js Web (`TradeOrderModal.tsx` + Desktop hotkeys `B`/`S`/`C`/`Esc`) and Flutter Mobile (`TradeOrderModal` + biometric `local_auth` verification) support `MARKET | LIMIT | SL-L`, **OCO Target + Stop-Loss Brackets** (deferred as `PENDING_ENTRY` until parent entry fills), **Multi-Leg Baskets** (`POST /api/v1/orders/basket` with hedge-failure short abort), and **Paper Mode Simulation**.
 * **Dynamic Exchange Tick Snapping (NSE/CMTR/62326):** Automatically snaps prices and triggers to `₹0.05` (price $\ge ₹250.00$ and F&O) or `₹0.01` (cash $< ₹250.00$).
-* **Pre-Trade Circuit Freeze, Spread Collar & Daily Loss Breaker:** Blocks `BUY` orders on Upper Circuit, `SELL` orders on Lower Circuit, `MARKET` orders when live bid-ask spread exceeds `0.40%`, and halts new orders when realized losses breach `profiles.max_daily_loss_inr`.
-* **Dynamic CNC vs. MIS Short Detection:** Selling unheld shares automatically routes as Intraday Margin (`margin` / MIS) with a statutory SEBI notice covering 03:15 PM IST square-off and up to 20% auction penalty risks.
+* **Pre-Trade Circuit Freeze, Spread Collar & Daily Loss Breaker:** Blocks `BUY` orders on Upper Circuit, `SELL` orders on Lower Circuit, `MARKET` orders when live bid-ask spread exceeds `0.40%`, and halts new risk-increasing entries when realized losses breach `profiles.max_daily_loss_inr`.
+* **Dynamic CNC vs. MIS Short Detection & 15:15 IST Auto-Square-Off:** Selling unheld shares automatically routes as Intraday Margin (`margin` / MIS) with a statutory SEBI notice, and `worker.py` runs an automated `15:15 IST` MIS square-off sweep (against a dynamically fetched NSE trading holiday calendar from `nseindia.com/api/holiday-master`).
 * **Financial-Grade Idempotency, Broker Postbacks & 60s Reconciler:** Prevents duplicate orders via `X-Idempotency-Key` (120s TTL) or automatic request fingerprinting (15s TTL), ingests broker webhooks (`POST /api/brokers/{broker_id}/postback`), reconciles open orders every `60s` in `worker.py`, and tracks live executions in `OrdersLedgerView` / `OrdersLedgerSheet`.
 
 ### 6. 📜 100% Transparent Audited Accuracy Ledger
@@ -358,16 +358,16 @@ stokvigil-ai/
 │   │   ├── patterns.py                     # Location-anchored candlesticks & wick rejection
 │   │   ├── technical_engine.py             # 1,672-line vectorized technical indicator engine
 │   │   ├── vault.py                        # Fernet AES-256 cryptographic vault
-│   │   └── worker.py                       # 09:14-15:31 IST tick flush, 60s reconciler & 12h scrip sync
+│   │   └── worker.py                       # 09:14-15:31 IST tick flush, 15:15 MIS square-off, 60s reconciler & 12h scrip sync
 │   ├── scripts/                            # Backfill & ISIN deduplication CLI script
-│   ├── tests/                              # Pytest Suite (48 test files, 337 tests)
+│   ├── tests/                              # Pytest Suite (49 test files)
 │   ├── supabase_rls_setup.sql              # Consolidated SQL bootstrap reference
 │   ├── requirements.txt                    # Python runtime dependencies
 │   ├── Dockerfile                          # Cloud Run container definition
 │   ├── cloudrun.sh                         # Google Cloud Run deployment script (asia-south1)
 │   └── render.yaml                         # Render deployment manifest (singapore)
 ├── supabase/
-│   └── migrations/                         # 16 sequential SQL migrations (Aug - Dec 2026)
+│   └── migrations/                         # 17 sequential SQL migrations (Aug - Dec 2026)
 ├── .github/workflows/                      # 5-min cron, morning/pre/post briefs & APK build
 ├── web_portal/                             # Next.js 16.3 Web Portal
 │   ├── src/
@@ -467,7 +467,7 @@ ADMIN_SECRET_KEY=stokvigil-admin-super-secret-key-2026
 BROKER_POSTBACK_SECRET=your-broker-postback-hmac-secret
 ALLOWED_ORIGINS=http://localhost:3000
 
-# Market Data Routing (broker | truedata | yahoo; "auto" aliases "broker")
+# Market Data Routing (broker | truedata | yahoo; TrueDataProvider is currently a stub returning None -> falls back to Broker/Yahoo)
 MARKET_DATA_PROVIDER=broker
 TRUEDATA_API_KEY=
 
@@ -557,12 +557,12 @@ curl -X POST "http://localhost:8000/api/cron/post-market-summary" \
 
 ## 🧪 Testing
 
-StokVigil AI maintains a comprehensive Pytest suite (`48 test files, 337 tests`) covering financial mathematics, security/IDOR/vault rules, broker OMS/OCO/baskets, Option Chain & BSM pricing, AST custom rules, and real-time WS/PG streaming:
+StokVigil AI maintains a comprehensive Pytest suite (`49 test files`) covering financial mathematics, security/IDOR/vault rules, broker OMS/OCO/baskets, Option Chain & BSM pricing, AST custom rules, and real-time WS/PG streaming:
 
 ```bash
 cd backend
 
-# 1. Run the complete test suite (337 tests across 48 files)
+# 1. Run the complete test suite
 pytest tests/
 
 # 2. Test Technical Engine, Camarilla Formulas & Batch Ingestion
@@ -571,8 +571,8 @@ pytest tests/test_camarilla_mtf_and_levels.py tests/test_batch_technical_ingesti
 # 3. Test 4-Pillar Confluence, 11 Vetoes & Wyckoff VSA
 pytest tests/test_gatekeeper_and_vsa.py tests/test_time_of_day_filter.py tests/test_sector_gatekeeper.py
 
-# 4. Test Broker Adapters, Scrip Master, OMS/OCO/Baskets, Margin Preview, Heat Cap, Slippage & Zerodha
-pytest tests/test_broker_adapters.py tests/test_scrip_master_and_option_chain.py tests/test_oms_paper_and_portfolio_backtester.py tests/test_oco_reconciler_depth_and_options.py tests/test_phase_f_margin_heat_slippage_zerodha.py tests/test_financial_trade_flaws.py
+# 4. Test Broker Adapters, Scrip Master, OMS/OCO/Baskets, Margin Preview, Heat Cap, Slippage, Zerodha & Audit Verification
+pytest tests/test_broker_adapters.py tests/test_scrip_master_and_option_chain.py tests/test_oms_paper_and_portfolio_backtester.py tests/test_oco_reconciler_depth_and_options.py tests/test_phase_f_margin_heat_slippage_zerodha.py tests/test_financial_trade_flaws.py tests/test_audit_fixes_verification.py
 
 # 5. Test Institutional Liquidity Gatekeeper, 1D Overnight VaR & Custom AST Rule Webhooks
 pytest tests/test_liquidity_gatekeeper_and_var.py tests/test_sector_sizing_and_backtester.py tests/test_custom_rules_and_webhooks.py

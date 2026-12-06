@@ -149,8 +149,16 @@ class _OptionsPayoffScreenState extends State<OptionsPayoffScreen> {
     setState(() => _marginLoading = true);
     final sym = _underlyingController.text.trim().toUpperCase();
     final usePaper = isPaperOverride ?? _basketIsPaper;
+    String activeBroker = 'icici';
+    if (!usePaper) {
+      try {
+        final credStatus = await ApiService().checkCredentials(user.id);
+        final b = (credStatus['broker_id'] ?? credStatus['broker'] ?? '').toString().toLowerCase();
+        if (b.isNotEmpty) activeBroker = b;
+      } catch (_) {}
+    }
     final res = await ApiService().previewBasketMargin(
-      brokerId: usePaper ? 'paper' : 'icici',
+      brokerId: usePaper ? 'paper' : activeBroker,
       userId: user.id,
       isPaper: usePaper,
       legs: _legs.map((l) => {
@@ -158,7 +166,7 @@ class _OptionsPayoffScreenState extends State<OptionsPayoffScreen> {
         'exchange': 'NFO',
         'action': l['action'],
         'order_type': 'LIMIT',
-        'quantity': math.max(1, ((l['lots'] as int? ?? 1) * (l['lot_size'] as int? ?? 75))),
+        'quantity': math.max(1, ((l['lots'] as int? ?? 1) * (l['lot_size'] as int? ?? (_chainData?['lot_size'] as int? ?? 1)))),
         'price': (l['premium'] as num?)?.toDouble() ?? 100.0,
         'product': 'margin',
         if (_selectedExpiry != null) 'expiry': _selectedExpiry,

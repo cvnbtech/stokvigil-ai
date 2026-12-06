@@ -118,14 +118,24 @@ class _MainNavigationWrapperState extends State<MainNavigationWrapper> with Widg
 
   void _handleIncomingDeepLink(String? rawRoute) {
     if (rawRoute == null || rawRoute.isEmpty) return;
-    if (rawRoute.contains("apisession=") || rawRoute.contains("breeze-callback")) {
+    if (rawRoute.contains("apisession=") ||
+        rawRoute.contains("request_token=") ||
+        rawRoute.contains("auth_token=") ||
+        rawRoute.contains("breeze-callback")) {
       String? token;
       try {
         final uri = Uri.parse(rawRoute);
-        token = uri.queryParameters['apisession'];
+        token = uri.queryParameters['apisession'] ??
+            uri.queryParameters['request_token'] ??
+            uri.queryParameters['auth_token'];
       } catch (_) {}
-      if (token == null && rawRoute.contains("apisession=")) {
-        token = rawRoute.split("apisession=")[1].split("&")[0];
+      if (token == null) {
+        for (final key in ['apisession=', 'request_token=', 'auth_token=']) {
+          if (rawRoute.contains(key)) {
+            token = rawRoute.split(key)[1].split("&")[0];
+            break;
+          }
+        }
       }
       if (token != null && token.isNotEmpty) {
         token = Uri.decodeComponent(token).trim();

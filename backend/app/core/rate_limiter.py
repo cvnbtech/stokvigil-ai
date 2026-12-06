@@ -91,10 +91,15 @@ def _extract_client_ip(request: Request) -> str:
         if x_real:
             return x_real
 
-        # 3. Check X-Forwarded-For (first valid client IP in proxy chain)
+        # 3. Check X-Forwarded-For (rightmost non-trusted proxy IP to prevent client header spoofing)
         x_forwarded = request.headers.get("x-forwarded-for")
         if x_forwarded and x_forwarded.strip():
-            for part in x_forwarded.split(","):
+            parts = [p.strip() for p in x_forwarded.split(",") if p.strip()]
+            for part in reversed(parts):
+                cand = _sanitize_ip(part)
+                if cand and not _is_trusted_proxy(cand):
+                    return cand
+            for part in reversed(parts):
                 cand = _sanitize_ip(part)
                 if cand:
                     return cand
@@ -132,6 +137,7 @@ def _prune_rate_limit_buckets(now: float) -> None:
 
 # In-memory verified JWT cache: token -> (expiry_ts, user_id)
 _VERIFIED_JWT_CACHE: Dict[str, tuple] = {}
+_JWT_CACHE_LOCK = threading.Lock()
 _VERIFIED_JWT_TTL = 60.0  # Cache verified tokens for 60 seconds to avoid Supabase network latency on repeat requests
 
 
@@ -141,9 +147,9 @@ def check_rate_limit(request: Request):
     Features Hybrid (Verified User-ID + IP) sliding-window rate limiting for 10K+ user scalability.
     Strictly verifies JWT claims to prevent attacker-spoofed rate-limit exhaustion attacks.
     """
-    # Automated unit tests and development testclient socket exemption:
+    # Automated unit tests exemption only (never exempt development reverse-proxy loopback)
     direct_host = request.client.host if (request.client and request.client.host) else None
-    if settings.ENVIRONMENT in ["test", "development"] and direct_host in ["testclient", "127.0.0.1", "localhost", "::1"]:
+    if settings.ENVIRONMENT == "test" and direct_host in ["testclient", "127.0.0.1", "localhost", "::1"]:
         return
 
     # Hybrid identifier for 10K+ scale:
@@ -154,19 +160,35 @@ def check_rate_limit(request: Request):
     if auth_header and auth_header.startswith("Bearer "):
         token = auth_header.split("Bearer ")[1].strip()
         now_ts = time.time()
-        cached_auth = _VERIFIED_JWT_CACHE.get(token)
-        if cached_auth and now_ts < cached_auth[0]:
-            user_id = cached_auth[1]
-        else:
+        with _JWT_CACHE_LOCK:
+            cached_auth = _VERIFIED_JWT_CACHE.get(token)
+            if cached_auth and now_ts < cached_auth[0]:
+                user_id = cached_auth[1]
+            elif cached_auth:
+                _VERIFIED_JWT_CACHE.pop(token, None)
+        if user_id is None:
             try:
                 verified_uid = get_optional_user_id(auth_header)
                 if verified_uid:
                     user_id = verified_uid
-                    if len(_VERIFIED_JWT_CACHE) > 5000:
-                        oldest = sorted(_VERIFIED_JWT_CACHE.keys(), key=lambda k: _VERIFIED_JWT_CACHE[k][0])[:1000]
-                        for ok in oldest:
-                            _VERIFIED_JWT_CACHE.pop(ok, None)
-                    _VERIFIED_JWT_CACHE[token] = (now_ts + _VERIFIED_JWT_TTL, verified_uid)
+                    exp_ts = now_ts + _VERIFIED_JWT_TTL
+                    try:
+                        import base64 as _b64, json as _json
+                        parts = token.split(".")
+                        if len(parts) == 3:
+                            pad = parts[1] + "=" * ((4 - len(parts[1]) % 4) % 4)
+                            claims = _json.loads(_b64.urlsafe_b64decode(pad.encode()).decode())
+                            if isinstance(claims, dict) and claims.get("exp"):
+                                exp_ts = min(exp_ts, float(claims["exp"]))
+                    except Exception:
+                        pass
+                    if exp_ts > now_ts:
+                        with _JWT_CACHE_LOCK:
+                            if len(_VERIFIED_JWT_CACHE) > 5000:
+                                oldest = sorted(_VERIFIED_JWT_CACHE.keys(), key=lambda k: _VERIFIED_JWT_CACHE[k][0])[:1000]
+                                for ok in oldest:
+                                    _VERIFIED_JWT_CACHE.pop(ok, None)
+                            _VERIFIED_JWT_CACHE[token] = (exp_ts, verified_uid)
             except Exception:
                 user_id = None
 

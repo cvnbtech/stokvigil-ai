@@ -121,16 +121,17 @@ async def add_security_headers(request: Request, call_next):
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["X-XSS-Protection"] = "1; mode=block"
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
-    if getattr(settings, "ENVIRONMENT", "") == "production":
+    if settings.is_production:
         response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
     return response
 
 # Compression & CORS Setup - Whitelisted Origins
 app.add_middleware(GZipMiddleware, minimum_size=1024)
+_cors_origins = settings.allowed_origins_list
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=settings.allowed_origins_list,
-    allow_credentials=True,
+    allow_origins=_cors_origins,
+    allow_credentials=("*" not in _cors_origins and bool(_cors_origins)),
     allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
     allow_headers=["*"],
 )
@@ -211,6 +212,6 @@ async def get_db_health():
         return {
             "status": "degraded",
             "pooler_active": False,
-            "error": "Database connectivity degraded." if settings.ENVIRONMENT == "production" else str(e),
+            "error": "Database connectivity degraded." if settings.is_production else str(e),
             "fallback": "supabase-rest",
         }

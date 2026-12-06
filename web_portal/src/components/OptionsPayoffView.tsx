@@ -479,6 +479,10 @@ export default function OptionsPayoffView({
           </div>
         </div>
       )}
+
+      <div style={{ fontSize: 10, color: C.gray2, textAlign: "center", lineHeight: 1.45, paddingTop: 4 }}>
+        ⚖️ Analytical BSM Payoff Tool only — Not SEBI-registered investment advice. Verify live option chain liquidity and SPAN margin with your broker before placing F&amp;O orders.
+      </div>
     </div>
   );
 }

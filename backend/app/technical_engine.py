@@ -1,7 +1,7 @@
 import time
 import logging
 import concurrent.futures
-from datetime import datetime, date
+from datetime import datetime, date, timedelta, timezone
 import yfinance as yf
 import numpy as np
 import pandas as pd
@@ -9,6 +9,11 @@ from typing import Dict, Any, Optional, Tuple, List
 from app.patterns import evaluate_candlestick_patterns
 
 logger = logging.getLogger("stokvigil.technical_engine")
+_IST = timezone(timedelta(hours=5, minutes=30))
+
+
+def _today_ist_date() -> date:
+    return datetime.now(_IST).date()
 
 # In-memory history frames cache: (sym, period, interval) -> {df, timestamp}
 _HISTORY_FRAME_CACHE: Dict[Tuple[str, str, str], Dict[str, Any]] = {}
@@ -406,7 +411,7 @@ def calculate_camarilla_pivots(df_daily: pd.DataFrame) -> Dict[str, Optional[flo
     try:
         # Check if the last bar is today's incomplete/forming session or prior completed session
         last_dt = df_daily.index[-1]
-        today_date = date.today()
+        today_date = _today_ist_date()
         if hasattr(last_dt, 'date'):
             last_date = last_dt.date()
         else:
@@ -781,7 +786,7 @@ def _calculate_multiday_trend_stats(
 
     p_now = float(current_price) if current_price is not None and float(current_price) > 0 else float(valid_closes.iloc[-1])
     
-    today_date = date.today()
+    today_date = _today_ist_date()
     last_dt = df_daily.index[-1]
     last_date = last_dt.date() if hasattr(last_dt, 'date') else pd.to_datetime(last_dt).date()
     is_today_in_daily = (last_date >= today_date)
@@ -948,7 +953,7 @@ def compute_technicals_from_frames(
         if valid_5m_close.empty:
             if not valid_daily_close.empty:
                 current_price = round(float(valid_daily_close.iloc[-1]), 2)
-                today_date = date.today()
+                today_date = _today_ist_date()
                 last_dt = df_daily.index[-1]
                 last_date = last_dt.date() if hasattr(last_dt, 'date') else pd.to_datetime(last_dt).date()
                 if last_date < today_date:
@@ -1090,7 +1095,7 @@ def compute_technicals_from_frames(
         # Calculate Previous Close, Intraday Change %, Gap %, Circuit Locks, and ORB
         prev_close = None
         if not df_daily.empty:
-            today_date = date.today()
+            today_date = _today_ist_date()
             last_dt = df_daily.index[-1]
             last_date = last_dt.date() if hasattr(last_dt, 'date') else pd.to_datetime(last_dt).date()
             if last_date < today_date:

@@ -18,6 +18,7 @@ interface DepthLadderProps {
 export default function DepthLadder({
   symbol,
   exchange = "NSE",
+  authHeaders,
   onSelectPrice,
 }: DepthLadderProps) {
   const [bids, setBids] = useState<DepthLevel[]>([]);
@@ -36,7 +37,8 @@ export default function DepthLadder({
     const fetchDepth = async () => {
       try {
         const res = await fetch(
-          `${base}/api/stocks/${encodeURIComponent(cleanSym)}/depth?exchange=${encodeURIComponent(exchange)}`
+          `${base}/api/stocks/${encodeURIComponent(cleanSym)}/depth?exchange=${encodeURIComponent(exchange)}`,
+          authHeaders ? { headers: authHeaders } : undefined
         );
         if (!res.ok) {
           if (alive) setStatusMsg("Live L1/L2 depth unavailable.");

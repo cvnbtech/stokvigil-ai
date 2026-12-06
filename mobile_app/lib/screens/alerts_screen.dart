@@ -265,7 +265,7 @@ Automated surveillance via StokVigil AI 🛡️''';
                           ),
                         )
                       : ListView.builder(
-                          padding: const EdgeInsets.fromLTRB(16, 16, 16, 104),
+                          padding: const EdgeInsets.fromLTRB(16, 16, 16, 90),
                           itemCount: filteredList.length,
                           itemBuilder: (context, index) {
                             final alert = filteredList[index];

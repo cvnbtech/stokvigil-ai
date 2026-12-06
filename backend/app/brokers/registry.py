@@ -38,6 +38,12 @@ class BrokerRegistry:
         """
         Returns catalog of supported brokers for frontend discovery and selection UI.
         """
+        descriptions = {
+            "icici": "Connect via ICICI Direct User ID & OTP in 10s",
+            "dhan": "Connect via Dhan HQ Client ID & 24h Access Token",
+            "angelone": "Connect via Angel One SmartAPI TOTP / JWT Token",
+            "zerodha": "Connect via Zerodha Kite OAuth2 login",
+        }
         catalog = []
         # Active adapters
         for b_id, adapter in self._adapters.items():
@@ -47,7 +53,7 @@ class BrokerRegistry:
                 "status": "active" if adapter.is_active else "inactive",
                 "auth_type": adapter.auth_type,
                 "login_url": adapter.get_login_url(),
-                "description": "Connect via official User ID & OTP in 10s"
+                "description": descriptions.get(adapter.broker_id.lower(), f"Connect via {adapter.display_name}")
             })
 
         # Planned / Upcoming broker placeholders for UI badging
@@ -96,3 +102,46 @@ def get_broker(broker_id: Optional[str] = "icici") -> BaseBrokerAdapter:
 
 def list_supported_brokers() -> List[Dict[str, Any]]:
     return broker_registry.list_brokers()
+
+
+def build_broker_creds_payload(broker_id: str, session_token: str, decrypted_app: str) -> Dict[str, str]:
+    """Decodes stored app_key (plain string or Angel JSON bundle) and merges server master keys."""
+    import json
+    from app.config import settings
+
+    b_low = str(broker_id or "icici").lower()
+    raw_app = (decrypted_app or "").strip()
+    client_val = raw_app
+    app_val = raw_app
+    feed_val = ""
+    if raw_app.startswith("{") and raw_app.endswith("}"):
+        try:
+            bundle = json.loads(raw_app)
+            if isinstance(bundle, dict):
+                client_val = str(bundle.get("client_code") or bundle.get("client_id") or "")
+                app_val = str(bundle.get("api_key") or bundle.get("app_key") or "")
+                feed_val = str(bundle.get("feed_token") or "")
+        except Exception:
+            pass
+
+    fallback_app = (
+        (settings.ZERODHA_MASTER_API_KEY or "")
+        if b_low == "zerodha"
+        else ((settings.ANGELONE_MASTER_API_KEY or "") if b_low == "angelone" else (settings.ICICI_MASTER_APP_KEY or ""))
+    ).strip().strip('"').strip("'")
+    fallback_secret = (
+        (settings.ZERODHA_MASTER_API_SECRET or "")
+        if b_low == "zerodha"
+        else (settings.ICICI_MASTER_SECRET_KEY or "")
+    ).strip().strip('"').strip("'")
+    eff_app = app_val or fallback_app
+    return {
+        "app_key": eff_app,
+        "api_key": eff_app,
+        "secret_key": fallback_secret,
+        "session_token": session_token,
+        "access_token": session_token,
+        "client_id": client_val or eff_app,
+        "client_code": client_val or eff_app,
+        "feed_token": feed_val,
+    }

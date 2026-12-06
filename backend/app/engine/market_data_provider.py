@@ -93,17 +93,13 @@ class BrokerMarketDataProvider(BaseMarketDataProvider):
     ) -> Optional[Dict[str, Any]]:
         from app.brokers import get_broker
 
-        if decrypted_creds:
-            broker_id = decrypted_creds.get("broker_id") or "icici"
-            adapter = get_broker(broker_id)
-            return adapter.fetch_quote_depth(decrypted_creds, symbol, exchange=exchange)
-
-        session_info = self._get_active_session()
-        if not session_info:
+        if not decrypted_creds:
+            # Never borrow another user's personal broker session for unauthenticated public calls
             return None
-        b_id, creds = session_info
-        adapter = get_broker(b_id)
-        return adapter.fetch_quote_depth(creds, symbol, exchange=exchange)
+
+        broker_id = decrypted_creds.get("broker_id") or "icici"
+        adapter = get_broker(broker_id)
+        return adapter.fetch_quote_depth(decrypted_creds, symbol, exchange=exchange)
 
 
 class TrueDataProvider(BaseMarketDataProvider):

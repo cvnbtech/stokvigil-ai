@@ -387,9 +387,16 @@ export default function BacktestView({
   }, [initialSymbol]);
 
   // Compute SVG coordinates for Equity Curve
-  const renderEquityChart = (customCurve?: BacktestEquityPoint[], customPnl?: number) => {
+  const renderEquityChart = (
+    customCurve?: BacktestEquityPoint[],
+    customPnl?: number,
+    customInitCap?: number,
+    customFinalCap?: number
+  ) => {
     const curve = customCurve ?? result?.equity_curve;
     if (!curve || curve.length < 2) return null;
+    const initCap = customInitCap ?? result?.initial_capital ?? curve[0]?.equity;
+    const finalCap = customFinalCap ?? result?.final_capital ?? curve[curve.length - 1]?.equity;
     const equities = curve.map((p) => p.equity);
     const minEq = Math.min(...equities);
     const maxEq = Math.max(...equities);
@@ -467,8 +474,8 @@ export default function BacktestView({
             padding: "0 8px",
           }}
         >
-          <span>Start: ₹{result.initial_capital?.toLocaleString("en-IN")}</span>
-          <span>End: ₹{result.final_capital?.toLocaleString("en-IN")}</span>
+          <span>Start: ₹{initCap?.toLocaleString("en-IN")}</span>
+          <span>End: ₹{finalCap?.toLocaleString("en-IN")}</span>
         </div>
       </div>
     );
@@ -876,7 +883,11 @@ export default function BacktestView({
               value={strategy}
               onChange={(e) => {
                 setStrategy(e.target.value);
-                runBacktest(symbol, e.target.value, period);
+                if (mode === "portfolio") {
+                  runPortfolioBacktest(portfolioSymbols, e.target.value, period);
+                } else {
+                  runBacktest(symbol, e.target.value, period);
+                }
               }}
               style={{
                 width: "100%",
@@ -904,7 +915,11 @@ export default function BacktestView({
               value={period}
               onChange={(e) => {
                 setPeriod(e.target.value);
-                runBacktest(symbol, strategy, e.target.value);
+                if (mode === "portfolio") {
+                  runPortfolioBacktest(portfolioSymbols, strategy, e.target.value);
+                } else {
+                  runBacktest(symbol, strategy, e.target.value);
+                }
               }}
               style={{
                 width: "100%",
@@ -1044,7 +1059,12 @@ export default function BacktestView({
               <div style={{ fontSize: 11, fontWeight: 800, color: C.gray1, marginBottom: 8 }}>
                 PORTFOLIO EQUITY CURVE (₹{portfolioResult.initial_capital.toLocaleString("en-IN")} → ₹{portfolioResult.final_capital.toLocaleString("en-IN")})
               </div>
-              {renderEquityChart(portfolioResult.equity_curve, portfolioResult.total_pnl)}
+              {renderEquityChart(
+                portfolioResult.equity_curve,
+                portfolioResult.total_pnl,
+                portfolioResult.initial_capital,
+                portfolioResult.final_capital
+              )}
             </div>
           )}
 

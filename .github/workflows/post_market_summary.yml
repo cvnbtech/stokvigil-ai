@@ -6,6 +6,9 @@ on:
     - cron: '15 10 * * 1-5'
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   run-post-market-summary:
     name: Post-Market Closing Bell Executive Digest
@@ -32,17 +35,13 @@ jobs:
           fi
 
           TARGET_URL="${BACKEND_URL}/api/cron/post-market-summary"
-          echo "🔔 Triggering 03:45 PM Post-Market Digest to: ${TARGET_URL}"
+          echo "🔔 Triggering 03:45 PM Post-Market Digest (/api/cron/post-market-summary)"
 
-          RESPONSE=$(curl -s -w "\n%{http_code}" -X POST "$TARGET_URL" \
+          HTTP_STATUS=$(curl -s -o /dev/null -w "%{http_code}" -X POST "$TARGET_URL" \
             -H "Content-Type: application/json" \
             -H "X-Cron-Secret: $CRON_SECRET")
 
-          HTTP_STATUS=$(echo "$RESPONSE" | tail -n1)
-          BODY=$(echo "$RESPONSE" | sed '$d')
-
           echo "📡 HTTP Status: $HTTP_STATUS"
-          echo "📄 Response: $BODY"
 
           if [ "$HTTP_STATUS" -ne 200 ]; then
             echo "❌ Post-market digest trigger failed with HTTP status: $HTTP_STATUS"

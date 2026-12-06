@@ -3,7 +3,7 @@ import concurrent.futures
 import logging
 import time
 from collections import defaultdict
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 from typing import Dict, Any, List, Optional, Set
 
 from app.config import settings
@@ -19,6 +19,7 @@ from app.auth import mask_id
 from app.brokers import get_broker
 
 logger = logging.getLogger("stokvigil.engine.ticker_stream")
+_IST = timezone(timedelta(hours=5, minutes=30))
 
 # Hysteresis Latch TTL: 15 minutes (900 seconds) to prevent alert flooding on tick oscillation
 _BREACH_LATCH_TTL_SECONDS: float = 900.0
@@ -600,11 +601,12 @@ class LiveTickerStreamManager:
         candidate_creds = []
         try:
             from app.db_pool import fetch_all
-            today_str = str(date.today())
+            today_ist = datetime.now(_IST).date()
+            today_str = today_ist.isoformat()
             cred_rows = await fetch_all(
                 "SELECT broker_id, encrypted_session_token, encrypted_app_key "
                 "FROM user_credentials WHERE token_date = $1 ORDER BY updated_at DESC",
-                today_str,
+                today_ist,
             )
             if not cred_rows:
                 from app.config import settings as _cfg
@@ -618,6 +620,7 @@ class LiveTickerStreamManager:
 
             if cred_rows:
                 from app.vault import vault
+                from app.brokers.registry import build_broker_creds_payload
                 for crow in cred_rows:
                     raw_tok = crow.get("encrypted_session_token")
                     if not raw_tok:
@@ -628,22 +631,9 @@ class LiveTickerStreamManager:
                     b_id = crow.get("broker_id") or "icici"
                     raw_app_key = crow.get("encrypted_app_key")
                     decrypted_app_key = vault.decrypt(raw_app_key) if raw_app_key else ""
-                    fallback_key = (
-                        settings.ZERODHA_MASTER_API_KEY
-                        if str(b_id).lower() == "zerodha"
-                        else (settings.ANGELONE_MASTER_API_KEY if str(b_id).lower() == "angelone" else settings.ICICI_MASTER_APP_KEY)
-                    )
                     candidate_creds.append((
                         b_id,
-                        {
-                            "app_key": decrypted_app_key or fallback_key,
-                            "api_key": decrypted_app_key or fallback_key,
-                            "secret_key": settings.ZERODHA_MASTER_API_SECRET if str(b_id).lower() == "zerodha" else settings.ICICI_MASTER_SECRET_KEY,
-                            "session_token": session_tok,
-                            "access_token": session_tok,
-                            "client_id": decrypted_app_key,
-                            "client_code": decrypted_app_key,
-                        },
+                        build_broker_creds_payload(b_id, session_tok, decrypted_app_key),
                     ))
         except Exception as cred_err:
             logger.debug(f"Note on fetching active session for WebSocket stream: {cred_err}")
@@ -683,8 +673,17 @@ class LiveTickerStreamManager:
         return False
 
     async def ensure_connected(self) -> bool:
-        """Attempts to promote Standby Mode into an active live WebSocket feed."""
-        if self._is_stream_connected:
+        """Promotes Standby Mode to active live WebSocket feed and detects/recovers dead WS threads."""
+        adapter = self._active_broker_adapter
+        if self._is_stream_connected and adapter is not None:
+            if hasattr(adapter, "_ws_active") and not getattr(adapter, "_ws_active"):
+                logger.warning(f"Detected dead WS stream for {self._active_broker_id}; triggering reconnect.")
+                self._is_stream_connected = False
+            elif hasattr(adapter, "_breeze_ws") and getattr(adapter, "_breeze_ws") is None and self._active_broker_id == "icici":
+                self._is_stream_connected = False
+            else:
+                return True
+        elif self._is_stream_connected:
             return True
         return await self.start(force_reconnect=True)
 

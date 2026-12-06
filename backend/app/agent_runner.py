@@ -930,6 +930,14 @@ async def evaluate_user_portfolio_and_watchlists(
                 if settings.GEMINI_API_KEY and get_ai_scan_calls_count() < _MAX_AI_CALLS_PER_SCAN:
                     increment_ai_scan_calls_count()
                     try:
+                        ai_news = cached_pack.get("news_items", []) if cached_pack else []
+                        if not ai_news:
+                            canonical_k = _normalize_canonical_key(symbol)
+                            c_news = _NEWS_CACHE.get(canonical_k)
+                            if c_news and (time.time() - c_news.get("timestamp", 0)) < _NEWS_CACHE_TTL:
+                                ai_news = c_news.get("data", [])
+                            else:
+                                ai_news = await asyncio.to_thread(fetch_stock_news, symbol)
                         ai_res = await evaluate_stock_with_ai(
                             symbol=symbol,
                             technicals=technicals,
@@ -937,7 +945,7 @@ async def evaluate_user_portfolio_and_watchlists(
                             macro_data=macro_data,
                             forensics=forensics,
                             financials=financials,
-                            news_items=cached_pack.get("news_items", []) if cached_pack else [],
+                            news_items=ai_news,
                             holding_info=holding_info
                         )
                         if ai_res and isinstance(ai_res, dict):
@@ -1104,5 +1112,60 @@ async def evaluate_user_portfolio_and_watchlists(
         for r in eval_results:
             if r:
                 generated_alerts.append(r)
+
+    # Live Custom AST Strategy Rule Evaluation (user_strategy_rules)
+    try:
+        from app.engine.rule_engine import evaluate_rule_signals_df
+        from app.technical_engine import _fetch_history_frame
+        from app.engine.paper_trading import execute_paper_order
+
+        rules_res = supabase_client.table("user_strategy_rules").select("*").eq("user_id", user_id).eq("is_active", True).execute()
+        active_rules = getattr(rules_res, "data", None) or []
+        for rule in active_rules:
+            r_sym = str(rule.get("symbol") or "").strip().upper()
+            conds = rule.get("conditions_json")
+            if not r_sym or not isinstance(conds, dict):
+                continue
+            yf_sym = r_sym if (r_sym.endswith(".NS") or r_sym.endswith(".BO")) else (f"{r_sym}.BO" if (r_sym.isdigit() and len(r_sym) == 6) else f"{r_sym}.NS")
+            df_live = await asyncio.to_thread(_fetch_history_frame, yf_sym, "5d", "15m")
+            if df_live is None or df_live.empty:
+                continue
+            mask = evaluate_rule_signals_df(df_live, conds)
+            if not mask.empty and bool(mask.iloc[-1]):
+                r_id = str(rule.get("id"))
+                act = str(rule.get("action") or "BUY").upper()
+                allowed_r, _ = should_dispatch_alert(user_id, f"RULE:{r_id}:{r_sym}", f"{act}_WATCH", 85, True)
+                if not allowed_r:
+                    continue
+                ltp_r = round(float(df_live["Close"].iloc[-1]), 2)
+                exec_mode = str(rule.get("execution_mode") or "CONFIRM").upper()
+                if exec_mode == "INSTANT" and rule.get("is_paper", True):
+                    await asyncio.to_thread(
+                        execute_paper_order,
+                        supabase_client,
+                        user_id,
+                        r_sym.replace(".NS", "").replace(".BO", ""),
+                        str(rule.get("exchange") or "NSE").upper(),
+                        act,
+                        str(rule.get("order_type") or "LIMIT").upper(),
+                        str(rule.get("product") or "cash").lower(),
+                        int(rule.get("quantity") or 1),
+                        ltp_r,
+                    )
+                alert_rec = {
+                    "user_id": user_id,
+                    "symbol": r_sym.replace(".NS", "").replace(".BO", ""),
+                    "alert_title": f"Custom Rule Triggered: {rule.get('name')} ({act} @ ₹{ltp_r:,.2f})",
+                    "catalyst_type": "CUSTOM_RULE_WEBHOOK",
+                    "impact_score": 85,
+                    "factual_reasons": [f"Live AST rule '{rule.get('name')}' satisfied on 15m bar ({exec_mode})."],
+                    "metrics_snapshot": {"price": ltp_r, "action": act, "rule_id": r_id, "action_bias": f"{act}_WATCH"},
+                    "sent_via_fcm": False,
+                    "sent_via_telegram": False,
+                }
+                ins_r = supabase_client.table("stok_alerts").insert(alert_rec).execute()
+                generated_alerts.append(ins_r.data[0] if (ins_r and getattr(ins_r, "data", None)) else alert_rec)
+    except Exception as rule_eval_err:
+        logger.debug(f"Live custom rules scan note for {mask_id(user_id)}: {rule_eval_err}")
 
     return generated_alerts

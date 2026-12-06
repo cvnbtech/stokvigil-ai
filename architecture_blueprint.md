@@ -164,9 +164,10 @@ flowchart TD
 ### 3.3 Authoritative Table & Enum Specifications (Net Migration State)
 
 #### Enum: `catalyst_type_enum`
-`'BLOCK_DEAL'`, `'EARNINGS_BEAT'`, `'DEBT_CHANGE'`, `'PRICE_BREAKOUT'`, `'NEWS_CATALYST'`, `'VOLUME_SURGE'`, `'TECHNICAL_BREAKOUT'`, `'TRAILING_STOP_TRIGGER'`
+`'BLOCK_DEAL'`, `'EARNINGS_BEAT'`, `'DEBT_CHANGE'`, `'PRICE_BREAKOUT'`, `'NEWS_CATALYST'`, `'VOLUME_SURGE'`, `'TECHNICAL_BREAKOUT'`, `'TRAILING_STOP_TRIGGER'`, `'CUSTOM_RULE_WEBHOOK'`
 
 #### `public.profiles`
+*(Protected by `BEFORE UPDATE` trigger `protect_profile_privileged_columns` in `20261210` preventing non-`service_role` edits to `paper_cash_balance`, `max_daily_loss_inr`, `max_portfolio_heat_pct`, `trading_capital_inr`, `role`, `is_admin`.)*
 | Column | Type | Constraints / Default | Description |
 | :--- | :--- | :--- | :--- |
 | `id` | `UUID` | `PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE` | Supabase Auth User ID (auto-populated by `handle_new_user` trigger) |
@@ -182,6 +183,9 @@ flowchart TD
 | `demat_auto_sync` | `BOOLEAN` | `DEFAULT FALSE` | Auto-sync Demat holdings into watchlist |
 | `paper_cash_balance` | `NUMERIC(14,2)` | `NOT NULL DEFAULT 200000.00` | Virtual Paper Trading Sandbox cash balance (₹2,00,000) |
 | `max_daily_loss_inr` | `NUMERIC(12,2)` | `DEFAULT NULL` | Pre-trade OMS daily realized loss circuit breaker threshold |
+| `max_portfolio_heat_pct` | `NUMERIC(5,2)` | `DEFAULT 5.0` | Maximum open-risk portfolio heat cap (%) |
+| `trading_capital_inr` | `NUMERIC(14,2)` | `DEFAULT NULL` | Capital base for portfolio heat calculation |
+| `role` / `is_admin` | `TEXT` / `BOOLEAN` | `'user'` / `FALSE` | Privilege columns (`20261210`) |
 | `created_at` | `TIMESTAMPTZ` | `DEFAULT NOW()` | Record creation timestamp |
 | `updated_at` | `TIMESTAMPTZ` | `DEFAULT NOW()` | Last update timestamp |
 
@@ -190,7 +194,7 @@ flowchart TD
 | :--- | :--- | :--- | :--- |
 | `id` | `UUID` | `PRIMARY KEY DEFAULT gen_random_uuid()` | Credential row ID |
 | `user_id` | `UUID` | `NOT NULL UNIQUE REFERENCES public.profiles(id) ON DELETE CASCADE` | Owning user |
-| `broker_id` | `TEXT` | `DEFAULT 'icici'` | Adapter identifier (`icici`, `dhan`, `angelone`) |
+| `broker_id` | `TEXT` | `DEFAULT 'icici'` | Adapter identifier (`icici`, `dhan`, `angelone`, `zerodha`) |
 | `encrypted_app_key` | `TEXT` | `NULL` | Optional Fernet-encrypted user client ID / API key |
 | `encrypted_secret_key` | `TEXT` | `NULL` | Optional legacy Fernet-encrypted secret |
 | `encrypted_session_token` | `TEXT` | `NOT NULL` | Daily Fernet-encrypted broker session/access token |
@@ -239,25 +243,25 @@ flowchart TD
 | `sentiment_bias` | `TEXT` | `NULL` | Classified institutional flow regime |
 | `created_at` | `TIMESTAMPTZ` | `DEFAULT NOW()` | Creation timestamp |
 
-#### `public.market_memory_cache` (`UNLOGGED`)
+#### `public.market_memory_cache` (`UNLOGGED`, RLS `TO service_role` only in `20261210`)
 | Column | Type | Constraints / Default | Description |
 | :--- | :--- | :--- | :--- |
 | `key` | `TEXT` | `PRIMARY KEY` | Cache key (`stock:<SYMBOL>`) |
 | `value` | `JSONB` | `NOT NULL` | Serialized indicators, levels, and live tick snapshot |
 | `updated_at` | `TIMESTAMPTZ` | `NOT NULL DEFAULT NOW()` | Last RAM-to-DB flush timestamp |
 
-#### `public.trade_orders` (`20261206` + `20261207` + `20261208`)
+#### `public.trade_orders` (`20261206` + `20261207` + `20261208` + `20261209` + `20261210`)
 | Column | Type | Constraints / Default | Description |
 | :--- | :--- | :--- | :--- |
 | `id` | `UUID` | `PRIMARY KEY DEFAULT gen_random_uuid()` | Persistent OMS order UUID |
 | `user_id` | `UUID` | `NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE` | Owning trader (InitPlan RLS `SELECT`) |
-| `broker_id` / `broker_order_id` | `TEXT` | `broker_id DEFAULT 'icici'` | Executing adapter & exchange/broker reference |
+| `broker_id` / `broker_order_id` | `TEXT` | `broker_id DEFAULT 'icici'` | Executing adapter & exchange/broker reference (indexed via `idx_trade_orders_broker_oid`) |
 | `idempotency_key` | `TEXT` | `UNIQUE (user_id, idempotency_key) WHERE NOT NULL` | Financial deduplication lock |
 | `symbol` / `exchange` / `action` | `TEXT` | `action IN ('BUY', 'SELL')` | Target instrument & order side |
 | `order_type` / `product` | `TEXT` | `order_type IN ('MARKET', 'LIMIT', 'SL-L')`, `product IN ('cash', 'margin')` | Execution type (`SL-M` strictly disallowed) & product |
 | `quantity` / `filled_quantity` | `INTEGER` | `quantity > 0` | Requested & filled share quantities |
-| `price` / `trigger_price` / `average_fill_price` | `NUMERIC(12,2)` | — | Snapped limit/trigger & realized fill price |
-| `status` | `TEXT` | `'PENDING' \| 'OPEN' \| 'TRIGGER_PENDING' \| 'PARTIAL' \| 'FILLED' \| 'CANCELLED' \| 'REJECTED'` | Reconciled OMS lifecycle state |
+| `price` / `intended_price` / `trigger_price` / `average_fill_price` | `NUMERIC(12,2)` | — | Snapped limit/intended/trigger & realized fill price (`slippage_bps` telemetry) |
+| `status` | `TEXT` | `'PENDING' \| 'PENDING_ENTRY' \| 'OPEN' \| 'TRIGGER_PENDING' \| 'PARTIAL' \| 'FILLED' \| 'CANCELLED' \| 'REJECTED'` | Reconciled OMS lifecycle state |
 | `is_paper` / `auto_trail_sl` | `BOOLEAN` | `DEFAULT FALSE` | Paper sandbox flag & O(1) trailing SL toggle |
 | `parent_order_id` / `oco_partner_order_id` / `basket_id` | `UUID` | FK / nullable | Entry parent, OCO partner leg & multi-leg basket grouping |
 | `bracket_role` | `TEXT` | `CHECK IN ('ENTRY', 'TARGET', 'STOP_LOSS')` | OCO bracket leg classification |
@@ -281,6 +285,10 @@ flowchart TD
 | `conditions_json` | `JSONB` | `DEFAULT '{"logic":"ALL","clauses":[]}'` | Safe AST structured condition tree (zero `eval()`) |
 | `webhook_secret_hash` / `execution_mode` | `TEXT` | `execution_mode IN ('CONFIRM','INSTANT')` | Hashed TradingView webhook secret & confirmation mode |
 | `is_paper` / `is_active` / `last_triggered_at` | `BOOLEAN` / `TIMESTAMPTZ` | `is_paper DEFAULT TRUE`, `is_active DEFAULT TRUE` | Paper vs live mode, active toggle & cooldown tracking |
+
+#### `public.user_devices` & `public.cron_locks` (`20261210`)
+* **`public.user_devices`**: Multi-device FCM registration (`user_id`, `fcm_token`, `platform`, `UNIQUE (user_id, fcm_token)`).
+* **`public.cron_locks` (`service_role` only)**: Lease-based distributed lock table (`lock_key`, `locked_until`, `holder`) safe over PgBouncer Transaction Pooling (`:6543`).
 
 ---
 
@@ -412,11 +420,11 @@ Outputs session-anchored `vwap`, `±1σ`, and `±2σ` bands (`vwap_lower_2s` cla
 2. **Open-Risk Portfolio Heat Cap (`max_portfolio_heat_pct`) & Daily Loss Breaker:** `compute_portfolio_heat()` sums `|Entry - SL| * Qty` across active positions/stops against `trading_capital_inr` (blocking new risk-increasing entries over the cap, while always permitting risk-reducing exits) alongside `max_daily_loss_inr`.
 3. **O(1) RAM Trailing SL Engine (`oms_trigger_index.py`, `oms_trailing_engine.py`):** Evaluates incoming ticks in `<0.05ms` RAM (`_OMS_ASYNC_EXECUTOR`) and ratchets trailing `SL-L` orders (`auto_trail_sl`) without blocking broker WS reader threads.
 4. **Virtual Paper Trading Sandbox (`paper_trading.py`) & Signal-to-Fill Slippage Telemetry:** Simulates execution and friction on `public.paper_positions` (`₹2,00,000` default); tracks `intended_price` vs `average_fill_price` (`slippage_bps`) across Paper, postbacks, and `60s` reconciler with per-broker aggregates in `GET /api/v1/orders`.
-5. **Circuit & Liquidity Collar, CNC/MIS, Idempotency & Reconciliation:** Blocks `BUY` on `UPPER_CIRCUIT`, `SELL` on `LOWER_CIRCUIT`, and `MARKET` orders when `bid_ask_spread_pct > 0.40%`; auto-detects unheld short `margin` (MIS) warnings; deduplicates via `X-Idempotency-Key` (`120s` / `15s` auto fingerprint); accepts HMAC-signed broker postbacks (`POST /api/brokers/{broker_id}/postback`); and reconciles open broker orders + OCO cancellations every `60s` in `worker.py`.
+5. **Circuit & Liquidity Collar, CNC/MIS, Idempotency, Deferred OCO & 15:15 MIS Square-Off:** Blocks `BUY` on `UPPER_CIRCUIT`, `SELL` on `LOWER_CIRCUIT`, and `MARKET` orders when `bid_ask_spread_pct > 0.40%`; auto-detects unheld short `margin` (MIS) warnings; deduplicates via `X-Idempotency-Key` (`120s` / `15s` auto fingerprint); defers OCO exit legs (`PENDING_ENTRY`) until parent entry fills; accepts `X-Postback-Secret` broker postbacks; reconciles open broker orders + OCO cancellations every `60s`; and executes a `15:15 IST` MIS auto-square-off sweep in `worker.py` (using dynamic NSE holiday schedules from `nseindia.com/api/holiday-master`).
 
 ### 7.3 Client Feature Parity Notes
-* **Web Portal (`web_portal`):** `Next.js 16.3` / `React 19` Desktop 3-Pane terminal (`B`/`S`/`C`/`Esc` hotkeys, lazy-loaded tabs, `/api/runtime-config`, single-RTT `/api/v1/bootstrap`, `150ms` WS coalescing) featuring `LightweightCandleChart`, `DepthLadder`, `OptionsPayoffView`, `OrdersLedgerView`, `ConfluenceRadar`, `BacktestView` (Single + Walk-Forward + Safe AST Custom Rule Builder & Saved Rules drawer), `AuditLedgerView`, `ShareAlphaCardModal` (1080×1080 PNG), `IciciKeyModal` (ICICI/Dhan/Angel), `TradeOrderModal` (Live + Paper + OCO), and `localStorage` Dual View Mode (`[⚡ Prop Desk | 🔰 Beginner]`).
-* **Flutter Mobile (`mobile_app`):** Native `CustomPainter` charts (`NativeCandlestickChart`, zero WebView overhead), persistent `ApiService._httpClient`, `150ms` WS coalescing, biometric `local_auth` order confirmation, `StockDetailBottomSheet` (`DepthLadder` 5-level DOM), `OrdersLedgerSheet`, `OptionsPayoffScreen` (Live Option Chain + BSM Greeks + Basket Execution), `BacktestScreen` (Single + Walk-Forward + AST Rule Builder + Saved Rules drawer), `IciciCredentialsScreen` (ICICI/Dhan/Angel), `AuditLedgerScreen`, `FcmService`, and `Beginner`/`Prop Desk` toggle.
+* **Web Portal (`web_portal`):** `Next.js 16.3` / `React 19` Desktop 3-Pane terminal (`B`/`S`/`C`/`Esc` hotkeys, lazy-loaded tabs, `/api/runtime-config`, single-RTT `/api/v1/bootstrap`, `150ms` WS coalescing) featuring `LightweightCandleChart`, `DepthLadder`, `OptionsPayoffView`, `OrdersLedgerView`, `ConfluenceRadar`, `BacktestView` (Single + Walk-Forward + Safe AST Custom Rule Builder & Saved Rules drawer), `AuditLedgerView`, `ShareAlphaCardModal` (1080×1080 PNG), `IciciKeyModal` (ICICI/Dhan/Angel/Zerodha), `TradeOrderModal` (Live + Paper + OCO), and `localStorage` Dual View Mode (`[⚡ Prop Desk | 🔰 Beginner]`).
+* **Flutter Mobile (`mobile_app`):** Native `CustomPainter` charts (`NativeCandlestickChart`, zero WebView overhead), persistent `ApiService._httpClient`, `150ms` WS coalescing, biometric `local_auth` order confirmation, `StockDetailBottomSheet` (`DepthLadder` 5-level DOM), `OrdersLedgerSheet`, `OptionsPayoffScreen` (Live Option Chain + BSM Greeks + Basket Execution), `BacktestScreen` (Single + Walk-Forward + AST Rule Builder + Saved Rules drawer), `IciciCredentialsScreen` (ICICI/Dhan/Angel/Zerodha), `AuditLedgerScreen`, `FcmService`, and `Beginner`/`Prop Desk` toggle.
 
 ---
 
@@ -428,7 +436,7 @@ Outputs session-anchored `vwap`, `±1σ`, and `±2σ` bands (`vwap_lower_2s` cla
 * External news titles are sanitized and isolated inside `<untrusted_external_news>` XML blocks.
 
 ### 8.2 Option Chain BSM Analytics & Safe AST Rule Engine (`options_analytics.py`, `rule_engine.py`)
-* **Option Chain & BSM Payoff Engine (`engine/options_analytics.py`):** Serves live broker/NSE Option Chain IV/OI/Bid/Ask (`GET /api/market/options/chain`) and computes multi-leg BSM Greeks ($\Delta, \Gamma, \Theta, \text{Vega}$), payoff curves, breakevens, and max profit/loss (`POST /api/market/options/payoff`), feeding one-click multi-leg execution (`POST /api/v1/orders/basket`).
+* **Option Chain & BSM Payoff Engine (`engine/options_analytics.py`):** Serves live broker/NSE Option Chain IV/OI/Bid/Ask (`GET /api/market/options/chain`) with writer-payout-minimized Max Pain and dynamic F&O lot-size resolution (`resolve_fno_lot_size` + live NSE `marketLot`), and computes multi-leg BSM Greeks ($\Delta, \Gamma, \Theta, \text{Vega}$), Newton-Raphson/bisection IV solver, payoff curves, breakevens, and max profit/loss (`POST /api/market/options/payoff`), feeding one-click multi-leg execution (`POST /api/v1/orders/basket`).
 * **Zero-`eval()` AST Custom Rule Builder (`engine/rule_engine.py`, `routers/rules.py`):** Evaluates structured JSON condition trees safely against deterministic indicators (`RSI`, `VWAP`, `EMA`, `ADX`, `RVOL`, `CLQ`, Camarilla pivots), runs historical simulations (`POST /api/v1/rules/backtest`), persists rules in `public.user_strategy_rules`, and triggers live/paper evaluations from both 5-minute scans and TradingView webhooks (`POST /api/v1/webhooks/tradingview/{rule_id}`).
 
 ### 8.3 Notification Delivery & Anti-Fatigue (`notifications.py`, `alert_limiter.py`)
@@ -437,8 +445,8 @@ Outputs session-anchored `vwap`, `±1σ`, and `±2σ` bands (`vwap_lower_2s` cla
 * **45-Minute Cooldown (`2700s`):** Per `(user_id, symbol)` throttling, bypassed immediately for Tier-1 catalysts, critical Demat defense states, `impact_score >= 88`, or directional bias flips.
 
 ### 8.4 Audited Accuracy Ledger & Vectorized Backtester
-* **`accuracy_verifier.py` (`/api/market/accuracy-ledger`, `/api/user/accuracy-stats`):** Evaluates subsequent OHLCV bars for `TARGET_1_REACHED`, `STOP_LOSS_DEFENDED`, `OPEN_MONITORING`, +1.0R trailing ratchets, realized R-multiple, and overnight gap slippage.
-* **`backtester.py` (`/api/market/backtest`, `/api/market/portfolio-backtest`):** Simulates `camarilla_breakout`, `confluence_trend`, and walk-forward multi-symbol portfolios with Indian market friction (slippage bps, ₹40 flat brokerage, STT, exchange fees, GST, SEBI charges, stamp duty).
+* **`accuracy_verifier.py` (`/api/market/accuracy-ledger`, `/api/user/accuracy-stats`):** Evaluates subsequent OHLCV bars (`15m` candles for alerts `<= 55` days old; no lookback bias on empty post-alert bars) for `TARGET_1_REACHED`, `STOP_LOSS_DEFENDED`, `OPEN_MONITORING`, +1.0R trailing ratchets, `signed_realized_r`, and overnight gap slippage.
+* **`backtester.py` (`/api/market/backtest`, `/api/market/portfolio-backtest`):** Simulates `camarilla_breakout`, `confluence_trend`, and chronological walk-forward multi-symbol portfolios (`max_concurrent_positions`, IS->OOS `atr_sl_mult` optimization, 1,000-run Monte Carlo DD) with Indian market friction (slippage bps, ₹40 flat brokerage, STT, `0.00307%` NSE fees, GST, SEBI charges, stamp duty, and `₹15.93` delivery DP charges).
 
 ---
 

@@ -13,8 +13,11 @@ Returns clean None / False when no verified corporate event is scheduled.
 Never manufactures placeholder event dates or dummy earnings reports.
 """
 
+import os
+import json
 import time
 import logging
+import urllib.request
 from datetime import datetime, date, timedelta
 from typing import Dict, Any, Optional
 import pytz
@@ -26,6 +29,66 @@ IST = pytz.timezone("Asia/Kolkata")
 # In-memory corporate events registry: clean_sym -> {"event_date": date, "event_type": str, "description": str}
 _CORPORATE_EVENTS_REGISTRY: Dict[str, Dict[str, Any]] = {}
 _CALENDAR_CACHE_TTL: float = 86400.0  # 24 hours
+_NSE_CALENDAR_LAST_SYNC: float = 0.0
+_PER_SYMBOL_SYNC_TS: Dict[str, float] = {}
+
+
+def _sync_nse_event_calendar() -> None:
+    """Fetches upcoming corporate board meetings & earnings dates from NSE event calendar."""
+    global _NSE_CALENDAR_LAST_SYNC
+    now = time.time()
+    if (now - _NSE_CALENDAR_LAST_SYNC) < 43200.0:
+        return
+    _NSE_CALENDAR_LAST_SYNC = now
+    try:
+        headers = {
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+            "Accept": "application/json, text/plain, */*",
+            "Referer": "https://www.nseindia.com/companies-listing/corporate-filings-event-calendar",
+        }
+        req = urllib.request.Request("https://www.nseindia.com/api/event-calendar", headers=headers)
+        with urllib.request.urlopen(req, timeout=3.0) as resp:
+            if resp.status == 200:
+                rows = json.loads(resp.read().decode("utf-8"))
+                if isinstance(rows, list):
+                    for row in rows:
+                        sym = str(row.get("symbol") or "").strip().upper()
+                        dt_raw = str(row.get("date") or row.get("bm_date") or "").strip()
+                        purpose = str(row.get("purpose") or row.get("bm_purpose") or "Board Meeting / Financial Results").strip()
+                        if not sym or not dt_raw:
+                            continue
+                        if not any(k in purpose.upper() for k in ("RESULT", "FINANCIAL", "EARNING", "DIVIDEND", "BOARD")):
+                            continue
+                        for fmt in ("%d-%b-%Y", "%Y-%m-%d", "%d-%m-%Y"):
+                            try:
+                                parsed_d = datetime.strptime(dt_raw[:11], fmt).date()
+                                register_upcoming_corporate_event(sym, parsed_d, "QUARTERLY_RESULTS", purpose)
+                                break
+                            except ValueError:
+                                continue
+    except Exception as e:
+        logger.debug(f"NSE event calendar sync skipped: {e}")
+
+
+def _sync_symbol_earnings_fallback(clean_sym: str) -> None:
+    """Populates upcoming earnings date via yfinance calendar when NSE calendar lacks the scrip."""
+    now = time.time()
+    if (now - _PER_SYMBOL_SYNC_TS.get(clean_sym, 0.0)) < _CALENDAR_CACHE_TTL:
+        return
+    _PER_SYMBOL_SYNC_TS[clean_sym] = now
+    try:
+        import yfinance as yf
+        suffix = ".BO" if (clean_sym.isdigit() and len(clean_sym) == 6) else ".NS"
+        cal = yf.Ticker(f"{clean_sym}{suffix}").calendar
+        if isinstance(cal, dict) and cal.get("Earnings Date"):
+            edates = cal["Earnings Date"]
+            first_d = edates[0] if isinstance(edates, (list, tuple)) and edates else edates
+            if hasattr(first_d, "date"):
+                first_d = first_d.date()
+            if isinstance(first_d, date):
+                register_upcoming_corporate_event(clean_sym, first_d, "QUARTERLY_RESULTS", "Scheduled Quarterly Earnings")
+    except Exception as e:
+        logger.debug(f"Symbol earnings fallback note for {clean_sym}: {e}")
 
 
 def register_upcoming_corporate_event(
@@ -65,6 +128,12 @@ def check_corporate_event_risk(
     now_d = current_date or datetime.now(IST).date()
 
     entry = _CORPORATE_EVENTS_REGISTRY.get(clean_sym)
+    if not entry and os.environ.get("ENVIRONMENT") != "test":
+        _sync_nse_event_calendar()
+        entry = _CORPORATE_EVENTS_REGISTRY.get(clean_sym)
+        if not entry:
+            _sync_symbol_earnings_fallback(clean_sym)
+            entry = _CORPORATE_EVENTS_REGISTRY.get(clean_sym)
     if not entry:
         return {
             "symbol": symbol,

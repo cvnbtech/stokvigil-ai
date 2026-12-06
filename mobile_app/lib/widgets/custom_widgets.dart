@@ -1214,22 +1214,47 @@ class _TradeOrderModalState extends State<TradeOrderModal> {
     if (!_isPaper) {
       try {
         final canCheck = await _localAuth.canCheckBiometrics || await _localAuth.isDeviceSupported();
-        if (canCheck) {
-          final authed = await _localAuth.authenticate(
-            localizedReason: 'Authorize Live $_tradeType order for $_cleanSymbol',
-            options: const AuthenticationOptions(biometricOnly: false, stickyAuth: true),
-          );
-          if (!authed) {
-            if (mounted) setState(() => _errorMessage = "Biometric verification cancelled.");
-            return;
+        if (!canCheck) {
+          if (mounted) {
+            setState(() => _errorMessage = "Device screen lock or biometrics must be enabled to authorize live broker orders.");
           }
+          return;
+        }
+        final authed = await _localAuth.authenticate(
+          localizedReason: 'Authorize Live $_tradeType order for $_cleanSymbol',
+          options: const AuthenticationOptions(biometricOnly: false, stickyAuth: true),
+        );
+        if (!authed) {
+          if (mounted) setState(() => _errorMessage = "Biometric verification cancelled.");
+          return;
         }
       } catch (e) {
-        debugPrint("Biometric check skipped: $e");
+        debugPrint("Biometric verification failed: $e");
+        if (mounted) {
+          setState(() => _errorMessage = "Device authentication failed or is unavailable. Live order blocked.");
+        }
+        return;
       }
     }
 
     final triggerVal = _orderType == 'SL-L' ? double.tryParse(_triggerPriceController.text.trim()) : null;
+    final targetVal = double.tryParse(_targetController.text.trim());
+    final stopLossVal = double.tryParse(_stopLossController.text.trim());
+
+    if (_orderType == 'SL-L') {
+      if (triggerVal == null || triggerVal <= 0 || _effectivePrice <= 0) {
+        setState(() => _errorMessage = "SL-L order requires both positive Trigger and Limit prices.");
+        return;
+      }
+      if (_tradeType == 'SELL' && triggerVal < _effectivePrice) {
+        setState(() => _errorMessage = "For SELL SL-L, Trigger Price must be ≥ Limit Price.");
+        return;
+      }
+      if (_tradeType == 'BUY' && triggerVal > _effectivePrice) {
+        setState(() => _errorMessage = "For BUY SL-L, Trigger Price must be ≤ Limit Price.");
+        return;
+      }
+    }
 
     setState(() {
       _isSubmitting = true;
@@ -1244,6 +1269,13 @@ class _TradeOrderModalState extends State<TradeOrderModal> {
       quantity: _qty,
       price: _effectivePrice,
       triggerPrice: triggerVal,
+      targetPrice: targetVal,
+      stopLossPrice: stopLossVal,
+      createOcoBracket: _orderType != 'SL-L' &&
+          targetVal != null &&
+          targetVal > 0 &&
+          stopLossVal != null &&
+          stopLossVal > 0,
       isPaper: _isPaper,
       autoTrailSl: _orderType == 'SL-L' && _autoTrailSl,
     );

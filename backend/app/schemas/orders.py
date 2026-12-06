@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field, model_validator
 
 class PlaceOrderRequest(BaseModel):
     user_id: str
-    symbol: str = Field(..., min_length=1, max_length=20, pattern=r'^[A-Z0-9_\-&]{1,20}$')
+    symbol: str = Field(..., min_length=1, max_length=25, pattern=r'^[A-Z0-9_\-&.]{1,25}$')
     action: str = Field(..., pattern=r'^(BUY|SELL|buy|sell)$')
     order_type: str = Field(..., pattern=r'^(MARKET|LIMIT|market|limit|STOPLOSS_LIMIT|STOPLOSS|SL|SL-L|sl-l|sl|stoploss|SL-M|sl-m|STOPLOSS_MARKET)$')
     quantity: int = Field(..., gt=0, le=100000)
@@ -38,6 +38,11 @@ class PlaceOrderRequest(BaseModel):
                 raise ValueError("Stop-Loss Limit (SL-L) orders strictly require a positive non-zero limit execution price (price > 0.0).")
             if self.trigger_price is None or float(self.trigger_price) <= 0.0:
                 raise ValueError("Stop-Loss Limit (SL-L) orders strictly require a positive non-zero trigger price (stoploss).")
+            act = self.action.upper()
+            if act == "SELL" and float(self.trigger_price) < float(self.price):
+                raise ValueError("For SELL SL-L orders, trigger_price must be >= limit execution price.")
+            if act == "BUY" and float(self.trigger_price) > float(self.price):
+                raise ValueError("For BUY SL-L orders, trigger_price must be <= limit execution price.")
         return self
 
 
@@ -79,6 +84,16 @@ class BasketLegOrder(BaseModel):
             raise ValueError("Stop-Loss Market (SL-M) legs are prohibited under SEBI rules. Use LIMIT or SL-L.")
         if ot == "LIMIT" and (self.price is None or float(self.price) <= 0.0):
             raise ValueError("LIMIT basket leg requires price > 0.0.")
+        if ot in ("STOPLOSS_LIMIT", "STOPLOSS", "SL", "SL-L"):
+            if self.price is None or float(self.price) <= 0.0:
+                raise ValueError("SL-L basket leg requires positive limit price > 0.0.")
+            if self.trigger_price is None or float(self.trigger_price) <= 0.0:
+                raise ValueError("SL-L basket leg requires positive trigger_price > 0.0.")
+            act = self.action.upper()
+            if act == "SELL" and float(self.trigger_price) < float(self.price):
+                raise ValueError("For SELL SL-L basket leg, trigger_price must be >= price.")
+            if act == "BUY" and float(self.trigger_price) > float(self.price):
+                raise ValueError("For BUY SL-L basket leg, trigger_price must be <= price.")
         return self
 
 
@@ -87,6 +102,7 @@ class PlaceBasketOrderRequest(BaseModel):
     is_paper: bool = True
     strategy_name: Optional[str] = Field(default="Strategy Basket", max_length=64)
     hedge_first: bool = True
+    idempotency_key: Optional[str] = Field(default=None, max_length=128)
     legs: List[BasketLegOrder] = Field(..., min_length=1, max_length=12)
 
 

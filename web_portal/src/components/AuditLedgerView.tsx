@@ -376,6 +376,10 @@ export default function AuditLedgerView({
           </table>
         </div>
       </div>
+
+      <div style={{ fontSize: 10, color: "#94a3b8", textAlign: "center", lineHeight: 1.45, paddingTop: 2 }}>
+        ⚖️ Historical Audit Ledger tracks past quantitative setups against subsequent OHLCV candles for verification &amp; research only — not a guarantee of future returns or SEBI advisory.
+      </div>
     </div>
   );
 }

@@ -3,7 +3,7 @@ import concurrent.futures
 import logging
 import time
 from datetime import date
-from typing import Optional, List, Dict, Any, Tuple, Union
+from typing import Optional, List, Dict, Any, Tuple, Union, Set
 
 from fastapi import APIRouter, HTTPException, Depends, BackgroundTasks, Query
 from supabase import Client
@@ -138,13 +138,43 @@ def _async_sync_demat_to_watchlists(db: Client, user_id: str, holdings_or_symbol
 
         sync_payload = list(sync_payload_map.values())
         if sync_payload:
-            all_have_isin = all(bool(r.get("isin")) for r in sync_payload)
-            target_conflict = "user_id,isin" if all_have_isin else "user_id,symbol"
-            try:
-                db.table("user_watchlists").upsert(sync_payload, on_conflict=target_conflict).execute()
-            except Exception as isin_err:
-                logger.debug(f"Upsert fallback on conflict: {isin_err}")
-                db.table("user_watchlists").upsert(sync_payload, on_conflict="user_id,symbol").execute()
+            with_isin = [r for r in sync_payload if r.get("isin")]
+            without_isin = [r for r in sync_payload if not r.get("isin")]
+
+            if with_isin:
+                try:
+                    db.table("user_watchlists").upsert(with_isin, on_conflict="user_id,isin").execute()
+                except Exception as isin_err:
+                    logger.debug(f"ISIN upsert note, falling back to manual reconcile: {isin_err}")
+                    without_isin.extend(with_isin)
+
+            if without_isin:
+                existing_res = (
+                    db.table("user_watchlists")
+                    .select("id, symbol, isin")
+                    .eq("user_id", user_id)
+                    .execute()
+                )
+                existing_rows = getattr(existing_res, "data", None) or []
+                by_canon: Dict[str, str] = {}
+                for er in existing_rows:
+                    es = str(er.get("symbol") or "").strip().upper()
+                    if es and er.get("id"):
+                        by_canon[es.replace(".NS", "").replace(".BO", "")] = str(er["id"])
+                        by_canon[es] = str(er["id"])
+
+                to_insert = []
+                for r in without_isin:
+                    sym_u = str(r.get("symbol") or "").strip().upper()
+                    canon = sym_u.replace(".NS", "").replace(".BO", "")
+                    match_id = by_canon.get(sym_u) or by_canon.get(canon)
+                    if match_id:
+                        upd_fields = {k: v for k, v in r.items() if k != "user_id"}
+                        db.table("user_watchlists").update(upd_fields).eq("id", match_id).execute()
+                    else:
+                        to_insert.append(r)
+                if to_insert:
+                    db.table("user_watchlists").insert(to_insert).execute()
 
             logger.info(f"Background auto-synced {len(sync_payload)} Demat holdings with cost-basis and ISIN to user_watchlists for user {mask_id(user_id)}")
 

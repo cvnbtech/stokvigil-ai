@@ -797,7 +797,7 @@ export default function App() {
               {isDemoMode ? "Demo Mode · Sign In" : portfolio.hasCredentials ? `${portfolio.connectedBroker?.toUpperCase() || "LIVE"}` : "Connect Broker"}
             </button>
             <button
-              onClick={() => { setIsDemoMode(false); auth.setScreen("auth"); auth.setUser(null); auth.setTncAccepted(false); }}
+              onClick={() => { setIsDemoMode(false); auth.doSignOut(); }}
               title={isDemoMode ? "Exit Demo" : "Sign Out"}
               style={{
                 background: "rgba(251,113,133,0.12)", border: "1px solid rgba(251,113,133,0.32)",
@@ -883,7 +883,7 @@ export default function App() {
                 {portfolio.hasCredentials ? (portfolio.connectedBroker?.toUpperCase() || "LIVE") : "Connect"}
               </button>
               <button
-                onClick={() => { auth.setScreen("auth"); auth.setUser(null); auth.setTncAccepted(false); }}
+                onClick={() => { setIsDemoMode(false); auth.doSignOut(); }}
                 title="Sign Out"
                 style={{
                   background: "rgba(251,113,133,0.12)", border: "1px solid rgba(251,113,133,0.3)",
@@ -1228,6 +1228,7 @@ export default function App() {
               setBacktestSymbol(sym);
               setTab("backtest");
             }}
+            getAuthHeaders={auth.getAuthHeaders}
           />
         )}
 
@@ -1265,6 +1266,7 @@ export default function App() {
             orderSent={orderSent}
             isPaperMode={isPaperMode}
             setIsPaperMode={setIsPaperMode}
+            isDemoMode={isDemoMode}
             autoTrailSl={autoTrailSl}
             setAutoTrailSl={setAutoTrailSl}
             connectedBroker={portfolio.connectedBroker}

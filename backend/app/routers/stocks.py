@@ -2,6 +2,7 @@ import asyncio
 import json
 import logging
 import re
+import threading
 import time
 import urllib.parse
 import urllib.request
@@ -11,6 +12,7 @@ from datetime import timezone, timedelta
 from typing import Optional, Dict, Any, List, Tuple, Set
 from fastapi import APIRouter, HTTPException, Depends, Query, Path, WebSocket, WebSocketDisconnect, Request
 from fastapi.responses import StreamingResponse
+import numpy as np
 import requests
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
@@ -270,7 +272,13 @@ def _fetch_single_stock_quote(sym: str) -> Optional[Dict[str, Any]]:
                         meta = res_list[0].get("meta", {})
                         p = meta.get("regularMarketPrice")
                         if p is not None and float(p) > 0:
-                            prev = meta.get("chartPreviousClose") or meta.get("previousClose") or p
+                            quotes = res_list[0].get("indicators", {}).get("quote", [{}])[0]
+                            raw_highs = [float(v) for v in quotes.get("high", []) if v is not None and not (isinstance(v, float) and np.isnan(v))]
+                            raw_lows = [float(v) for v in quotes.get("low", []) if v is not None and not (isinstance(v, float) and np.isnan(v))]
+                            raw_closes = [float(v) for v in quotes.get("close", []) if v is not None and not (isinstance(v, float) and np.isnan(v))]
+
+                            # Use true prior session close (D-1), never range-start chartPreviousClose
+                            prev = meta.get("previousClose") or (raw_closes[-2] if len(raw_closes) >= 2 else meta.get("chartPreviousClose")) or p
                             chg_pct = round(((float(p) - float(prev)) / float(prev)) * 100, 2) if prev else 0.0
                             name = meta.get("shortName") or meta.get("longName") or f"{clean_sym} ({exch})"
                             raw_high = meta.get("regularMarketDayHigh")
@@ -283,10 +291,6 @@ def _fetch_single_stock_quote(sym: str) -> Optional[Dict[str, Any]]:
                             c_prev = float(prev) if prev is not None else float(p)
 
                             # Extract completed prior-day (D-1) bar for static horizontal Camarilla pivots
-                            quotes = res_list[0].get("indicators", {}).get("quote", [{}])[0]
-                            raw_highs = [float(v) for v in quotes.get("high", []) if v is not None and not (isinstance(v, float) and np.isnan(v))]
-                            raw_lows = [float(v) for v in quotes.get("low", []) if v is not None and not (isinstance(v, float) and np.isnan(v))]
-                            raw_closes = [float(v) for v in quotes.get("close", []) if v is not None and not (isinstance(v, float) and np.isnan(v))]
 
                             h_prev = None
                             l_prev = None
@@ -448,7 +452,7 @@ def _fetch_single_stock_quote(sym: str) -> Optional[Dict[str, Any]]:
             if not df.empty:
                 last_row = df.iloc[-1]
                 p = float(last_row["Close"])
-                prev = float(last_row["Open"]) if "Open" in last_row else p
+                prev = float(df.iloc[-2]["Close"]) if len(df) >= 2 else (float(last_row["Open"]) if "Open" in last_row else p)
                 chg_pct = round(((p - prev) / prev) * 100, 2) if prev else 0.0
                 day_high = round(float(last_row["High"]), 2) if "High" in last_row else None
                 day_low = round(float(last_row["Low"]), 2) if "Low" in last_row else None
@@ -821,7 +825,7 @@ def validate_stock(symbol: str = Query(..., min_length=1)):
     }
 
 
-@router.get("/api/stocks/stream")
+@router.get("/api/stocks/stream", dependencies=[Depends(check_rate_limit)])
 async def stream_stock_ticks(
     symbols: Optional[str] = Query(None, description="Comma-separated stock symbols to subscribe to (empty for all)")
 ):
@@ -837,7 +841,7 @@ async def stream_stock_ticks(
     """
     requested_symbols: Set[str] = set()
     if symbols:
-        raw_symbols = [s.strip().upper() for s in symbols.split(",") if s.strip()]
+        raw_symbols = [s.strip().upper() for s in symbols.split(",") if s.strip()][:100]
         requested_symbols = {s for s in raw_symbols if STOCK_SYMBOL_REGEX.match(s)}
 
     try:
@@ -934,12 +938,17 @@ async def websocket_quotes_endpoint(websocket: WebSocket):
     await websocket.accept()
     active_loop = asyncio.get_running_loop()
     sub_id, q = tick_broadcaster.register(set(), loop=active_loop)
+    send_lock = asyncio.Lock()
+
+    async def _safe_send(payload: Dict[str, Any]) -> None:
+        async with send_lock:
+            await websocket.send_text(_fast_dumps(payload))
 
     async def sender():
         try:
             while True:
                 tick_data = await q.get()
-                await websocket.send_text(_fast_dumps({"event": "tick", "data": tick_data}))
+                await _safe_send({"event": "tick", "data": tick_data})
         except (asyncio.CancelledError, Exception):
             pass
 
@@ -950,16 +959,26 @@ async def websocket_quotes_endpoint(websocket: WebSocket):
             text = await websocket.receive_text()
             try:
                 msg = _fast_loads(text)
+                if not isinstance(msg, dict):
+                    continue
                 action = msg.get("action")
                 symbols = msg.get("symbols", [])
                 if action == "ping":
-                    await websocket.send_text(_fast_dumps({"event": "pong", "timestamp": time.time()}))
+                    await _safe_send({"event": "pong", "timestamp": time.time()})
                 elif action == "unsubscribe" and isinstance(symbols, list):
-                    norm = {s.strip().upper() for s in symbols if isinstance(s, str) and s.strip()}
+                    norm = {
+                        s.strip().upper()
+                        for s in symbols[:100]
+                        if isinstance(s, str) and s.strip() and STOCK_SYMBOL_REGEX.match(s.strip().upper())
+                    }
                     if norm:
                         tick_broadcaster.remove_symbols(sub_id, norm)
                 elif action == "subscribe" and isinstance(symbols, list):
-                    norm = {s.strip().upper() for s in symbols if isinstance(s, str) and s.strip()}
+                    norm = {
+                        s.strip().upper()
+                        for s in symbols[:100]
+                        if isinstance(s, str) and s.strip() and STOCK_SYMBOL_REGEX.match(s.strip().upper())
+                    }
                     tick_broadcaster.update_subscription(sub_id, norm)
                     # Send instant snapshot
                     for sym in norm:
@@ -969,7 +988,7 @@ async def websocket_quotes_endpoint(websocket: WebSocket):
                             p = pack.get("current_price")
                             if p and float(p) > 0:
                                 tech_ws = pack.get("technicals") or {}
-                                await websocket.send_text(_fast_dumps({
+                                await _safe_send({
                                     "event": "tick",
                                     "data": {
                                         "symbol": clean_s,
@@ -984,7 +1003,7 @@ async def websocket_quotes_endpoint(websocket: WebSocket):
                                         "is_realtime": bool(pack.get("is_realtime")),
                                         "timestamp": time.time()
                                     }
-                                }))
+                                })
             except Exception as e:
                 logger.debug(f"WebSocket client message parsing note: {e}")
     except WebSocketDisconnect:
@@ -1225,6 +1244,7 @@ async def get_single_stock_analysis(
 
 # Dynamic In-Memory Candle Cache (TTL: 180s for intraday, 14400s for daily/hourly)
 _CANDLE_CACHE: Dict[str, Tuple[float, Dict[str, Any]]] = {}
+_CANDLE_CACHE_LOCK = threading.Lock()
 
 def get_candle_cache_ttl(interval: str) -> float:
     """
@@ -1360,8 +1380,10 @@ def get_stock_candles(
     cache_key = f"{clean_sym}:{interval}:{period}"
     now = time.time()
     ttl = get_candle_cache_ttl(interval)
-    if cache_key in _CANDLE_CACHE:
-        ts, cached_payload = _CANDLE_CACHE[cache_key]
+    with _CANDLE_CACHE_LOCK:
+        cached_item = _CANDLE_CACHE.get(cache_key)
+    if cached_item:
+        ts, cached_payload = cached_item
         if (now - ts) < ttl:
             return cached_payload
 
@@ -1475,9 +1497,10 @@ def get_stock_candles(
             "vwap_lower_2s": vwap_bands_info.get("vwap_lower_2s")
         } if vwap_bands_info.get("vwap") is not None else None
     }
-    if len(_CANDLE_CACHE) > 200:
-        oldest_keys = sorted(_CANDLE_CACHE.keys(), key=lambda k: _CANDLE_CACHE[k][0])[:50]
-        for k in oldest_keys:
-            _CANDLE_CACHE.pop(k, None)
-    _CANDLE_CACHE[cache_key] = (now, payload)
+    with _CANDLE_CACHE_LOCK:
+        if len(_CANDLE_CACHE) > 200:
+            oldest_keys = sorted(_CANDLE_CACHE.keys(), key=lambda k: _CANDLE_CACHE[k][0])[:50]
+            for k in oldest_keys:
+                _CANDLE_CACHE.pop(k, None)
+        _CANDLE_CACHE[cache_key] = (now, payload)
     return payload

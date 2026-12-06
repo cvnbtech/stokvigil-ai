@@ -1,3 +1,4 @@
+import asyncio
 import json
 import logging
 from typing import Dict, Any, Optional, List
@@ -209,10 +210,11 @@ Output ONLY valid JSON matching this exact structure:
 
             for model_name in gemini_models:
                 try:
-                    response = client.models.generate_content(
+                    response = await asyncio.to_thread(
+                        client.models.generate_content,
                         model=model_name,
                         contents=prompt,
-                        config={"response_mime_type": "application/json"}
+                        config={"response_mime_type": "application/json"},
                     )
                     raw_text = getattr(response, "text", None) or ""
                     parsed = _parse_and_validate_ai_response(raw_text, symbol, f"GenerateContent/{model_name}")
@@ -246,9 +248,10 @@ Output ONLY valid JSON matching this exact structure:
                 for model_name in ['gemini-2.0-flash', 'gemini-1.5-flash']:
                     try:
                         model = legacy_genai.GenerativeModel(model_name)
-                        response = model.generate_content(
+                        response = await asyncio.to_thread(
+                            model.generate_content,
                             prompt,
-                            generation_config={"response_mime_type": "application/json"}
+                            generation_config={"response_mime_type": "application/json"},
                         )
                         raw_text = getattr(response, "text", None) or ""
                         parsed = _parse_and_validate_ai_response(raw_text, symbol, f"Legacy/{model_name}")

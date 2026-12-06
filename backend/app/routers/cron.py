@@ -188,7 +188,7 @@ async def _execute_market_scan_body(db: Client) -> Dict[str, Any]:
         logger.error(f"❌ Error in background market scan: {e}", exc_info=True)
         return {
             "status": "error",
-            "error": "Market intelligence scan failed." if settings.ENVIRONMENT == "production" else str(e),
+            "error": "Market intelligence scan failed." if settings.is_production else str(e),
             "timestamp": today_str
         }
 
@@ -260,12 +260,13 @@ async def run_morning_token_reminder(
 
     reminded_users = 0
     synced_users = 0
-
-    app_key = (getattr(settings, "ICICI_MASTER_APP_KEY", "") or "").strip().strip('"').strip("'")
-    secret_key = (getattr(settings, "ICICI_MASTER_SECRET_KEY", "") or "").strip().strip('"').strip("'")
+    from app.brokers.registry import build_broker_creds_payload
 
     for cred in credentials_list:
         uid = cred.get("user_id")
+        broker_id = (cred.get("broker_id") or "icici").lower()
+        adapter = get_broker(broker_id)
+        broker_name = getattr(adapter, "display_name", broker_id.upper())
         token_date = cred.get("token_date")
         if str(token_date) != today_str:
             p_res = db.table("profiles").select("*").eq("id", uid).execute()
@@ -276,7 +277,7 @@ async def run_morning_token_reminder(
                 tg_id = profile.get("telegram_chat_id")
                 tg_on = profile.get("telegram_enabled", False)
 
-                title = "🔔 ICICI Direct Demat Session Expired"
+                title = f"🔔 {broker_name} Demat Session Expired"
                 body = "Market opens in 25 mins! Tap here to authenticate your session for today's surveillance."
 
                 if fcm_tok and fcm_on:
@@ -287,9 +288,9 @@ async def run_morning_token_reminder(
 
                 if tg_id and tg_on:
                     tg_msg = (
-                        "🔔 <b>StokVigil AI: Morning Demat Surveillance Alert</b>\n\n"
-                        "Your ICICI Direct session token has expired for today. Market opens in 25 minutes (09:15 AM IST).\n\n"
-                        "👉 <i>Open the StokVigil app or portal, navigate to ICICI Credentials, and log in to activate today's surveillance.</i>"
+                        f"🔔 <b>StokVigil AI: Morning Demat Surveillance Alert</b>\n\n"
+                        f"Your {broker_name} session token has expired for today. Market opens in 25 minutes (09:15 AM IST).\n\n"
+                        "👉 <i>Open the StokVigil app or portal, navigate to Broker Credentials, and log in to activate today's surveillance.</i>"
                     )
                     await send_telegram_notification(tg_id, tg_msg)
                 
@@ -297,13 +298,11 @@ async def run_morning_token_reminder(
         else:
             try:
                 raw_tok = cred.get("encrypted_session_token")
+                raw_app = cred.get("encrypted_app_key")
                 session_token = (vault.decrypt(raw_tok) if raw_tok else "").strip().strip('"').strip("'")
-                broker_id = cred.get("broker_id") or "icici"
-                adapter = get_broker(broker_id)
-                m_holdings = await asyncio.to_thread(
-                    adapter.fetch_holdings,
-                    {"app_key": app_key, "secret_key": secret_key, "session_token": session_token}
-                )
+                dec_app = (vault.decrypt(raw_app) if raw_app else "").strip()
+                creds_payload = build_broker_creds_payload(broker_id, session_token, dec_app)
+                m_holdings = await asyncio.to_thread(adapter.fetch_holdings, creds_payload)
                 if m_holdings:
                     update_demat_portfolio_cache(uid, m_holdings)
                     _async_sync_demat_to_watchlists(db, uid, m_holdings)
@@ -565,7 +564,7 @@ async def telegram_webhook(
         if not incoming or not hmac.compare_digest(incoming, expected):
             logger.warning("Blocked Telegram webhook: Secret token header mismatch or missing.")
             raise HTTPException(status_code=403, detail="Unauthorized webhook source: Invalid secret token.")
-    elif getattr(settings, "ENVIRONMENT", "") == "production":
+    elif settings.is_production:
         logger.critical("TELEGRAM_WEBHOOK_SECRET is unconfigured in production mode. Rejecting all webhook calls.")
         raise HTTPException(status_code=503, detail="Telegram webhook service is temporarily unconfigured.")
 

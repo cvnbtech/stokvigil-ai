@@ -68,7 +68,11 @@ export default function IciciKeyModal({
   const isAngel = activeTab === "angelone";
   const isZerodha = activeTab === "zerodha";
   const isIciciUrlReady = Boolean(loginUrl && loginUrl.includes("api_key=") && !loginUrl.endsWith("api_key="));
-  const canSubmit = Boolean(sessionTok.trim()) && (!isDhan || Boolean(clientId.trim())) && !keySaving;
+  const canSubmit =
+    Boolean(sessionTok.trim()) &&
+    (!isDhan || Boolean(clientId.trim())) &&
+    (!isAngel || (Boolean(clientId.trim()) && Boolean(apiKey.trim()))) &&
+    !keySaving;
 
   return (
     <div style={{

@@ -340,7 +340,7 @@ export default function AuthScreen({
 
           {/* Multi-broker trust footer */}
           <div style={{ textAlign: "center", fontSize: 10.5, color: C.gray2, fontWeight: 600 }}>
-            Supports <span style={{ color: C.white, fontWeight: 700 }}>ICICI Breeze</span> · Zerodha, Upstox &amp; Dhan coming soon
+            Supports <span style={{ color: C.white, fontWeight: 700 }}>ICICI Breeze · Dhan HQ · Angel One · Zerodha Kite</span>
           </div>
 
         </div>

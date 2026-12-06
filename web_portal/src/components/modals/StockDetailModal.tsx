@@ -9,6 +9,7 @@ interface StockDetailModalProps {
   onClose: () => void;
   onPlaceOrder: (stock: HoldingItem) => void;
   onOpenBacktest?: (symbol: string) => void;
+  getAuthHeaders?: () => Promise<Record<string, string>>;
 }
 
 export default function StockDetailModal({
@@ -16,9 +17,11 @@ export default function StockDetailModal({
   onClose,
   onPlaceOrder,
   onOpenBacktest,
+  getAuthHeaders,
 }: StockDetailModalProps) {
   const [analysisData, setAnalysisData] = useState<any>(null);
   const [isLoadingAnalysis, setIsLoadingAnalysis] = useState<boolean>(false);
+  const [depthHeaders, setDepthHeaders] = useState<Record<string, string> | undefined>(undefined);
 
   const cleanSym = (selectedStock.clean_symbol || selectedStock.symbol).replace(/\.(BO|NS)$/i, "").trim().toUpperCase();
 
@@ -27,7 +30,9 @@ export default function StockDetailModal({
     const fetchAnalysis = async () => {
       setIsLoadingAnalysis(true);
       try {
-        const res = await fetch(`/api/stocks/${cleanSym}/analysis`);
+        const hdrs = getAuthHeaders ? await getAuthHeaders() : undefined;
+        if (isMounted && hdrs) setDepthHeaders(hdrs);
+        const res = await fetch(`/api/stocks/${cleanSym}/analysis`, hdrs ? { headers: hdrs } : undefined);
         if (res.ok) {
           const json = await res.json();
           if (isMounted) setAnalysisData(json);
@@ -365,7 +370,7 @@ export default function StockDetailModal({
 
         {/* L1/L2 Market Depth Ladder */}
         <div style={{ marginBottom: 14 }}>
-          <DepthLadder symbol={cleanSym} exchange={selectedStock.exchange || "NSE"} />
+          <DepthLadder symbol={cleanSym} exchange={selectedStock.exchange || "NSE"} authHeaders={depthHeaders} />
         </div>
 
         {/* Action Buttons */}

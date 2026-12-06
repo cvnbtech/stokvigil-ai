@@ -33,9 +33,17 @@ GLOBAL_INDUSTRY_TO_NIFTY_SECTOR = {
     "Steel": "NIFTY METAL",
     "Energy": "NIFTY ENERGY",
     "Oil & Gas": "NIFTY ENERGY",
+    "Oil & Gas Refining & Marketing": "NIFTY ENERGY",
     "Utilities": "NIFTY ENERGY",
     "Consumer Defensive": "NIFTY FMCG",
     "Consumer Goods": "NIFTY FMCG",
+    "Specialty Chemicals": "NIFTY CHEMICALS",
+    "Chemicals": "NIFTY CHEMICALS",
+    "Tires & Rubber": "NIFTY AUTO",
+    "Auto Components": "NIFTY AUTO",
+    "Airlines": "NIFTY AVIATION",
+    "Aviation": "NIFTY AVIATION",
+    "Paints & Coatings": "NIFTY PAINTS",
 }
 
 # Dynamic Reference Aliases (Deprecated: Sector maps are now 100% dynamic from exchange APIs)
@@ -139,9 +147,9 @@ def get_dynamic_sector_map() -> Dict[str, str]:
             except Exception as err:
                 logger.debug(f"Dynamic sector fetch note for {sec_name}: {err}")
 
-        _DYNAMIC_SECTOR_CACHE = combined_map
-        _DYNAMIC_SECTOR_TS = now
-        if loaded_sectors > 0:
+        if loaded_sectors > 0 and combined_map:
+            _DYNAMIC_SECTOR_CACHE = combined_map
+            _DYNAMIC_SECTOR_TS = now
             logger.info(f"✅ Dynamic sector universe updated from NSE: {len(combined_map)} equities mapped across {loaded_sectors} sectors.")
         return _DYNAMIC_SECTOR_CACHE
 
@@ -440,7 +448,9 @@ def _fetch_yahoo_chart_meta(symbol: str) -> Optional[Tuple[float, float, float]]
                 if results and len(results) > 0:
                     meta = results[0].get("meta", {})
                     curr_p = meta.get("regularMarketPrice")
-                    prev_p = meta.get("chartPreviousClose") or meta.get("previousClose")
+                    closes = (results[0].get("indicators", {}).get("quote", [{}])[0] or {}).get("close", [])
+                    valid_closes = [float(c) for c in closes if c is not None]
+                    prev_p = meta.get("previousClose") or (valid_closes[-2] if len(valid_closes) >= 2 else meta.get("chartPreviousClose"))
                     if curr_p is not None:
                         curr_p = float(curr_p)
                         if prev_p is not None and float(prev_p) > 0:
@@ -577,6 +587,15 @@ def fetch_macro_market_regime() -> Dict[str, Any]:
             if adr_val is not None and adr_val < 0.60:
                 allow_breakout = False
 
+            # 5. Live Brent Crude (BZ=F) intraday commodity shock cue
+            brent_pct = None
+            try:
+                brent_meta = _fetch_yahoo_chart_meta("BZ=F")
+                if brent_meta and brent_meta[2] is not None:
+                    brent_pct = round(float(brent_meta[2]), 2)
+            except Exception:
+                brent_pct = None
+
             result = {
                 "nifty_price": nifty_price,
                 "nifty_change_pct": nifty_change_pct,
@@ -589,7 +608,11 @@ def fetch_macro_market_regime() -> Dict[str, Any]:
                 "advances": breadth.get("advances"),
                 "declines": breadth.get("declines"),
                 "breadth_regime": breadth_regime,
-                "allow_breakout_trades": allow_breakout
+                "allow_breakout_trades": allow_breakout,
+                "global_cues": {
+                    "brent_crude_pct": brent_pct,
+                    "brent_crude_spike": bool(brent_pct is not None and brent_pct >= 2.5),
+                },
             }
 
             # Only cache when we obtain at least one valid index data point
@@ -658,7 +681,11 @@ def fetch_pre_market_war_room_data() -> Dict[str, Any]:
     for t_sym, key in ticker_map.items():
         meta = _fetch_yahoo_chart_meta(t_sym)
         if meta and meta[2] is not None:
-            global_cues[key] = meta[2]
+            if key in ("dxy_index", "us10y_yield"):
+                global_cues[key] = round(float(meta[0]), 2)
+                global_cues[f"{key}_pct"] = meta[2]
+            else:
+                global_cues[key] = meta[2]
         else:
             try:
                 t = yf.Ticker(t_sym)
@@ -668,7 +695,11 @@ def fetch_pre_market_war_room_data() -> Dict[str, Any]:
                     prev = getattr(fast, 'regular_market_previous_close', None)
                     if lp and prev and prev > 0:
                         pct = round(((float(lp) - float(prev)) / float(prev)) * 100, 2)
-                        global_cues[key] = pct
+                        if key in ("dxy_index", "us10y_yield"):
+                            global_cues[key] = round(float(lp), 2)
+                            global_cues[f"{key}_pct"] = pct
+                        else:
+                            global_cues[key] = pct
             except Exception as err:
                 logger.debug(f"Pre-market global cue fetch failed for {t_sym}: {err}")
 
@@ -826,7 +857,7 @@ def check_crude_oil_sector_shock(
         return {"has_shock": False, "penalty_score": 0, "driver": None}
 
     clean_sec = sector_name.upper().replace("NIFTY ", "").replace(" ", "_")
-    is_sensitive = any(s in clean_sec for s in ["PAINT", "OIL", "TYRE", "AVIAT", "CHEM", "ENERGY", "PETRO"])
+    is_sensitive = any(s in clean_sec for s in ["PAINT", "OIL", "TYRE", "TIRE", "AVIAT", "AIRLINE", "CHEM", "ENERGY", "PETRO", "AUTO"])
 
     if is_sensitive and brent_crude_pct >= 2.5:
         return {

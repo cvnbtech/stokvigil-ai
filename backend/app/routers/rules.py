@@ -7,6 +7,8 @@ import hashlib
 import hmac
 import logging
 import secrets
+import threading
+import time
 from datetime import datetime, timezone
 from typing import Any, Dict, Optional
 from uuid import uuid4
@@ -24,6 +26,11 @@ from app.schemas.market import CreateCustomRuleRequest, CustomRuleBacktestReques
 
 logger = logging.getLogger("stokvigil.routers.rules")
 router = APIRouter(tags=["rules"])
+
+_WEBHOOK_REPLAY_CACHE: Dict[str, float] = {}
+_WEBHOOK_REPLAY_LOCK = threading.Lock()
+_WEBHOOK_REPLAY_TTL = 60.0
+_WEBHOOK_REPLAY_MAX_SIZE = 5000
 
 
 def _hash_secret(secret: str) -> str:
@@ -170,9 +177,12 @@ async def receive_tradingview_webhook(
     Enforces constant-time secret verification, CONFIRM vs INSTANT safety gate, and SEBI SL-L compliance.
     """
     try:
-        payload: Dict[str, Any] = await request.json()
+        raw_body: Any = await request.json()
     except Exception:
-        payload = {}
+        raw_body = {}
+    if not isinstance(raw_body, dict):
+        raise HTTPException(status_code=400, detail="Webhook payload must be a JSON object.")
+    payload: Dict[str, Any] = raw_body
 
     provided_secret = (x_webhook_secret or str(payload.get("secret") or "")).strip()
     if not provided_secret:
@@ -192,17 +202,45 @@ async def receive_tradingview_webhook(
         return {"status": "ignored", "reason": "rule_paused", "rule_id": rule_id}
 
     sym = str(payload.get("symbol") or rule.get("symbol") or "").upper().replace(".NS", "").replace(".BO", "").strip()
-    act = str(payload.get("action") or rule.get("action") or "BUY").upper()
-    qty = int(payload.get("quantity") or rule.get("quantity") or 1)
+    if not sym or len(sym) > 25:
+        raise HTTPException(status_code=400, detail="Invalid symbol in webhook payload.")
+    act = str(payload.get("action") or rule.get("action") or "BUY").upper().strip()
+    if act not in ("BUY", "SELL"):
+        raise HTTPException(status_code=400, detail="Webhook action must be BUY or SELL.")
+    try:
+        qty = int(payload.get("quantity") if payload.get("quantity") is not None else (rule.get("quantity") or 1))
+    except (TypeError, ValueError):
+        raise HTTPException(status_code=400, detail="Webhook quantity must be a positive integer.")
+    if qty <= 0 or qty > 100000:
+        raise HTTPException(status_code=400, detail="Webhook quantity must be between 1 and 100000.")
+
     ot = str(payload.get("order_type") or rule.get("order_type") or "LIMIT").upper()
     if ot in ("SL-M", "STOPLOSS_MARKET"):
         raise HTTPException(status_code=400, detail="SEBI COMPLIANCE: SL-M webhook orders rejected.")
+    if ot not in ("MARKET", "LIMIT", "SL-L", "SL", "STOPLOSS", "STOPLOSS_LIMIT"):
+        raise HTTPException(status_code=400, detail="Unsupported order_type in webhook payload.")
 
-    ref_price = float(payload.get("price") or 0.0)
-    if ref_price <= 0:
+    replay_key = f"{rule_id}:{sym}:{act}:{qty}"
+    now_ts = time.time()
+    with _WEBHOOK_REPLAY_LOCK:
+        expired = [k for k, ts in _WEBHOOK_REPLAY_CACHE.items() if (now_ts - ts) >= _WEBHOOK_REPLAY_TTL]
+        for k in expired:
+            _WEBHOOK_REPLAY_CACHE.pop(k, None)
+        if len(_WEBHOOK_REPLAY_CACHE) >= _WEBHOOK_REPLAY_MAX_SIZE:
+            oldest = sorted(_WEBHOOK_REPLAY_CACHE.items(), key=lambda item: item[1])[:1000]
+            for ok, _ in oldest:
+                _WEBHOOK_REPLAY_CACHE.pop(ok, None)
+        if replay_key in _WEBHOOK_REPLAY_CACHE:
+            return {"status": "ignored", "reason": "duplicate_replay_window", "rule_id": rule_id}
+        _WEBHOOK_REPLAY_CACHE[replay_key] = now_ts
+
+    from app.schemas.orders import snap_to_exchange_tick
+    raw_px = float(payload.get("price") or 0.0)
+    if raw_px <= 0:
         from app.market_cache import market_cache
         pack = market_cache.get_stock(sym) or {}
-        ref_price = float(pack.get("current_price") or 0.0)
+        raw_px = float(pack.get("current_price") or 0.0)
+    ref_price = snap_to_exchange_tick(raw_px, dynamic=True) if raw_px > 0 else 0.0
 
     now_iso = datetime.now(timezone.utc).isoformat()
     db.table("user_strategy_rules").update({"last_triggered_at": now_iso, "updated_at": now_iso}).eq("id", rule_id).execute()
@@ -210,7 +248,7 @@ async def receive_tradingview_webhook(
     exec_mode = str(rule.get("execution_mode") or "CONFIRM").upper()
     user_id = str(rule["user_id"])
 
-    # Log signal event cleanly in stok_alerts
+    # Log signal event cleanly in stok_alerts matching Postgres schema
     try:
         db.table("stok_alerts").insert({
             "user_id": user_id,
@@ -218,8 +256,8 @@ async def receive_tradingview_webhook(
             "alert_title": f"Webhook Signal: {rule.get('name')} ({act} {sym})",
             "catalyst_type": "CUSTOM_RULE_WEBHOOK",
             "impact_score": 85,
-            "ai_summary": f"Triggered {rule.get('name')} via TradingView webhook ({exec_mode}).",
-            "metrics_snapshot": {"price": ref_price, "action": act, "quantity": qty, "rule_id": rule_id},
+            "factual_reasons": [f"Triggered {rule.get('name')} via TradingView webhook ({exec_mode})."],
+            "metrics_snapshot": {"price": ref_price, "action": act, "quantity": qty, "rule_id": rule_id, "action_bias": "BUY_WATCH" if act == "BUY" else "SELL_WATCH"},
         }).execute()
     except Exception:
         pass
@@ -235,9 +273,20 @@ async def receive_tradingview_webhook(
             "execution_mode": exec_mode,
         }
 
-    # Automated instant Paper Sandbox fill respecting 0.05/0.01 rounding
+    # Automated instant Paper Sandbox fill respecting 0.05/0.01 rounding & risk caps
     if ref_price <= 0:
         return {"status": "staged_for_confirmation", "reason": "missing_reference_price", "rule_id": rule_id}
+
+    from app.engine.oms_trailing_engine import _check_daily_loss_cap, compute_portfolio_heat
+    if not _check_daily_loss_cap(db, user_id):
+        raise HTTPException(status_code=403, detail="Configured max_daily_loss_inr limit breached for today.")
+    heat_check = compute_portfolio_heat(
+        db=db,
+        user_id=user_id,
+        candidate_order={"symbol": sym, "action": act, "quantity": qty, "entry_price": ref_price},
+    )
+    if heat_check.get("breached"):
+        raise HTTPException(status_code=403, detail="Order blocked by Portfolio Heat Cap.")
 
     paper_res = execute_paper_order(
         db=db,

@@ -254,12 +254,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final displayHoldings = _isPaperMode ? paperHoldings : _holdings;
     final isPositive = displayPnl >= 0;
 
-    final heatPctRaw = _paperPortfolio?['portfolio_heat']?['heat_pct'];
-    final safeCount = displayHoldings.where((h) => h.pnlPercent >= -3.5).length;
-    final safetyPct = (_isPaperMode && heatPctRaw is num)
-        ? (100 - heatPctRaw.round()).clamp(0, 100)
-        : (displayHoldings.isNotEmpty ? ((safeCount / displayHoldings.length) * 100).round() : 100);
-
     return Scaffold(
       backgroundColor: Colors.transparent,
       body: SafeArea(
@@ -403,9 +397,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
               ),
               const SizedBox(height: 12),
 
-              // Compact Frosted Status Ribbon: User + Portfolio Safety + FII/DII Net
+              // Compact Frosted Status Ribbon: User + Institutional Flow
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
                   Expanded(
                     child: Column(
@@ -430,25 +425,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
                               fontWeight: FontWeight.w700,
                             ),
                           ),
-                      ],
-                    ),
-                  ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                    decoration: BoxDecoration(
-                      color: const Color(0x18FFF8EE),
-                      borderRadius: BorderRadius.circular(999),
-                      border: Border.all(color: AppTheme.cardBorder),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        PortfolioSafetyRing(percent: safetyPct, size: 26),
-                        const SizedBox(width: 6),
-                        Text(
-                          "Safety $safetyPct%",
-                          style: const TextStyle(color: AppTheme.textPrimary, fontSize: 11, fontWeight: FontWeight.w800),
-                        ),
                       ],
                     ),
                   ),
@@ -837,7 +813,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 )
               else if (displayHoldings.isEmpty)
                 SliverPadding(
-                  padding: EdgeInsets.fromLTRB(20, 0, 20, 114 + MediaQuery.paddingOf(context).bottom),
+                  padding: EdgeInsets.fromLTRB(20, 0, 20, 90 + MediaQuery.paddingOf(context).bottom),
                   sliver: SliverToBoxAdapter(
                     child: GlassCard(
                                   child: Column(
@@ -913,7 +889,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 )
               else
                 SliverPadding(
-                  padding: EdgeInsets.fromLTRB(20, 0, 20, 114 + MediaQuery.paddingOf(context).bottom),
+                  padding: EdgeInsets.fromLTRB(20, 0, 20, 90 + MediaQuery.paddingOf(context).bottom),
                   sliver: SliverList.builder(
                     itemCount: displayHoldings.length,
                     itemBuilder: (context, index) {
@@ -1093,18 +1069,10 @@ class PortfolioSparklinePainter extends CustomPainter {
         }
       }
     } else {
-      // Flat neutral directional fallback when intraday ticks are awaiting stream
-      final startY = isPositive ? size.height * 0.78 : size.height * 0.25;
-      final endY = isPositive ? size.height * 0.16 : size.height * 0.84;
-      path.moveTo(0, startY);
-      path.cubicTo(
-        size.width * 0.35,
-        isPositive ? size.height * 0.65 : size.height * 0.35,
-        size.width * 0.68,
-        isPositive ? size.height * 0.28 : size.height * 0.72,
-        size.width,
-        endY,
-      );
+      // Flat neutral baseline when intraday ticks are awaiting stream (never fabricate fake price trends)
+      final flatY = size.height * 0.5;
+      path.moveTo(0, flatY);
+      path.lineTo(size.width, flatY);
     }
 
     // Gradient fill below curve

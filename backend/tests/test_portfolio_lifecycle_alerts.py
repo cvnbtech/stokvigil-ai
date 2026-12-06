@@ -256,12 +256,12 @@ class TestPortfolioLifecycleAlerts(unittest.TestCase):
         Ensures distinct, high-impact institutional headers render for each lifecycle state.
         """
         test_cases = [
-            ("ACCUMULATE_WATCH", "INSTITUTIONAL ACCUMULATION & PYRAMID"),
-            ("DEFENSIVE_TRIM_ALERT", "DEFENSIVE PROFIT PROTECTION WARNING"),
-            ("CAPITAL_PRESERVATION_EXIT", "CAPITAL PRESERVATION EXIT TRIGGER"),
-            ("TRAILING_SL_ALERT", "TRAILING STOP-LOSS TRIGGER"),
-            ("TARGET_1_TRAIL_ALERT", "TACTICAL TARGET 1 HIT"),
-            ("HOLD_STEADY", "POSITION HEALTHY & STEADY"),
+            ("ACCUMULATE_WATCH", "STRONG BUY INTEREST: INSTITUTIONS ADDING"),
+            ("DEFENSIVE_TRIM_ALERT", "PROFIT PROTECTION: CONSIDER TRIMMING"),
+            ("CAPITAL_PRESERVATION_EXIT", "EXIT ALERT: PROTECT YOUR CAPITAL"),
+            ("TRAILING_SL_ALERT", "TRAILING STOP-LOSS TRIGGERED"),
+            ("TARGET_1_TRAIL_ALERT", "TARGET 1 HIT: LOCK IN PROFITS"),
+            ("HOLD_STEADY", "POSITION UPDATE: HOLDING STEADY"),
         ]
 
         demat_pos = {
@@ -285,7 +285,7 @@ class TestPortfolioLifecycleAlerts(unittest.TestCase):
             )
             self.assertIn(expected_badge_text, msg)
             self.assertIn("HDFCBANK", msg)
-            self.assertIn("ICICI Direct Demat Snapshot", msg)
+            self.assertIn("Your Demat Holding", msg)
 
     def test_alert_limiter_tier1_bypass_for_portfolio_exits(self):
         """

@@ -39,11 +39,15 @@ class OmsTriggerIndex:
         status = str(order.get("status") or "").upper()
         otype = str(order.get("order_type") or "").upper()
         is_trail = bool(order.get("auto_trail_sl", False))
-        is_paper_trigger = bool(order.get("is_paper", False)) and otype == "SL-L" and status == "TRIGGER_PENDING"
-        is_live_trail = (not bool(order.get("is_paper", False))) and is_trail and otype == "SL-L" and status in ("OPEN", "TRIGGER_PENDING")
+        is_paper = bool(order.get("is_paper", False))
+        is_paper_trigger = is_paper and (
+            (otype == "SL-L" and status == "TRIGGER_PENDING")
+            or (otype == "LIMIT" and status == "OPEN")
+        )
+        is_trail_candidate = is_trail and otype == "SL-L" and status in ("OPEN", "TRIGGER_PENDING")
 
         with self._lock:
-            if not (is_paper_trigger or is_live_trail):
+            if not (is_paper_trigger or is_trail_candidate):
                 sym_map = self._orders_by_symbol.get(sym)
                 if sym_map:
                     sym_map.pop(oid, None)
@@ -76,7 +80,7 @@ class OmsTriggerIndex:
                     "auto_trail_sl, oco_partner_order_id"
                 )
                 .in_("status", ["OPEN", "TRIGGER_PENDING"])
-                .eq("order_type", "SL-L")
+                .in_("order_type", ["SL-L", "LIMIT"])
                 .limit(500)
                 .execute()
             )
@@ -92,7 +96,14 @@ class OmsTriggerIndex:
             oid = str(r.get("id") or "").strip()
             if not sym or not oid:
                 continue
-            if r.get("is_paper") or r.get("auto_trail_sl"):
+            otype = str(r.get("order_type") or "").upper()
+            st = str(r.get("status") or "").upper()
+            is_paper_active = bool(r.get("is_paper")) and (
+                (otype == "SL-L" and st == "TRIGGER_PENDING")
+                or (otype == "LIMIT" and st == "OPEN")
+            )
+            is_trail_active = bool(r.get("auto_trail_sl")) and otype == "SL-L"
+            if is_paper_active or is_trail_active:
                 new_map[sym][oid] = dict(r)
                 count += 1
 
@@ -134,16 +145,22 @@ class OmsTriggerIndex:
             trig = float(o.get("trigger_price") or 0.0)
             limit_px = float(o.get("price") or 0.0)
             act = str(o.get("action") or "SELL").upper()
-            if trig <= 0:
-                continue
+            otype = str(o.get("order_type") or "SL-L").upper()
+            st = str(o.get("status") or "").upper()
 
-            if o.get("is_paper") and o.get("status") == "TRIGGER_PENDING":
-                if act == "SELL" and ltp <= trig and (limit_px <= 0 or ltp >= limit_px):
-                    need_paper = True
-                elif act == "BUY" and ltp >= trig and (limit_px <= 0 or ltp <= limit_px):
-                    need_paper = True
+            if o.get("is_paper"):
+                if otype == "SL-L" and st == "TRIGGER_PENDING" and trig > 0:
+                    if act == "SELL" and ltp <= trig and (limit_px <= 0 or ltp >= limit_px):
+                        need_paper = True
+                    elif act == "BUY" and ltp >= trig and (limit_px <= 0 or ltp <= limit_px):
+                        need_paper = True
+                elif otype == "LIMIT" and st == "OPEN" and limit_px > 0:
+                    if act == "SELL" and ltp >= limit_px:
+                        need_paper = True
+                    elif act == "BUY" and ltp <= limit_px:
+                        need_paper = True
 
-            if (not o.get("is_paper")) and o.get("auto_trail_sl") and atr > 0:
+            if o.get("auto_trail_sl") and otype == "SL-L" and atr > 0 and trig > 0:
                 last_t = self._cooldowns.get(f"trail:{o.get('id')}", 0.0)
                 if (now - last_t) >= 30.0 and compute_ratcheted_sl_l(ltp, trig, atr, action=act) is not None:
                     self._cooldowns[f"trail:{o.get('id')}"] = now

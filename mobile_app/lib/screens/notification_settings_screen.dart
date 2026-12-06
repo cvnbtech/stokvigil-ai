@@ -1001,7 +1001,7 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
                                 ),
                                 SizedBox(height: 2),
                                 Text(
-                                  "Instant catalyst & order alerts",
+                                  "Instant stock & order alerts",
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(color: AppTheme.textSecondary, fontSize: 10.5),
                                 ),
@@ -1025,44 +1025,6 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
                     ),
                   ],
                 ),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: _telegramChatIdController,
-                        style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w700),
-                        decoration: InputDecoration(
-                          hintText: "Telegram Chat ID (e.g. 123456789)",
-                          hintStyle: TextStyle(color: Colors.white.withOpacity(0.35), fontSize: 11.5),
-                          filled: true,
-                          fillColor: const Color(0xFF161311),
-                          isDense: true,
-                          contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(10),
-                            borderSide: BorderSide(color: Colors.white.withOpacity(0.12)),
-                          ),
-                          focusedBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(10),
-                            borderSide: const BorderSide(color: AppTheme.cyan),
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppTheme.cyan,
-                        foregroundColor: Colors.black,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                      ),
-                      onPressed: _isSaving ? null : _saveSettingsSilently,
-                      child: const Text("Save ID", style: TextStyle(fontWeight: FontWeight.w900, fontSize: 11.5)),
-                    ),
-                  ],
-                ),
                 const SizedBox(height: 16),
                 const Divider(color: AppTheme.cardBorder),
                 const SizedBox(height: 8),
@@ -1075,7 +1037,7 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
                   children: [
                     _buildSensitivityButton('HIGH', '🔥 High Impact'),
                     _buildSensitivityButton('ALL', '⚡ All Signals'),
-                    _buildSensitivityButton('FII', '📊 FII / Institutional'),
+                    _buildSensitivityButton('FII', '📊 Big Institutions'),
                   ],
                 ),
                 const SizedBox(height: 14),
@@ -1467,7 +1429,7 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
               ),
             ),
           ),
-          SizedBox(height: 110 + MediaQuery.paddingOf(context).bottom),
+          SizedBox(height: 84 + MediaQuery.paddingOf(context).bottom),
         ],
       ),
     );

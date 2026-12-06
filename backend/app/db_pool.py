@@ -297,10 +297,35 @@ async def try_postgres_advisory_lock(lock_id: int = 987654321) -> AsyncGenerator
 
     conn = None
     lock_acquired = False
+    used_lease_table = False
+    lease_owner = uuid.uuid4().hex
+    is_pgbouncer_txn = ":6543" in str(settings.DATABASE_URL or "")
     try:
         conn = await pool.acquire(timeout=5.0)
-        result = await conn.fetchval("SELECT pg_try_advisory_lock($1)", lock_id)
-        lock_acquired = bool(result)
+        if is_pgbouncer_txn:
+            try:
+                # PgBouncer transaction-pooling mode (port 6543) cannot safely hold session advisory locks;
+                # use an atomic TTL lease in public.cron_locks when available.
+                row = await conn.fetchrow(
+                    """
+                    INSERT INTO public.cron_locks (lock_id, owner_id, expires_at)
+                    VALUES ($1, $2, NOW() + INTERVAL '5 minutes')
+                    ON CONFLICT (lock_id) DO UPDATE
+                    SET owner_id = EXCLUDED.owner_id, expires_at = EXCLUDED.expires_at
+                    WHERE public.cron_locks.expires_at < NOW()
+                    RETURNING owner_id
+                    """,
+                    int(lock_id),
+                    lease_owner,
+                )
+                used_lease_table = True
+                lock_acquired = bool(row and row.get("owner_id") == lease_owner)
+            except Exception:
+                used_lease_table = False
+
+        if not used_lease_table:
+            result = await conn.fetchval("SELECT pg_try_advisory_lock($1)", lock_id)
+            lock_acquired = bool(result)
         yield lock_acquired
     except Exception as e:
         logger.warning(f"Error acquiring PostgreSQL advisory lock {lock_id}: {e}")
@@ -309,7 +334,14 @@ async def try_postgres_advisory_lock(lock_id: int = 987654321) -> AsyncGenerator
         if conn is not None:
             if lock_acquired:
                 try:
-                    await conn.fetchval("SELECT pg_advisory_unlock($1)", lock_id)
+                    if used_lease_table:
+                        await conn.execute(
+                            "DELETE FROM public.cron_locks WHERE lock_id = $1 AND owner_id = $2",
+                            int(lock_id),
+                            lease_owner,
+                        )
+                    else:
+                        await conn.fetchval("SELECT pg_advisory_unlock($1)", lock_id)
                 except Exception as e:
                     logger.debug(f"Error releasing PostgreSQL advisory lock {lock_id}: {e}")
             try:

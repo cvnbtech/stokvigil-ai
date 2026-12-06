@@ -29,6 +29,7 @@ interface TradeOrderModalProps {
   orderSent: boolean;
   isPaperMode?: boolean;
   setIsPaperMode?: (p: boolean) => void;
+  isDemoMode?: boolean;
   autoTrailSl?: boolean;
   setAutoTrailSl?: (a: boolean) => void;
   connectedBroker?: string;
@@ -53,6 +54,7 @@ export default function TradeOrderModal({
   orderSent,
   isPaperMode = false,
   setIsPaperMode,
+  isDemoMode = false,
   autoTrailSl = false,
   setAutoTrailSl,
   connectedBroker = "icici",
@@ -104,12 +106,26 @@ export default function TradeOrderModal({
               borderRadius: 16, padding: 16, textAlign: "center",
             }}>
               <div style={{ fontSize: 28, marginBottom: 6 }}>🎉</div>
-              <div style={{ fontSize: 14, fontWeight: 900, color: C.emerald }}>Order Executed via {brokerLabel}!</div>
-              <div style={{ fontSize: 11, color: C.gray1, marginTop: 4, lineHeight: 1.5 }}>
-                Placed <b>{tradeData.type}</b> order for <b>{orderQty} shares</b> of {tradeData.symbol} at <b>{(orderType === "LIMIT" && limitPrice ? parseFloat(limitPrice) || tradeData.price : tradeData.price) > 0 ? `₹${(orderType === "LIMIT" && limitPrice ? parseFloat(limitPrice) || tradeData.price : tradeData.price).toFixed(2)}` : "--"}</b> (Total: {(orderType === "LIMIT" && limitPrice ? parseFloat(limitPrice) || tradeData.price : tradeData.price) > 0 ? `₹${(orderQty * (orderType === "LIMIT" && limitPrice ? parseFloat(limitPrice) || tradeData.price : tradeData.price)).toLocaleString()}` : "--"}).
+              <div style={{ fontSize: 14, fontWeight: 900, color: C.emerald }}>
+                {isDemoMode ? "Demo Practice Preview Simulated" : `Order Executed via ${brokerLabel}!`}
               </div>
-              <div style={{ fontSize: 10, color: C.cyan, fontWeight: 700, marginTop: 8 }}>
-                📱 Execution Receipt sent to @StokVigilAi_bot on Telegram
+              <div style={{ fontSize: 11, color: C.gray1, marginTop: 4, lineHeight: 1.5 }}>
+                {(() => {
+                  const recPx =
+                    (orderType === "LIMIT" || orderType === "SL-L") && limitPrice
+                      ? parseFloat(limitPrice) || tradeData.price
+                      : tradeData.price;
+                  return (
+                    <>
+                      Placed <b>{tradeData.type}</b> ({orderType}) order for <b>{orderQty} shares</b> of {tradeData.symbol} at <b>{recPx > 0 ? `₹${recPx.toFixed(2)}` : "--"}</b> (Total: {recPx > 0 ? `₹${(orderQty * recPx).toLocaleString()}` : "--"}).
+                    </>
+                  );
+                })()}
+              </div>
+              <div style={{ fontSize: 10, color: isDemoMode ? C.gold : C.cyan, fontWeight: 700, marginTop: 8 }}>
+                {isDemoMode
+                  ? "ℹ️ Sign-Up required for live broker/paper persistence & Telegram receipts"
+                  : "📱 Order status persisted in OMS Ledger"}
               </div>
             </div>
             <Btn variant="primary" onClick={onClose}>
@@ -459,7 +475,17 @@ export default function TradeOrderModal({
                 )
               );
               const isInvalidLimit = orderType === "LIMIT" && (!limitPrice || parseFloat(limitPrice) <= 0);
-              const isBtnDisabled = orderSending || isInvalidLimit || isCircuitBlocked;
+              const parsedSllTrig = parseFloat(stopLossPriceInput);
+              const parsedSllLimit = parseFloat(limitPrice);
+              const isInvalidSll =
+                orderType === "SL-L" &&
+                (
+                  !(parsedSllTrig > 0) ||
+                  !(parsedSllLimit > 0) ||
+                  (tradeData.type === "SELL" && parsedSllTrig < parsedSllLimit) ||
+                  (tradeData.type === "BUY" && parsedSllTrig > parsedSllLimit)
+                );
+              const isBtnDisabled = orderSending || isInvalidLimit || isInvalidSll || isCircuitBlocked;
 
               return (
                 <Btn
@@ -471,6 +497,10 @@ export default function TradeOrderModal({
                     ? `⚠️ ${tradeData.circuitLockType?.replace("_", " ")} Active (Order Blocked)`
                     : isInvalidLimit
                     ? "⚠️ Enter a Valid Limit Price"
+                    : isInvalidSll
+                    ? (tradeData.type === "SELL"
+                        ? "⚠️ SELL SL-L requires Trigger ≥ Limit Price"
+                        : "⚠️ BUY SL-L requires Trigger ≤ Limit Price")
                     : orderSending
                     ? (isPaperMode ? "🧪 Simulating Paper Fill…" : "⚡ Sending Order to Broker…")
                     : (isPaperMode ? "🧪 Execute Paper Sandbox Order →" : "⚡ Confirm & Send Live Order →")}

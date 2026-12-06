@@ -1,6 +1,8 @@
 from abc import ABC, abstractmethod
 from typing import Dict, Any, List, Optional
-from datetime import date
+from datetime import datetime, timezone, timedelta
+
+_IST = timezone(timedelta(hours=5, minutes=30))
 
 
 class BaseBrokerAdapter(ABC):
@@ -65,9 +67,9 @@ class BaseBrokerAdapter(ABC):
 
     def validate_session(self, token_date: str) -> bool:
         """
-        Validates if the session token is active for today per SEBI daily expiration rules.
+        Validates if the session token is active for today per SEBI daily expiration rules (IST date).
         """
-        return str(token_date).strip() == str(date.today())
+        return str(token_date).strip() == str(datetime.now(_IST).date())
 
     def start_ticker_stream(
         self,
@@ -93,7 +95,7 @@ class BaseBrokerAdapter(ABC):
         """
         pass
 
-    def get_order_status(self, decrypted_creds: Dict[str, str], broker_order_id: str) -> Dict[str, Any]:
+    def get_order_status(self, decrypted_creds: Dict[str, str], broker_order_id: str, exchange_code: str = "NSE") -> Dict[str, Any]:
         """Fetches status for a specific broker order ID."""
         return {"status": "unsupported", "broker_order_id": broker_order_id}
 
@@ -110,7 +112,7 @@ class BaseBrokerAdapter(ABC):
         """Modifies an open/pending broker order (limit/trigger/quantity). SL-M strictly banned."""
         return {"status": "error", "message": f"Order modification not supported on {self.display_name}."}
 
-    def cancel_order(self, decrypted_creds: Dict[str, str], broker_order_id: str) -> Dict[str, Any]:
+    def cancel_order(self, decrypted_creds: Dict[str, str], broker_order_id: str, exchange_code: str = "NSE") -> Dict[str, Any]:
         """Cancels an open/pending broker order."""
         return {"status": "error", "message": f"Order cancellation not supported on {self.display_name}."}
 

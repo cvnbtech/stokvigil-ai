@@ -203,17 +203,13 @@ def verify_single_alert(alert: Dict[str, Any], candles_df: Optional[pd.DataFrame
             "verified_by": "PENDING_MARKET_INGESTION"
         }
 
-    # Slice candles occurring at or after alert creation
+    # Slice candles occurring strictly at or after alert creation (zero lookback bias)
     try:
-        # Match timezone with candles
         if alert_dt.tzinfo is None:
             alert_dt = alert_dt.replace(tzinfo=timezone.utc)
         post_alert_df = candles_df[candles_df.index >= alert_dt]
-        if post_alert_df.empty:
-            # Fallback to last available trading days if alert was created very recently
-            post_alert_df = candles_df.iloc[-5:] if len(candles_df) >= 5 else candles_df
     except Exception:
-        post_alert_df = candles_df
+        post_alert_df = pd.DataFrame()
 
     if post_alert_df.empty:
         return {
@@ -453,6 +449,13 @@ def verify_single_alert(alert: Dict[str, Any], candles_df: Optional[pd.DataFrame
 
     # If neither target nor SL was breached yet, signal remains genuinely OPEN_MONITORING
 
+    signed_realized_r = None
+    if realized_r is not None:
+        if outcome == "STOP_LOSS_DEFENDED":
+            signed_realized_r = round(-abs(float(realized_r)), 2)
+        else:
+            signed_realized_r = round(float(realized_r), 2)
+
     return {
         "id": alert.get("id"),
         "symbol": alert.get("symbol"),
@@ -471,6 +474,7 @@ def verify_single_alert(alert: Dict[str, Any], candles_df: Optional[pd.DataFrame
         "verified_by": "REAL_CANDLE_VERIFICATION",
         "exit_price": exit_price,
         "realized_r": realized_r,
+        "signed_realized_r": signed_realized_r,
         "slippage_drag_pct": slippage_drag_pct,
         "gap_slippage_detected": gap_slippage_detected
     }
@@ -504,10 +508,27 @@ def batch_verify_alerts(raw_alerts: List[Dict[str, Any]], preloaded_candles: Opt
 
     needed_symbols = [s for s in unique_symbols if s not in symbol_candle_map]
 
-    # 2. Parallel fetch for unique symbols (up to 5 concurrent workers)
+    # 2. Parallel fetch for unique symbols (prefer 15m intraday candles when all alerts for symbol are <= 55 days old)
+    now_utc = datetime.now(timezone.utc)
+    sym_needs_daily: Dict[str, bool] = {}
+    for a in raw_alerts:
+        sym_k = str(a.get("symbol", "")).strip().upper()
+        if not sym_k:
+            continue
+        adt = parse_iso_datetime(a.get("created_at"))
+        is_old = bool(adt is not None and (now_utc - adt).days > 55)
+        sym_needs_daily[sym_k] = sym_needs_daily.get(sym_k, False) or is_old
+
+    def _fetch_best_candles(sym: str) -> pd.DataFrame:
+        if not sym_needs_daily.get(sym, False):
+            df_15m = fetch_verification_candles(sym, interval="15m", period="60d")
+            if df_15m is not None and not df_15m.empty:
+                return df_15m
+        return fetch_verification_candles(sym, interval="1d", period="3mo")
+
     if needed_symbols and os.environ.get("ENVIRONMENT") != "test":
         with concurrent.futures.ThreadPoolExecutor(max_workers=min(5, len(needed_symbols))) as executor:
-            future_to_sym = {executor.submit(fetch_verification_candles, sym): sym for sym in needed_symbols}
+            future_to_sym = {executor.submit(_fetch_best_candles, sym): sym for sym in needed_symbols}
             for future in concurrent.futures.as_completed(future_to_sym):
                 sym = future_to_sym[future]
                 try:
@@ -571,7 +592,12 @@ def batch_verify_alerts(raw_alerts: List[Dict[str, Any]], preloaded_candles: Opt
         win_rate = 0.0
 
     avg_rr = f"1:{round(rr_sum / max(1, total_evaluated), 1)}" if total_evaluated > 0 else "-"
-    profit_factor = round(gross_profits / max(1.0, gross_losses), 2) if gross_profits > 0 else 1.0
+    if gross_profits > 0:
+        profit_factor = round(gross_profits / max(1.0, gross_losses), 2)
+    elif gross_losses > 0:
+        profit_factor = 0.0
+    else:
+        profit_factor = 1.0
 
     if hold_count > 0:
         avg_hours = total_hold_hours / hold_count

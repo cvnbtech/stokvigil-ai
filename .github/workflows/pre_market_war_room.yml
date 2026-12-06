@@ -6,6 +6,9 @@ on:
     - cron: '30 3 * * 1-5'
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   run-pre-market-war-room:
     name: Pre-Market Macro Intelligence Briefing
@@ -32,17 +35,13 @@ jobs:
           fi
 
           TARGET_URL="${BACKEND_URL}/api/cron/pre-market-briefing"
-          echo "📊 Triggering 09:00 AM Pre-Market Briefing to: ${TARGET_URL}"
+          echo "📊 Triggering 09:00 AM Pre-Market Briefing (/api/cron/pre-market-briefing)"
 
-          RESPONSE=$(curl -s -w "\n%{http_code}" -X POST "$TARGET_URL" \
+          HTTP_STATUS=$(curl -s -o /dev/null -w "%{http_code}" -X POST "$TARGET_URL" \
             -H "Content-Type: application/json" \
             -H "X-Cron-Secret: $CRON_SECRET")
 
-          HTTP_STATUS=$(echo "$RESPONSE" | tail -n1)
-          BODY=$(echo "$RESPONSE" | sed '$d')
-
           echo "📡 HTTP Status: $HTTP_STATUS"
-          echo "📄 Response: $BODY"
 
           if [ "$HTTP_STATUS" -ne 200 ]; then
             echo "❌ Pre-market briefing trigger failed with HTTP status: $HTTP_STATUS"

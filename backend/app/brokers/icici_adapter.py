@@ -64,8 +64,9 @@ class IciciBrokerAdapter(BaseBrokerAdapter):
         except Exception as e:
             err_str = str(e).lower()
             if "not-null" in err_str or "violates not-null" in err_str:
+                from app.auth import mask_id
                 logger.warning(
-                    f"Legacy NOT NULL constraint detected on user_credentials for user {user_id}. "
+                    f"Legacy NOT NULL constraint detected on user_credentials for user {mask_id(user_id)}. "
                     "Populating encrypted master keys for backward compatibility until migration 20260919 is run."
                 )
                 app_key = str(settings.ICICI_MASTER_APP_KEY or "").strip()
@@ -74,7 +75,8 @@ class IciciBrokerAdapter(BaseBrokerAdapter):
                 payload["encrypted_secret_key"] = vault.encrypt(secret_key)
                 db.table("user_credentials").upsert(payload, on_conflict="user_id").execute()
             else:
-                logger.error(f"Error upserting credentials for user {user_id}: {e}")
+                from app.auth import mask_id
+                logger.error(f"Error upserting credentials for user {mask_id(user_id)}: {e}")
                 db.table("user_credentials").update(payload).eq("user_id", user_id).execute()
 
         return {
@@ -101,6 +103,10 @@ class IciciBrokerAdapter(BaseBrokerAdapter):
         decrypted_creds: Dict[str, str],
         order_params: Dict[str, Any]
     ) -> Dict[str, Any]:
+        req_ot = str(order_params.get("order_type", "limit")).upper()
+        if req_ot in ["SL-M", "STOPLOSS_MARKET", "STOP_LOSS_MARKET"]:
+            raise ValueError("SEBI COMPLIANCE VIOLATION: Stop-Loss Market (SL-M) orders are prohibited. Use SL-L.")
+
         app_key = (settings.ICICI_MASTER_APP_KEY or decrypted_creds.get("app_key") or "").strip().strip('"').strip("'")
         secret_key = (settings.ICICI_MASTER_SECRET_KEY or decrypted_creds.get("secret_key") or "").strip().strip('"').strip("'")
         session_token = (decrypted_creds.get("session_token") or "").strip().strip('"').strip("'")
@@ -109,18 +115,28 @@ class IciciBrokerAdapter(BaseBrokerAdapter):
         breeze = BreezeConnect(api_key=app_key)
         breeze.generate_session(api_secret=secret_key, session_token=session_token)
 
-        order_res = breeze.place_order(
-            stock_code=order_params["stock_code"],
-            exchange_code=order_params["exchange_code"],
-            product=order_params["product"],
-            action=order_params["action"],
-            order_type=order_params["order_type"],
-            stoploss=str(order_params.get("stoploss", "0")),
-            quantity=str(order_params["quantity"]),
-            price=str(order_params.get("price", "0")),
-            validity=order_params.get("validity", "day")
-        )
+        place_kwargs: Dict[str, Any] = {
+            "stock_code": order_params["stock_code"],
+            "exchange_code": order_params["exchange_code"],
+            "product": order_params["product"],
+            "action": order_params["action"],
+            "order_type": order_params["order_type"],
+            "stoploss": str(order_params.get("stoploss", "0")),
+            "quantity": str(order_params["quantity"]),
+            "price": str(order_params.get("price", "0")),
+            "validity": order_params.get("validity", "day"),
+        }
+        if order_params.get("expiry"):
+            place_kwargs["expiry_date"] = str(order_params["expiry"])
+        if order_params.get("strike"):
+            place_kwargs["strike_price"] = str(order_params["strike"])
+        if order_params.get("option_type"):
+            opt_u = str(order_params["option_type"]).upper()
+            place_kwargs["right"] = "call" if opt_u == "CE" else ("put" if opt_u == "PE" else opt_u.lower())
+            if str(order_params.get("product", "")).lower() in ("cash", "margin"):
+                place_kwargs["product"] = "options"
 
+        order_res = breeze.place_order(**place_kwargs)
         return order_res
 
     def start_ticker_stream(
@@ -229,12 +245,12 @@ class IciciBrokerAdapter(BaseBrokerAdapter):
         breeze.generate_session(api_secret=secret_key, session_token=session_token)
         return breeze
 
-    def get_order_status(self, decrypted_creds: Dict[str, str], broker_order_id: str) -> Dict[str, Any]:
+    def get_order_status(self, decrypted_creds: Dict[str, str], broker_order_id: str, exchange_code: str = "NSE") -> Dict[str, Any]:
         try:
             breeze = self._init_breeze(decrypted_creds)
             if not breeze:
                 return {"status": "error", "message": "Missing ICICI credentials."}
-            res = breeze.get_order_detail(exchange_code="NSE", order_id=broker_order_id)
+            res = breeze.get_order_detail(exchange_code=exchange_code, order_id=broker_order_id)
             return {"status": "success", "broker": self.broker_id, "raw_response": res}
         except Exception as e:
             return {"status": "error", "broker": self.broker_id, "message": str(e)}
@@ -245,9 +261,22 @@ class IciciBrokerAdapter(BaseBrokerAdapter):
             if not breeze:
                 return []
             today_iso = date.today().strftime("%Y-%m-%dT00:00:00.000Z")
-            res = breeze.get_order_list(exchange_code="NSE", from_date=today_iso, to_date=today_iso)
-            rows = res.get("Success", []) if isinstance(res, dict) else []
-            return rows if isinstance(rows, list) else []
+            merged: List[Dict[str, Any]] = []
+            seen_ids = set()
+            for exch in ("NSE", "BSE", "NFO"):
+                try:
+                    res = breeze.get_order_list(exchange_code=exch, from_date=today_iso, to_date=today_iso)
+                    rows = res.get("Success", []) if isinstance(res, dict) else []
+                    if isinstance(rows, list):
+                        for r in rows:
+                            oid = str(r.get("order_id") or r.get("orderId") or "")
+                            if not oid or oid not in seen_ids:
+                                if oid:
+                                    seen_ids.add(oid)
+                                merged.append(r)
+                except Exception:
+                    continue
+            return merged
         except Exception as e:
             logger.debug(f"ICICI order book fetch note: {e}")
             return []
@@ -274,16 +303,32 @@ class IciciBrokerAdapter(BaseBrokerAdapter):
                 price=str(order_params.get("price", "0")),
                 validity=order_params.get("validity", "day"),
             )
+            if isinstance(res, dict) and (res.get("Error") or res.get("Status") not in (None, 200, "200")):
+                return {
+                    "status": "error",
+                    "broker": self.broker_id,
+                    "order_id": broker_order_id,
+                    "message": res.get("Error") or f"Modify rejected with status {res.get('Status')}",
+                    "raw_response": res,
+                }
             return {"status": "success", "broker": self.broker_id, "order_id": broker_order_id, "raw_response": res}
         except Exception as e:
             return {"status": "error", "broker": self.broker_id, "message": str(e)}
 
-    def cancel_order(self, decrypted_creds: Dict[str, str], broker_order_id: str) -> Dict[str, Any]:
+    def cancel_order(self, decrypted_creds: Dict[str, str], broker_order_id: str, exchange_code: str = "NSE") -> Dict[str, Any]:
         try:
             breeze = self._init_breeze(decrypted_creds)
             if not breeze:
                 return {"status": "error", "message": "Missing ICICI credentials."}
-            res = breeze.cancel_order(exchange_code="NSE", order_id=broker_order_id)
+            res = breeze.cancel_order(exchange_code=exchange_code, order_id=broker_order_id)
+            if isinstance(res, dict) and (res.get("Error") or res.get("Status") not in (None, 200, "200")):
+                return {
+                    "status": "error",
+                    "broker": self.broker_id,
+                    "order_id": broker_order_id,
+                    "message": res.get("Error") or f"Cancel rejected with status {res.get('Status')}",
+                    "raw_response": res,
+                }
             return {"status": "success", "broker": self.broker_id, "order_id": broker_order_id, "raw_response": res}
         except Exception as e:
             return {"status": "error", "broker": self.broker_id, "message": str(e)}

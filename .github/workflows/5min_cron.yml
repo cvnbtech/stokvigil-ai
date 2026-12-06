@@ -11,6 +11,9 @@ on:
     - cron: '0 10 * * 1-5'
   workflow_dispatch: # Allows manual on-demand trigger from GitHub Actions UI
 
+permissions:
+  contents: read
+
 jobs:
   run-market-scan:
     name: 5-Minute Surveillance Trigger
@@ -37,17 +40,13 @@ jobs:
           fi
 
           TARGET_URL="${BACKEND_URL}/api/cron/multi-user-scan"
-          echo "🚀 Dispatching 5-minute market scan to: ${TARGET_URL}"
+          echo "🚀 Dispatching 5-minute market scan (/api/cron/multi-user-scan)"
 
-          RESPONSE=$(curl -s -m 480 -w "\n%{http_code}" -X POST "$TARGET_URL" \
+          HTTP_STATUS=$(curl -s -o /dev/null -m 480 -w "%{http_code}" -X POST "$TARGET_URL" \
             -H "Content-Type: application/json" \
             -H "X-Cron-Secret: $CRON_SECRET")
 
-          HTTP_STATUS=$(echo "$RESPONSE" | tail -n1)
-          BODY=$(echo "$RESPONSE" | sed '$d')
-
           echo "📡 HTTP Status: $HTTP_STATUS"
-          echo "📄 Response: $BODY"
 
           if [ "$HTTP_STATUS" -ne 200 ]; then
             echo "❌ Market scan trigger failed with HTTP status: $HTTP_STATUS"

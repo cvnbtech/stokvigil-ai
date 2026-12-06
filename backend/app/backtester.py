@@ -76,10 +76,11 @@ def calculate_indian_market_friction(
     - STT (Securities Transaction Tax):
         - Delivery: 0.1% on buy turnover + 0.1% on sell turnover.
         - Intraday: 0.025% on sell turnover only.
-    - Exchange Turnover Fee: 0.00345% of total turnover (NSE cash market standard).
+    - Exchange Turnover + IPFT Fee: 0.00297% + 0.0001% = 0.00307% of total turnover (NSE Oct 2024 tariff).
     - GST: 18% on (Brokerage + Exchange Turnover Fee).
     - SEBI Turnover Fee: 0.0001% of total turnover (₹10 / crore).
-    - Stamp Duty: 0.015% on buy turnover (standard state average).
+    - Stamp Duty: 0.015% on buy turnover (0.003% for intraday).
+    - DP Charges: ₹15.93 (₹13.50 + 18% GST) on delivery sell settlements.
     """
     buy_turnover = entry_price * quantity
     sell_turnover = exit_price * quantity
@@ -97,8 +98,8 @@ def calculate_indian_market_friction(
     else:
         stt = round(0.00025 * sell_turnover, 2)
 
-    # Exchange transaction charge (0.00345%)
-    exchange_charges = round(total_turnover * 0.0000345, 2)
+    # NSE Oct 2024 flat Exchange transaction charge (0.00297%) + IPFT (0.0001%)
+    exchange_charges = round(total_turnover * 0.0000307, 2)
 
     # GST: 18% on (brokerage + exchange charges)
     gst = round((brokerage + exchange_charges) * 0.18, 2)
@@ -106,10 +107,13 @@ def calculate_indian_market_friction(
     # SEBI turnover charge: 0.0001%
     sebi_charges = round(total_turnover * 0.000001, 2)
 
-    # Stamp duty: 0.015% on buy turnover
-    stamp_duty = round(buy_turnover * 0.00015, 2)
+    # Stamp duty: 0.015% on buy turnover (delivery) / 0.003% (intraday)
+    stamp_duty = round(buy_turnover * (0.00015 if is_delivery else 0.00003), 2)
 
-    total_statutory = round(brokerage + stt + exchange_charges + gst + sebi_charges + stamp_duty, 2)
+    # Depository Participant (CDSL/NSDL) flat sell charge for delivery
+    dp_charges = 15.93 if is_delivery else 0.0
+
+    total_statutory = round(brokerage + stt + exchange_charges + gst + sebi_charges + stamp_duty + dp_charges, 2)
     total_friction = round(total_statutory + slippage_cost, 2)
 
     return {
@@ -119,6 +123,7 @@ def calculate_indian_market_friction(
         "gst": gst,
         "sebi_charges": sebi_charges,
         "stamp_duty": stamp_duty,
+        "dp_charges": dp_charges,
         "slippage_cost": slippage_cost,
         "total_statutory_charges": total_statutory,
         "total_friction": total_friction
@@ -135,6 +140,8 @@ def run_vectorized_strategy_backtest(
     max_holding_bars: int = 15,
     slippage_bps: float = 5.0,
     custom_conditions: Optional[Dict[str, Any]] = None,
+    atr_sl_mult: float = 1.5,
+    include_all_trades: bool = False,
 ) -> Dict[str, Any]:
     """
     Executes an in-memory historical backtest for a stock symbol over specified timeframe.
@@ -342,7 +349,7 @@ def run_vectorized_strategy_backtest(
 
             if should_enter and cur_atr is not None:
                 # Mathematical Position Sizer (1% Capital Rule)
-                atr_sl = cur_close - (1.5 * cur_atr)
+                atr_sl = cur_close - (atr_sl_mult * cur_atr)
                 computed_sl = round(max(atr_sl, l3_val) if l3_val is not None else atr_sl, 2)
                 computed_sl = min(computed_sl, round(cur_close * 0.98, 2))  # At least 2% stop
                 risk_per_share = round(abs(cur_close - computed_sl), 2)
@@ -430,12 +437,18 @@ def run_vectorized_strategy_backtest(
     else:
         max_drawdown_pct = 0.0
 
-    # Sharpe Ratio
+    # Annualized Sharpe Ratio (excess over 6.5% Indian 91-day T-bill rate, scaled by observed trades/year)
     trade_returns = [t["return_pct"] for t in trades]
     if len(trade_returns) >= 3:
-        ret_mean = np.mean(trade_returns)
-        ret_std = np.std(trade_returns)
-        sharpe_ratio = round(float((ret_mean / ret_std) * math.sqrt(50)), 2) if ret_std > 0 else 0.0
+        bars_span = max(1, len(df) - start_bar)
+        bars_per_year = 252.0 if interval == "1d" else (252.0 * 7.0 if interval == "1h" else 252.0 * 25.0)
+        years_elapsed = max(0.05, bars_span / bars_per_year)
+        trades_per_year = max(1.0, total_trades / years_elapsed)
+        rf_per_trade_pct = 6.5 / trades_per_year
+        excess_rets = [r - rf_per_trade_pct for r in trade_returns]
+        ret_mean = float(np.mean(excess_rets))
+        ret_std = float(np.std(excess_rets, ddof=1))
+        sharpe_ratio = round(float((ret_mean / ret_std) * math.sqrt(trades_per_year)), 2) if ret_std > 0 else 0.0
     else:
         sharpe_ratio = 0.0
 
@@ -445,7 +458,7 @@ def run_vectorized_strategy_backtest(
     target_1_hits = sum(1 for t in trades if t["exit_reason"] in ("TARGET_1_HIT", "TARGET_2_HIT"))
     target_1_hit_rate = round((target_1_hits / total_trades) * 100.0, 2) if total_trades > 0 else 0.0
 
-    return {
+    out_payload: Dict[str, Any] = {
         "status": "success",
         "symbol": symbol,
         "resolved_ticker": resolved_ticker,
@@ -474,8 +487,219 @@ def run_vectorized_strategy_backtest(
         "average_holding_period_bars": avg_bars_held,
         "recent_trades": trades[-10:],
         "equity_curve": equity_curve[::max(1, len(equity_curve) // 30)],  # Sample ~30 points for fast UI render
-        "disclaimer": "Backtested using mathematical simulation on historical exchange OHLCV bars. Net PnL accounts for Indian statutory charges (STT, Exchange turnover fee, GST, SEBI fee, Stamp duty, Brokerage) and execution slippage. Past performance is not indicative of future returns."
+        "disclaimer": "Backtested using mathematical simulation on historical exchange OHLCV bars. Net PnL accounts for Indian statutory charges (STT, NSE Oct-2024 exchange fee, GST, SEBI fee, Stamp duty, DP charges) and execution slippage. Past performance is not indicative of future returns."
     }
+    if include_all_trades:
+        out_payload["all_trades"] = trades
+    return out_payload
+
+
+def _simulate_chronological_portfolio(
+    symbol_frames: Dict[str, pd.DataFrame],
+    strategy: str,
+    initial_capital: float,
+    max_concurrent_positions: int,
+    risk_pct: float,
+    slippage_bps: float,
+    atr_sl_mult: float = 1.5,
+    max_holding_bars: int = 15,
+    start_bar_ratio: float = 0.0,
+    end_bar_ratio: float = 1.0,
+) -> Dict[str, Any]:
+    """
+    Runs a synchronized chronological multi-symbol simulation sharing one capital pool
+    and enforcing `max_concurrent_positions` so portfolio leverage never exceeds 100%.
+    """
+    prepared: Dict[str, pd.DataFrame] = {}
+    all_dates = set()
+    for sym, raw_df in symbol_frames.items():
+        df = raw_df.copy()
+        df["SMA_20"] = df["Close"].rolling(window=20, min_periods=5).mean()
+        df["SMA_50"] = df["Close"].rolling(window=50, min_periods=10).mean()
+        df["Vol_SMA_20"] = df["Volume"].rolling(window=20, min_periods=5).mean()
+        df["RSI_14"] = calculate_rsi(df["Close"], period=14)
+        df["ATR_14"] = calculate_atr(df, period=14)
+        h_prev = df["High"].shift(1)
+        l_prev = df["Low"].shift(1)
+        c_prev = df["Close"].shift(1)
+        rng_prev = h_prev - l_prev
+        df["Cam_H4"] = c_prev + (rng_prev * 1.1 / 2.0)
+        df["Cam_L3"] = c_prev - (rng_prev * 1.1 / 4.0)
+        prepared[sym] = df
+        all_dates.update(df.index.tolist())
+
+    timeline = sorted(all_dates)
+    n_tl = len(timeline)
+    if n_tl <= 20:
+        return {"trades": [], "total_pnl": 0.0, "equity_curve": []}
+
+    lo_idx = max(20, int(n_tl * start_bar_ratio))
+    hi_idx = max(lo_idx + 1, int(n_tl * end_bar_ratio))
+    slice_dates = timeline[lo_idx:hi_idx]
+
+    cash = float(initial_capital)
+    open_positions: Dict[str, Dict[str, Any]] = {}
+    trades: List[Dict[str, Any]] = []
+    equity_curve: List[Dict[str, Any]] = []
+    bar_lookup: Dict[str, Dict[Any, int]] = {
+        sym: {dt: idx for idx, dt in enumerate(df.index.tolist())}
+        for sym, df in prepared.items()
+    }
+
+    for step_idx, dt in enumerate(slice_dates):
+        dt_str = str(dt.strftime("%Y-%m-%d") if hasattr(dt, "strftime") else str(dt))[:10]
+
+        # 1. Evaluate exits on open positions
+        for sym in list(open_positions.keys()):
+            idx = bar_lookup[sym].get(dt)
+            if idx is None:
+                continue
+            df = prepared[sym]
+            pos = open_positions[sym]
+            cur_open = float(df["Open"].iloc[idx])
+            cur_high = float(df["High"].iloc[idx])
+            cur_low = float(df["Low"].iloc[idx])
+            cur_close = float(df["Close"].iloc[idx])
+            bars_held = step_idx - pos["entry_step"]
+
+            exit_triggered = False
+            exit_price = cur_close
+            exit_reason = "HOLD"
+            if cur_low <= pos["stop_loss"]:
+                exit_price = min(cur_open, pos["stop_loss"]) if cur_open < pos["stop_loss"] else pos["stop_loss"]
+                exit_reason = "STOP_LOSS_HIT"
+                exit_triggered = True
+            elif cur_high >= pos["target_2"]:
+                exit_price = max(cur_open, pos["target_2"]) if cur_open > pos["target_2"] else pos["target_2"]
+                exit_reason = "TARGET_2_HIT"
+                exit_triggered = True
+            elif cur_high >= pos["target_1"]:
+                exit_price = max(cur_open, pos["target_1"]) if cur_open > pos["target_1"] else pos["target_1"]
+                exit_reason = "TARGET_1_HIT"
+                exit_triggered = True
+            elif bars_held >= max_holding_bars:
+                exit_price = cur_close
+                exit_reason = "TIME_EXPIRY"
+                exit_triggered = True
+
+            if exit_triggered:
+                qty = pos["qty"]
+                ep = pos["entry_price"]
+                gross_pnl = round((exit_price - ep) * qty, 2)
+                friction = calculate_indian_market_friction(ep, exit_price, qty, slippage_bps=slippage_bps, is_delivery=True)
+                net_pnl = round(gross_pnl - friction["total_friction"], 2)
+                cash = round(cash + (exit_price * qty) - friction["total_friction"], 2)
+                trades.append({
+                    "symbol": sym,
+                    "entry_date": pos["entry_date"],
+                    "exit_date": dt_str,
+                    "entry_price": round(ep, 2),
+                    "exit_price": round(exit_price, 2),
+                    "quantity": qty,
+                    "gross_pnl": gross_pnl,
+                    "charges": friction["total_friction"],
+                    "pnl": net_pnl,
+                    "return_pct": round((net_pnl / max(1.0, ep * qty)) * 100.0, 2),
+                    "exit_reason": exit_reason,
+                    "bars_held": bars_held,
+                })
+                del open_positions[sym]
+
+        # 2. Evaluate new entries strictly within max_concurrent_positions & available cash
+        if len(open_positions) < max_concurrent_positions:
+            for sym, df in prepared.items():
+                if len(open_positions) >= max_concurrent_positions:
+                    break
+                if sym in open_positions:
+                    continue
+                idx = bar_lookup[sym].get(dt)
+                if idx is None or idx < 20:
+                    continue
+
+                cur_open = float(df["Open"].iloc[idx])
+                cur_close = float(df["Close"].iloc[idx])
+                raw_atr = df["ATR_14"].iloc[idx]
+                cur_atr = float(raw_atr) if (pd.notna(raw_atr) and float(raw_atr) > 0) else None
+                if cur_atr is None or cur_close <= 0:
+                    continue
+                cur_rsi = float(df["RSI_14"].iloc[idx]) if pd.notna(df["RSI_14"].iloc[idx]) else 0.0
+                cur_sma50 = float(df["SMA_50"].iloc[idx]) if pd.notna(df["SMA_50"].iloc[idx]) else cur_close
+                cur_vol = float(df["Volume"].iloc[idx]) if pd.notna(df["Volume"].iloc[idx]) else 0.0
+                cur_vol_sma = float(df["Vol_SMA_20"].iloc[idx]) if (pd.notna(df["Vol_SMA_20"].iloc[idx]) and float(df["Vol_SMA_20"].iloc[idx]) > 0) else 1.0
+                h4_val = float(df["Cam_H4"].iloc[idx]) if pd.notna(df["Cam_H4"].iloc[idx]) else cur_close
+                raw_l3 = df["Cam_L3"].iloc[idx]
+                l3_val = float(raw_l3) if (pd.notna(raw_l3) and float(raw_l3) > 0) else None
+
+                should_enter = False
+                if strategy == "camarilla_breakout":
+                    should_enter = (cur_close > h4_val) and (cur_open <= h4_val * 1.01) and (cur_close >= cur_sma50) and (cur_rsi >= 50.0) and (cur_vol >= 0.8 * cur_vol_sma)
+                elif strategy == "confluence_trend":
+                    cur_sma20 = float(df["SMA_20"].iloc[idx] or cur_close)
+                    should_enter = (cur_close > cur_sma20 > cur_sma50) and (52.0 <= cur_rsi <= 75.0) and (cur_vol >= cur_vol_sma)
+
+                if not should_enter:
+                    continue
+
+                atr_sl = cur_close - (atr_sl_mult * cur_atr)
+                computed_sl = round(max(atr_sl, l3_val) if l3_val is not None else atr_sl, 2)
+                computed_sl = min(computed_sl, round(cur_close * 0.98, 2))
+                effective_risk = max(0.5, abs(cur_close - computed_sl))
+
+                total_eq_now = cash + sum(p["qty"] * p["entry_price"] for p in open_positions.values())
+                risk_budget_now = max(100.0, total_eq_now * risk_pct)
+                slot_budget = total_eq_now / max(1, max_concurrent_positions)
+                qty = min(max(1, int(risk_budget_now // effective_risk)), int(min(cash, slot_budget) // cur_close))
+                if qty <= 0:
+                    continue
+
+                cash = round(cash - (qty * cur_close), 2)
+                open_positions[sym] = {
+                    "qty": qty,
+                    "entry_price": cur_close,
+                    "entry_date": dt_str,
+                    "entry_step": step_idx,
+                    "stop_loss": computed_sl,
+                    "target_1": round(cur_close + (1.5 * cur_atr), 2),
+                    "target_2": round(cur_close + (2.5 * cur_atr), 2),
+                }
+
+        # Mark-to-market portfolio equity
+        mtm_val = 0.0
+        for sym, pos in open_positions.items():
+            idx = bar_lookup[sym].get(dt)
+            px = float(prepared[sym]["Close"].iloc[idx]) if idx is not None else pos["entry_price"]
+            mtm_val += pos["qty"] * px
+        equity_curve.append({"date": dt_str, "equity": round(cash + mtm_val, 2)})
+
+    # Close remaining open positions at last bar
+    for sym, pos in list(open_positions.items()):
+        df = prepared[sym]
+        last_close = float(df["Close"].iloc[-1])
+        last_dt = df.index[-1]
+        last_dt_str = str(last_dt.strftime("%Y-%m-%d") if hasattr(last_dt, "strftime") else str(last_dt))[:10]
+        qty = pos["qty"]
+        ep = pos["entry_price"]
+        gross_pnl = round((last_close - ep) * qty, 2)
+        friction = calculate_indian_market_friction(ep, last_close, qty, slippage_bps=slippage_bps, is_delivery=True)
+        net_pnl = round(gross_pnl - friction["total_friction"], 2)
+        cash = round(cash + (last_close * qty) - friction["total_friction"], 2)
+        trades.append({
+            "symbol": sym,
+            "entry_date": pos["entry_date"],
+            "exit_date": last_dt_str,
+            "entry_price": round(ep, 2),
+            "exit_price": round(last_close, 2),
+            "quantity": qty,
+            "gross_pnl": gross_pnl,
+            "charges": friction["total_friction"],
+            "pnl": net_pnl,
+            "return_pct": round((net_pnl / max(1.0, ep * qty)) * 100.0, 2),
+            "exit_reason": "OPEN_MARKED_TO_MARKET",
+            "bars_held": max(1, len(slice_dates) - 1 - pos["entry_step"]),
+        })
+
+    total_pnl = round(cash - initial_capital, 2)
+    return {"trades": trades, "total_pnl": total_pnl, "equity_curve": equity_curve}
 
 
 def run_portfolio_walk_forward_backtest(
@@ -491,10 +715,9 @@ def run_portfolio_walk_forward_backtest(
 ) -> Dict[str, Any]:
     """
     Multi-Symbol Portfolio Walk-Forward Backtester with NIFTY 50 Benchmark & Monte Carlo Stress Test.
-    - Runs single-symbol vectorized simulations across up to 30 NSE/BSE symbols.
-    - Enforces portfolio concurrency cap and per-trade capital risk sizing.
-    - Evaluates In-Sample vs. Out-of-Sample Walk-Forward win rate & Sharpe consistency.
-    - Computes portfolio Alpha & Beta against NIFTY 50 (^NSEI) and 1,000-run Monte Carlo 95th-percentile drawdown.
+    - Synchronizes all symbols on a shared capital pool strictly capped at `max_concurrent_positions`.
+    - Performs genuine In-Sample parameter selection followed by Out-of-Sample Walk-Forward evaluation.
+    - Evaluates NIFTY 50 (^NSEI) Alpha and 1,000-run Monte Carlo 95th-percentile drawdown across ALL trades.
     """
     clean_symbols = list(dict.fromkeys([
         str(s).strip().upper() for s in symbols if str(s).strip()
@@ -502,64 +725,109 @@ def run_portfolio_walk_forward_backtest(
     if not clean_symbols:
         return {"status": "error", "message": "At least one valid symbol is required."}
 
-    per_slot_capital = round(initial_capital / max(1, min(max_concurrent_positions, len(clean_symbols))), 2)
-    per_slot_risk = round(initial_capital * risk_pct, 2)
-
-    symbol_results: List[Dict[str, Any]] = []
-    all_trades: List[Dict[str, Any]] = []
-
+    symbol_frames: Dict[str, pd.DataFrame] = {}
     for sym in clean_symbols:
-        res = run_vectorized_strategy_backtest(
-            symbol=sym,
-            period=period,
-            interval=interval,
-            strategy=strategy,
-            initial_capital=per_slot_capital,
-            risk_budget=per_slot_risk,
-            slippage_bps=slippage_bps,
-        )
-        if res.get("status") == "success":
-            symbol_results.append({
-                "symbol": sym,
-                "total_trades": res["total_trades"],
-                "win_rate_pct": res["win_rate_pct"],
-                "total_pnl": res["total_pnl"],
-                "total_return_pct": res["total_return_pct"],
-                "max_drawdown_pct": res["max_drawdown_pct"],
-                "sharpe_ratio": res["sharpe_ratio"],
-            })
-            for t in res.get("recent_trades", []):
-                all_trades.append({**t, "symbol": sym})
+        for cand in _resolve_exchange_candidates(sym):
+            try:
+                hist = yf.Ticker(cand).history(period=period, interval=interval)
+                if hist is not None and len(hist) >= 20:
+                    df = hist.copy()
+                    for col in ["Open", "High", "Low", "Close", "Volume"]:
+                        if col in df.columns:
+                            df[col] = pd.to_numeric(df[col], errors="coerce")
+                    df = df.dropna(subset=["Open", "High", "Low", "Close"])
+                    if len(df) >= 20:
+                        symbol_frames[sym] = df
+                        break
+            except Exception as e:
+                logger.debug(f"Portfolio history fetch note for {cand}: {e}")
 
-    if not symbol_results:
+    if not symbol_frames:
         return {"status": "error", "message": "No historical data could be resolved for the supplied symbols."}
 
-    all_trades.sort(key=lambda t: str(t.get("exit_date") or ""))
+    # Full chronological simulation under shared capital and concurrency cap
+    full_sim = _simulate_chronological_portfolio(
+        symbol_frames=symbol_frames,
+        strategy=strategy,
+        initial_capital=initial_capital,
+        max_concurrent_positions=max_concurrent_positions,
+        risk_pct=risk_pct,
+        slippage_bps=slippage_bps,
+        atr_sl_mult=1.5,
+    )
+    all_trades = full_sim["trades"]
 
-    # Walk-Forward Out-of-Sample Split Analysis across chronological trades
+    # Build per-symbol breakdown from portfolio-constrained trades (preserving every tested symbol)
+    trades_by_sym: Dict[str, List[Dict[str, Any]]] = {s: [] for s in symbol_frames.keys()}
+    for t in all_trades:
+        trades_by_sym.setdefault(t["symbol"], []).append(t)
+
+    symbol_results: List[Dict[str, Any]] = []
+    for sym, sym_trades in trades_by_sym.items():
+        n_t = len(sym_trades)
+        wins_t = sum(1 for t in sym_trades if t["pnl"] > 0)
+        sym_pnl = round(sum(t["pnl"] for t in sym_trades), 2)
+        rets = [t["return_pct"] for t in sym_trades]
+        std_r = float(np.std(rets, ddof=1)) if len(rets) > 1 else 0.0
+        sym_sharpe = round(float((np.mean(rets) / std_r) * math.sqrt(max(1, len(rets)))), 2) if std_r > 0 else 0.0
+        eq_s = pd.Series([initial_capital] + [initial_capital + s for s in np.cumsum([t["pnl"] for t in sym_trades])])
+        dd_s = (eq_s - eq_s.cummax()) / np.maximum(eq_s.cummax(), 1.0)
+        symbol_results.append({
+            "symbol": sym,
+            "total_trades": n_t,
+            "win_rate_pct": round((wins_t / n_t) * 100.0, 2) if n_t > 0 else 0.0,
+            "total_pnl": sym_pnl,
+            "total_return_pct": round((sym_pnl / initial_capital) * 100.0, 2) if initial_capital > 0 else 0.0,
+            "max_drawdown_pct": round(abs(float(dd_s.min())) * 100.0, 2) if len(dd_s) > 0 else 0.0,
+            "sharpe_ratio": sym_sharpe,
+        })
+
+    # Genuine Walk-Forward In-Sample Optimization -> Out-of-Sample Evaluation
     splits = max(2, min(6, int(walk_forward_splits)))
     walk_forward_folds: List[Dict[str, Any]] = []
-    if all_trades:
-        fold_size = max(1, len(all_trades) // splits)
-        for idx in range(splits):
-            start_i = idx * fold_size
-            end_i = len(all_trades) if idx == splits - 1 else (idx + 1) * fold_size
-            chunk = all_trades[start_i:end_i]
-            if not chunk:
-                continue
-            wins = sum(1 for t in chunk if t["pnl"] > 0)
-            fold_pnl = round(sum(t["pnl"] for t in chunk), 2)
-            rets = [t["return_pct"] for t in chunk]
-            std = float(np.std(rets)) if len(rets) > 1 else 0.0
-            fold_sharpe = round(float((np.mean(rets) / std) * math.sqrt(50)), 2) if std > 0 else 0.0
-            walk_forward_folds.append({
-                "fold": idx + 1,
-                "label": "In-Sample" if idx == 0 else f"OOS Fold {idx}",
-                "trades": len(chunk),
-                "win_rate_pct": round((wins / len(chunk)) * 100.0, 2),
-                "net_pnl": fold_pnl,
-                "sharpe_ratio": fold_sharpe,
-            })
+    candidate_mults = [1.25, 1.5, 2.0]
+    for idx in range(splits):
+        end_r = (idx + 1) / splits
+        start_r = idx / splits
+        if idx == 0:
+            fold_sim = _simulate_chronological_portfolio(
+                symbol_frames, strategy, initial_capital, max_concurrent_positions,
+                risk_pct, slippage_bps, atr_sl_mult=1.5, start_bar_ratio=start_r, end_bar_ratio=end_r,
+            )
+            chosen_mult = 1.5
+            label = "In-Sample"
+        else:
+            # Optimize atr_sl_mult on prior In-Sample window [0 .. start_r]
+            best_mult = 1.5
+            best_score = -float("inf")
+            for cm in candidate_mults:
+                is_sim = _simulate_chronological_portfolio(
+                    symbol_frames, strategy, initial_capital, max_concurrent_positions,
+                    risk_pct, slippage_bps, atr_sl_mult=cm, start_bar_ratio=0.0, end_bar_ratio=start_r,
+                )
+                if is_sim["total_pnl"] > best_score:
+                    best_score = is_sim["total_pnl"]
+                    best_mult = cm
+            chosen_mult = best_mult
+            fold_sim = _simulate_chronological_portfolio(
+                symbol_frames, strategy, initial_capital, max_concurrent_positions,
+                risk_pct, slippage_bps, atr_sl_mult=chosen_mult, start_bar_ratio=start_r, end_bar_ratio=end_r,
+            )
+            label = f"OOS Fold {idx} (SL {chosen_mult}x)"
+
+        chunk = fold_sim["trades"]
+        wins = sum(1 for t in chunk if t["pnl"] > 0)
+        rets = [t["return_pct"] for t in chunk]
+        std = float(np.std(rets, ddof=1)) if len(rets) > 1 else 0.0
+        fold_sharpe = round(float((np.mean(rets) / std) * math.sqrt(max(1, len(rets)))), 2) if std > 0 else 0.0
+        walk_forward_folds.append({
+            "fold": idx + 1,
+            "label": label,
+            "trades": len(chunk),
+            "win_rate_pct": round((wins / len(chunk)) * 100.0, 2) if chunk else 0.0,
+            "net_pnl": fold_sim["total_pnl"],
+            "sharpe_ratio": fold_sharpe,
+        })
 
     # NIFTY 50 Benchmark Comparison
     nifty_return_pct: Optional[float] = None
@@ -574,12 +842,12 @@ def run_portfolio_walk_forward_backtest(
     except Exception as bench_err:
         logger.debug(f"NIFTY benchmark fetch note: {bench_err}")
 
-    total_pnl = round(sum(r["total_pnl"] for r in symbol_results), 2)
+    total_pnl = full_sim["total_pnl"]
     portfolio_return_pct = round((total_pnl / initial_capital) * 100.0, 2) if initial_capital > 0 else 0.0
     if nifty_return_pct is not None:
         alpha_pct = round(portfolio_return_pct - nifty_return_pct, 2)
 
-    # Monte Carlo Stress Test (1,000 permutations of realized trade P&Ls)
+    # Monte Carlo Stress Test (1,000 permutations across ALL portfolio trades)
     mc_p50_dd = 0.0
     mc_p95_dd = 0.0
     trade_pnls = np.array([float(t["pnl"]) for t in all_trades], dtype=float)
@@ -596,15 +864,16 @@ def run_portfolio_walk_forward_backtest(
         mc_p50_dd = round(float(np.percentile(drawdowns, 50)), 2)
         mc_p95_dd = round(float(np.percentile(drawdowns, 95)), 2)
 
-    total_trades_count = sum(r["total_trades"] for r in symbol_results)
-    avg_win_rate = round(float(np.mean([r["win_rate_pct"] for r in symbol_results])), 2)
-    avg_sharpe = round(float(np.mean([r["sharpe_ratio"] for r in symbol_results])), 2)
+    total_trades_count = len(all_trades)
+    wins_total = sum(1 for t in all_trades if t["pnl"] > 0)
+    avg_win_rate = round((wins_total / total_trades_count) * 100.0, 2) if total_trades_count > 0 else 0.0
+    all_rets = [t["return_pct"] for t in all_trades]
+    all_std = float(np.std(all_rets, ddof=1)) if len(all_rets) > 1 else 0.0
+    avg_sharpe = round(float((np.mean(all_rets) / all_std) * math.sqrt(max(1, len(all_rets)))), 2) if all_std > 0 else 0.0
 
-    equity_curve: List[Dict[str, Any]] = [{"date": "Start", "equity": round(initial_capital, 2)}]
-    running_eq = float(initial_capital)
-    for t in all_trades:
-        running_eq += float(t.get("pnl") or 0.0)
-        equity_curve.append({"date": str(t.get("exit_date") or ""), "equity": round(running_eq, 2)})
+    equity_curve = full_sim["equity_curve"] or [{"date": "Start", "equity": round(initial_capital, 2)}]
+    if len(equity_curve) > 60:
+        equity_curve = equity_curve[::max(1, len(equity_curve) // 60)]
 
     return {
         "status": "success",
@@ -626,5 +895,5 @@ def run_portfolio_walk_forward_backtest(
         "walk_forward_folds": walk_forward_folds,
         "symbol_breakdown": symbol_results,
         "equity_curve": equity_curve,
-        "disclaimer": "Portfolio walk-forward simulation with Indian statutory charges & slippage. Past results do not guarantee future returns.",
+        "disclaimer": "Portfolio walk-forward simulation with shared capital pool, concurrency cap, Indian statutory charges & slippage. Past results do not guarantee future returns.",
     }

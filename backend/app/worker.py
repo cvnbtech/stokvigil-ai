@@ -23,7 +23,7 @@ from app.config import settings
 from app.db_pool import get_db_pool, close_db_pool
 from app.market_cache import market_cache
 from app.engine.ticker_stream import ticker_manager
-from app.core.dependencies import get_market_session_status
+from app.core.dependencies import get_market_session_status, get_nse_trading_holidays
 
 logger = logging.getLogger("stokvigil.worker")
 IST = ZoneInfo("Asia/Kolkata")
@@ -32,10 +32,12 @@ IST = ZoneInfo("Asia/Kolkata")
 def is_market_hours_ist(now: Optional[datetime] = None) -> bool:
     """
     Checks if current time in IST is within active market monitoring hours:
-    Monday through Friday, 09:14 AM IST to 03:31 PM IST.
+    Monday through Friday (excluding live NSE holidays), 09:14 AM IST to 03:31 PM IST.
     """
     now_ist = now or datetime.now(IST)
     if now_ist.weekday() >= 5:  # Saturday = 5, Sunday = 6
+        return False
+    if now_ist.strftime("%Y-%m-%d") in get_nse_trading_holidays():
         return False
     current_time_minutes = now_ist.hour * 60 + now_ist.minute
     start_minutes = 9 * 60 + 14   # 09:14 AM IST (pre-market buffer)
@@ -132,6 +134,137 @@ class MarketTickWorker:
             logger.debug(f"Background quote warming note: {warm_err}")
             return 0
 
+    async def _run_mis_auto_squareoff(self, today_ist_str: str) -> int:
+        """
+        15:15 IST Intraday MIS Auto-Square-Off sweep.
+        Closes open intraday (`product == 'margin'`) positions across paper and live orders
+        and cancels paired pending SL-L / Target exits so users avoid 20% auction penalties.
+        """
+        if settings.ENVIRONMENT == "test" or not (settings.SUPABASE_URL and settings.SUPABASE_SERVICE_ROLE_KEY):
+            return 0
+
+        def _sync_squareoff() -> int:
+            from app.core.dependencies import get_supabase
+            from app.engine.paper_trading import execute_paper_order
+            from app.routers.orders import _load_user_broker_context
+            from app.engine.oms_trigger_index import oms_trigger_index
+
+            db = get_supabase()
+            closed = 0
+            try:
+                res = (
+                    db.table("trade_orders")
+                    .select("user_id, symbol, exchange, action, filled_quantity, quantity, is_paper, product, status, created_at")
+                    .eq("product", "margin")
+                    .eq("status", "FILLED")
+                    .execute()
+                )
+                rows = getattr(res, "data", None) or []
+            except Exception as q_err:
+                logger.debug(f"MIS square-off query note: {q_err}")
+                return 0
+
+            net_map: dict[tuple[str, str, str, bool], int] = {}
+            for r in rows:
+                if not str(r.get("created_at") or "").startswith(today_ist_str):
+                    continue
+                key = (
+                    str(r.get("user_id") or ""),
+                    str(r.get("symbol") or "").upper(),
+                    str(r.get("exchange") or "NSE").upper(),
+                    bool(r.get("is_paper", False)),
+                )
+                qty = int(r.get("filled_quantity") or r.get("quantity") or 0)
+                act = str(r.get("action") or "BUY").upper()
+                if key[0] and key[1] and qty > 0:
+                    net_map[key] = net_map.get(key, 0) + (qty if act == "BUY" else -qty)
+
+            for (uid, sym, exch, is_paper), net_qty in net_map.items():
+                if net_qty == 0:
+                    continue
+                exit_act = "SELL" if net_qty > 0 else "BUY"
+                exit_qty = abs(net_qty)
+                try:
+                    # Cancel open/pending margin orders on this symbol first
+                    pend = (
+                        db.table("trade_orders")
+                        .select("id, broker_order_id, is_paper, exchange")
+                        .eq("user_id", uid)
+                        .eq("symbol", sym)
+                        .in_("status", ["OPEN", "TRIGGER_PENDING", "PENDING_ENTRY"])
+                        .execute()
+                    )
+                    for po in (getattr(pend, "data", None) or []):
+                        if not po.get("is_paper") and po.get("broker_order_id"):
+                            try:
+                                adapter, creds, _ = _load_user_broker_context(db, uid)
+                                adapter.cancel_order(creds, str(po["broker_order_id"]), exchange_code=str(po.get("exchange") or exch))
+                            except Exception:
+                                pass
+                        db.table("trade_orders").update({"status": "CANCELLED"}).eq("id", str(po["id"])).execute()
+                        oms_trigger_index.remove_order(str(po["id"]), sym)
+
+                    if is_paper:
+                        sq_res = execute_paper_order(
+                            db=db,
+                            user_id=uid,
+                            symbol=sym,
+                            exchange=exch,
+                            action=exit_act,
+                            order_type="MARKET",
+                            product="margin",
+                            quantity=exit_qty,
+                        )
+                        if sq_res.get("status") == "success":
+                            closed += 1
+                    else:
+                        from uuid import uuid4
+                        from app.routers.orders import _extract_broker_order_id
+                        adapter, creds, b_id = _load_user_broker_context(db, uid)
+                        b_res = adapter.place_order(
+                            decrypted_creds=creds,
+                            order_params={
+                                "stock_code": sym,
+                                "exchange_code": exch,
+                                "product": "margin",
+                                "action": exit_act.lower(),
+                                "order_type": "market",
+                                "stoploss": 0.0,
+                                "quantity": exit_qty,
+                                "price": 0.0,
+                                "validity": "day",
+                            },
+                        )
+                        ext_oid = _extract_broker_order_id(b_res)
+                        is_ok = ext_oid is not None or (isinstance(b_res, dict) and b_res.get("status") != "error" and not b_res.get("Error"))
+                        db.table("trade_orders").insert({
+                            "id": str(uuid4()),
+                            "user_id": uid,
+                            "broker_id": b_id,
+                            "broker_order_id": ext_oid,
+                            "symbol": sym,
+                            "exchange": exch,
+                            "action": exit_act,
+                            "order_type": "MARKET",
+                            "product": "margin",
+                            "quantity": exit_qty,
+                            "filled_quantity": 0,
+                            "price": 0.0,
+                            "status": "OPEN" if is_ok else "REJECTED",
+                            "is_paper": False,
+                            "broker_raw_response": b_res if isinstance(b_res, dict) else {"raw": str(b_res)},
+                        }).execute()
+                        if is_ok:
+                            closed += 1
+                except Exception as sq_err:
+                    from app.auth import mask_id
+                    logger.warning(f"MIS square-off error for {mask_id(uid)} {sym}: {sq_err}")
+            if closed > 0:
+                logger.info(f"⚡ 15:15 IST MIS Auto-Square-Off executed {closed} closing orders.")
+            return closed
+
+        return await asyncio.to_thread(_sync_squareoff)
+
     async def initialize(self) -> bool:
         """Initializes database pool and hydrates in-memory cache from Supabase unlogged table."""
         logger.info("Initializing StokVigil Standalone Market Tick Worker...")
@@ -181,6 +314,7 @@ class MarketTickWorker:
         last_log_time = time.time()
         last_reconcile_time = time.time()
         last_scrip_master_sync = 0.0
+        last_mis_sq_date = ""
 
         while self._running and not self._shutdown_event.is_set():
             try:
@@ -188,6 +322,15 @@ class MarketTickWorker:
 
                 # Periodic database flush to sync multi-container state
                 now = time.time()
+                now_ist_loop = datetime.now(IST)
+                today_ist_str = now_ist_loop.strftime("%Y-%m-%d")
+                if (
+                    today_ist_str != last_mis_sq_date
+                    and (now_ist_loop.hour * 60 + now_ist_loop.minute) >= (15 * 60 + 15)
+                ):
+                    last_mis_sq_date = today_ist_str
+                    await self._run_mis_auto_squareoff(today_ist_str)
+
                 if (now - last_scrip_master_sync) >= 43200.0:
                     try:
                         from app.config import settings as _cfg
@@ -203,13 +346,12 @@ class MarketTickWorker:
                         logger.debug(f"Flushed {flushed} updated ticks to Supabase unlogged table.")
                     last_flush_time = now
 
-                # Periodic background quote warming & standby promotion
+                # Periodic background quote warming & standby/dead-WS reconnect
                 if (now - last_warm_time) >= self.warm_interval:
-                    if not getattr(ticker_manager, "_is_stream_connected", False):
-                        try:
-                            await ticker_manager.ensure_connected()
-                        except Exception:
-                            pass
+                    try:
+                        await ticker_manager.ensure_connected()
+                    except Exception:
+                        pass
                     await self._warm_active_quotes()
                     last_warm_time = now
 
