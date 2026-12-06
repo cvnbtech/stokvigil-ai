@@ -23,9 +23,9 @@ class CryptoVault:
                 raise RuntimeError(
                     "FATAL SECURITY CONFIGURATION: Dedicated ENCRYPTION_KEY environment variable is required in production mode."
                 )
-            key_source = settings.ENCRYPTION_KEY
+            key_source = str(settings.ENCRYPTION_KEY or "").strip().strip('"').strip("'")
         else:
-            key_source = raw_secret_key or settings.ENCRYPTION_KEY
+            key_source = str(raw_secret_key or settings.ENCRYPTION_KEY or "").strip().strip('"').strip("'")
             if not key_source:
                 if settings.ENVIRONMENT == "test":
                     key_source = _TEST_FALLBACK_KEY
@@ -37,7 +37,8 @@ class CryptoVault:
         if len(key_source) != 44 or not key_source.endswith('='):
             if settings.is_production:
                 raise RuntimeError(
-                    "FATAL SECURITY CONFIGURATION: Production ENCRYPTION_KEY must be a 44-char URL-safe base64 Fernet key (no static PBKDF2 salt fallback)."
+                    f"FATAL SECURITY CONFIGURATION: Production ENCRYPTION_KEY must be a 44-char URL-safe base64 Fernet key "
+                    f"(no static PBKDF2 salt fallback; got len={len(key_source)}, ends_with_eq={key_source.endswith('=')})."
                 )
             kdf = PBKDF2HMAC(
                 algorithm=hashes.SHA256(),
