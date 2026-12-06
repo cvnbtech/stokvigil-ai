@@ -357,7 +357,7 @@ class _CandleChartScreenState extends State<CandleChartScreen> {
                     _buildIndicatorChip("VWAP", _showVwap, const Color(0xFFF97316), () {
                       setState(() => _showVwap = !_showVwap);
                     }),
-                    _buildIndicatorChip("Chandelier SL", _showChandelier, const Color(0xFFF59E0B), () {
+                    _buildIndicatorChip("Trailing Stop", _showChandelier, const Color(0xFFF59E0B), () {
                       setState(() => _showChandelier = !_showChandelier);
                     }),
                     _buildIndicatorChip("Volume", _showVolume, const Color(0xFF10B981), () {

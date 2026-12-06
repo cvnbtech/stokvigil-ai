@@ -870,7 +870,7 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
                 const Divider(color: AppTheme.cardBorder, height: 1),
                 const SizedBox(height: 12),
                 const Text(
-                  "🔥 PORTFOLIO HEAT & DAILY LOSS GUARDRAILS",
+                  "🔥 RISK & DAILY LOSS GUARDRAILS",
                   style: TextStyle(color: AppTheme.textSecondary, fontSize: 10, fontWeight: FontWeight.w800),
                 ),
                 const SizedBox(height: 8),
@@ -1102,7 +1102,7 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
           // ─────────────────────────────────────────────
           // SECTION 3: ORDERS & PAPER SANDBOX OMS
           // ─────────────────────────────────────────────
-          _buildSectionHeader("📒 ORDERS & PAPER OMS"),
+          _buildSectionHeader("📒 ORDERS & PRACTICE TRADES"),
           const SizedBox(height: 8),
 
           GlassCard(
@@ -1132,12 +1132,12 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              "Orders & Paper Sandbox Ledger",
+                              "Orders & Practice Trades",
                               style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 13.5),
                             ),
                             SizedBox(height: 2),
                             Text(
-                              "Manage open SL-L orders, paper ₹2L cash & fills",
+                              "Manage open Stop-Loss orders & ₹2L practice cash",
                               style: TextStyle(color: AppTheme.textSecondary, fontSize: 10.5),
                             ),
                           ],
@@ -1156,7 +1156,7 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
           // ─────────────────────────────────────────────
           // SECTION 3: TRANSPARENCY & AUDIT LEDGER
           // ─────────────────────────────────────────────
-          _buildSectionHeader("🛡️ TRANSPARENCY & AUDIT LEDGER"),
+          _buildSectionHeader("🛡️ VERIFIED TRACK RECORD"),
           const SizedBox(height: 8),
 
           GlassCard(
@@ -1190,7 +1190,7 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: const [
                             Text(
-                              "Public Audit Ledger & Performance",
+                              "Verified Signal Track Record",
                               style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 13.5),
                             ),
                             SizedBox(height: 2),
@@ -1300,12 +1300,12 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: const [
                             Text(
-                              "F&O Payoff & Black-Scholes Greeks",
+                              "Options Profit & Risk Calculator",
                               style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 13.5),
                             ),
                             SizedBox(height: 2),
                             Text(
-                              "Option legs, Greeks & SPAN margin",
+                              "Option legs, risk metrics & margin estimator",
                               style: TextStyle(color: AppTheme.textSecondary, fontSize: 10.5),
                             ),
                           ],

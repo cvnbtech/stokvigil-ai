@@ -20,8 +20,10 @@ class AppTheme {
   static const Color cyan = Color(0xFFF97316); // Primary Warm Amber (alias preserved)
   static const Color primaryCyan = cyan;
   static const Color primaryAmber = cyan;
+  static const Color amberPrimary = cyan;
   static const Color violet = Color(0xFFFACC15); // Champagne Gold (alias preserved)
   static const Color gold = violet;
+  static const Color goldPrimary = violet;
 
   static const Color primaryEmerald = Color(0xFF34D399);
   static const Color emerald = primaryEmerald;
@@ -32,8 +34,8 @@ class AppTheme {
   static const Color amber = warningAmber;
 
   static const Color textPrimary = Color(0xFFFAF7F2);
-  static const Color textSecondary = Color(0xFFB8B0A6);
-  static const Color textMuted = Color(0xFF837B72);
+  static const Color textSecondary = Color(0xFFC4BCB2);
+  static const Color textMuted = Color(0xFF9F968C);
   static const Color surfaceDark = Color(0xFF27221E);
 
   // Gradients

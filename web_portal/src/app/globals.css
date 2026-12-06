@@ -14,6 +14,7 @@
   --sv-amber: #F97316;
   --sv-gold: #FACC15;
   --sv-ivory: #FAF7F2;
+  --sv-muted: #B5ACA0;
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -79,12 +80,21 @@ html, body {
 
 .hero-vault {
   position: relative;
-  background: linear-gradient(135deg, rgba(253, 224, 71, 0.92) 0%, rgba(251, 146, 60, 0.90) 48%, rgba(220, 38, 38, 0.88) 100%);
-  border: 1.2px solid rgba(255, 255, 255, 0.48);
+  background: linear-gradient(135deg, rgba(253, 224, 71, 0.94) 0%, rgba(251, 146, 60, 0.92) 48%, rgba(220, 38, 38, 0.90) 100%);
+  border: 1.2px solid rgba(255, 255, 255, 0.52);
   box-shadow:
-    inset 0 1.5px 0 rgba(255, 255, 255, 0.65),
-    0 22px 46px -12px rgba(249, 115, 22, 0.48);
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.7),
+    0 22px 46px -12px rgba(249, 115, 22, 0.52);
   overflow: hidden;
+}
+
+.hero-vault::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(14, 13, 12, 0.08) 0%, rgba(14, 13, 12, 0.42) 100%);
+  pointer-events: none;
+  z-index: 1;
 }
 
 .hero-vault::after {
@@ -93,6 +103,18 @@ html, body {
   inset: 0;
   background: linear-gradient(120deg, rgba(255, 255, 255, 0.32) 0%, rgba(255, 255, 255, 0.06) 36%, transparent 62%);
   pointer-events: none;
+  z-index: 1;
+}
+
+@keyframes glassShimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+.glass-shimmer {
+  background: linear-gradient(90deg, rgba(255, 248, 238, 0.04) 25%, rgba(255, 248, 238, 0.13) 50%, rgba(255, 248, 238, 0.04) 75%);
+  background-size: 200% 100%;
+  animation: glassShimmer 1.6s ease-in-out infinite;
 }
 
 .tabular-nums {

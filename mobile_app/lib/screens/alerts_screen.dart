@@ -30,7 +30,7 @@ class _AlertsScreenState extends State<AlertsScreen> {
     final shareText = '''⚡ STOKVIGIL AI ALPHA SIGNAL ⚡
 
 🎯 Symbol: #${alert.cleanSymbol} (${alert.exchange})
-📈 Confluence Score: ${alert.impactScore}/100
+📈 AI Signal Score: ${alert.impactScore}/100
 🔥 Catalyst: ${alert.catalystType}
 
 🎯 Target: $targetStr
@@ -213,7 +213,7 @@ Automated surveillance via StokVigil AI 🛡️''';
               );
             },
             icon: const Icon(Icons.verified_outlined, color: AppTheme.primaryEmerald),
-            tooltip: "Public Audit Ledger",
+            tooltip: "Verified Signal Track Record",
           ),
           IconButton(onPressed: _refreshAlerts, icon: const Icon(Icons.refresh, color: AppTheme.cyan)),
         ],
@@ -588,8 +588,8 @@ Automated surveillance via StokVigil AI 🛡️''';
                                         icon: const Icon(Icons.hub_outlined, size: 14, color: AppTheme.cyan),
                                         label: Text(
                                           _expandedRadarIds.contains(alert.id)
-                                              ? "Hide 4-Pillar Confluence Radar ▲"
-                                              : "View 4-Pillar Confluence Radar ▼",
+                                              ? "Hide AI Signal Breakdown ▲"
+                                              : "View AI Signal Breakdown ▼",
                                           style: const TextStyle(color: AppTheme.cyan, fontSize: 11, fontWeight: FontWeight.bold),
                                         ),
                                       ),
@@ -633,7 +633,7 @@ Automated surveillance via StokVigil AI 🛡️''';
                                           },
                                           icon: const Text("📊", style: TextStyle(fontSize: 13)),
                                           label: const Text(
-                                            "Candles & Camarilla",
+                                            "Price Chart & Key Levels",
                                             style: TextStyle(color: AppTheme.cyan, fontWeight: FontWeight.w900, fontSize: 11),
                                           ),
                                         ),

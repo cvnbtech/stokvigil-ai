@@ -309,7 +309,7 @@ class _CandleChartModalState extends State<CandleChartModal> {
               runSpacing: 4,
               children: [
                 _buildLegendItem("VWAP", const Color(0xFFF97316)),
-                _buildLegendItem("Chandelier SL", const Color(0xFFF59E0B)),
+                _buildLegendItem("Trailing Stop", const Color(0xFFF59E0B)),
                 if (camarilla != null && (camarilla['h4'] ?? 0) > 0) ...[
                   if (camarilla['h5'] != null && (camarilla['h5'] ?? 0) > 0)
                     _buildLegendItem("H5: ₹${camarilla['h5']}", const Color(0xFFFACC15)),

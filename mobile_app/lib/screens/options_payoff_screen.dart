@@ -210,7 +210,7 @@ class _OptionsPayoffScreenState extends State<OptionsPayoffScreen> {
         backgroundColor: AppTheme.darkBackground,
         elevation: 0,
         title: const Text(
-          "F&O Payoff & Greeks",
+          "Options Profit & Risk",
           style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w900),
         ),
       ),

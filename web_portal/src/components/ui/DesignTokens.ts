@@ -31,6 +31,7 @@ export const C = {
   borderAmber:  "rgba(249, 115, 22, 0.50)",
   borderGold:   "rgba(250, 204, 21, 0.42)",
   cyan:         "#F97316",
+  amberPrimary: "#F97316",
   violet:       "#FACC15",
   gold:         "#FACC15",
   amberGlow:    "rgba(249, 115, 22, 0.48)",
@@ -39,8 +40,8 @@ export const C = {
   rose:         "#FB7185",
   amber:        "#F59E0B",
   white:        "#FAF7F2",
-  gray1:        "#CFC8BE",
-  gray2:        "#9A9186",
+  gray1:        "#DBD4CA",
+  gray2:        "#B5ACA0",
   gray3:        "#27221E",
 };
 

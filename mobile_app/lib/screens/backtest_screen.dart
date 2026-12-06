@@ -632,9 +632,9 @@ class _BacktestScreenState extends State<BacktestScreen> {
           const SizedBox(height: 6),
           Row(
             children: [
-              _buildStrategyChip("Camarilla Breakout", "camarilla_breakout"),
+              _buildStrategyChip("Key Level Breakout", "camarilla_breakout"),
               const SizedBox(width: 8),
-              _buildStrategyChip("Confluence Trend", "confluence_trend"),
+              _buildStrategyChip("AI Trend Signal", "confluence_trend"),
             ],
           ),
           const SizedBox(height: 14),

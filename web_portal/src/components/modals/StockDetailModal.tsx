@@ -110,7 +110,7 @@ export default function StockDetailModal({
                   border: "1px solid rgba(255,255,255,0.08)",
                   borderRadius: 6, padding: "1px 6px"
                 }}>
-                  Confluence {score}/100
+                  AI Signal Score: {score}/100
                 </span>
               )}
             </div>
@@ -199,7 +199,7 @@ export default function StockDetailModal({
           }}>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>
               <div style={{ fontSize: 10.5, fontWeight: 800, color: C.white, textTransform: "uppercase", letterSpacing: "0.04em" }}>
-                📐 Camarilla Equation Levels (D-1 Session)
+                📐 Key Support &amp; Resistance Levels (Today)
               </div>
               {camarillaOpen && camarillaOpen !== "DATA_INSUFFICIENT" && (
                 <span style={{
@@ -314,7 +314,7 @@ export default function StockDetailModal({
                   background: "rgba(245,158,11,0.12)", border: "1px solid rgba(245,158,11,0.3)",
                   borderRadius: 6, padding: "2px 8px"
                 }}>
-                  ⏳ NR7 Volatility Compression (Breakout Imminent)
+                  ⏳ Tight Price Squeeze (Big Move Likely)
                 </span>
               )}
             </div>

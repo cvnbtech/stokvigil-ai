@@ -33,6 +33,7 @@ interface AuthScreenProps {
   authSuccess: string | null;
   doAuth: () => void;
   loading: boolean;
+  onTryDemo?: () => void;
 }
 
 export default function AuthScreen({
@@ -56,6 +57,7 @@ export default function AuthScreen({
   authSuccess,
   doAuth,
   loading,
+  onTryDemo,
 }: AuthScreenProps) {
   const rootStyle: React.CSSProperties = {
     minHeight: "100vh",
@@ -82,15 +84,32 @@ export default function AuthScreen({
         <div className="anim-fadeup" style={{ flex: 1, display: "flex", flexDirection: "column", justifyContent: "center", padding: "28px 24px", gap: 20, position: "relative" }}>
 
           {/* LOGO & BRAND */}
-          <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6 }}>
+          <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 8 }}>
             <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
               <TradingAILogo size={44} />
               <div style={{ fontSize: 26, fontWeight: 900, color: C.white, letterSpacing: "-0.5px" }}>
                 StokVigil <span style={{ background: `linear-gradient(135deg, ${C.gold}, ${C.cyan})`, WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent" }}>AI</span>
               </div>
             </div>
-            <div style={{ fontSize: 12, color: C.gold, fontWeight: 800, letterSpacing: "0.04em" }}>
-              Institutional Quantitative Surveillance
+            <div style={{ fontSize: 12, color: C.gold, fontWeight: 800, letterSpacing: "0.04em", textAlign: "center" }}>
+              AI-Powered Stock Signals &amp; Risk Guard for NSE/BSE
+            </div>
+            <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: 6, marginTop: 2 }}>
+              {["AI Signal Score 0–100", "Capital Guard", "₹2L Practice Mode"].map((pill) => (
+                <span
+                  key={pill}
+                  className="glass-card"
+                  style={{
+                    borderRadius: 999,
+                    padding: "4px 10px",
+                    fontSize: 10,
+                    fontWeight: 700,
+                    color: C.gray1,
+                  }}
+                >
+                  {pill}
+                </span>
+              ))}
             </div>
           </div>
 
@@ -294,6 +313,34 @@ export default function AuthScreen({
                     : "Create Account →"
               }
             </Btn>
+
+            {onTryDemo && (
+              <button
+                type="button"
+                onClick={onTryDemo}
+                className="glass-card"
+                style={{
+                  width: "100%",
+                  borderRadius: 14,
+                  padding: "11px 14px",
+                  color: C.gold,
+                  fontSize: 12,
+                  fontWeight: 800,
+                  cursor: "pointer",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  gap: 8,
+                }}
+              >
+                <span>✨ Try Live ₹2L Practice Demo (No Sign-Up)</span>
+              </button>
+            )}
+          </div>
+
+          {/* Multi-broker trust footer */}
+          <div style={{ textAlign: "center", fontSize: 10.5, color: C.gray2, fontWeight: 600 }}>
+            Supports <span style={{ color: C.white, fontWeight: 700 }}>ICICI Breeze</span> · Zerodha, Upstox &amp; Dhan coming soon
           </div>
 
         </div>

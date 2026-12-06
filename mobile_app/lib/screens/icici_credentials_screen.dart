@@ -286,7 +286,7 @@ class _IciciCredentialsScreenState extends State<IciciCredentialsScreen> with Wi
           await Clipboard.setData(const ClipboardData(text: ''));
         } catch (_) {}
         if (mounted) {
-          ErrorHandler.showSuccessSnackBar(context, "✅ Demat Connected & Synced (AES-256 Vault)");
+          ErrorHandler.showSuccessSnackBar(context, "✅ Demat Connected! Syncing your holdings...");
         }
         Future.delayed(const Duration(milliseconds: 1200), widget.onSaved);
       } else {
@@ -349,7 +349,7 @@ class _IciciCredentialsScreenState extends State<IciciCredentialsScreen> with Wi
                   SizedBox(width: 12),
                   Expanded(
                     child: Text(
-                      "✅ Demat Account Connected! Vault secured with AES-256 encryption.",
+                      "✅ Demat Account Connected! Syncing your holdings...",
                       style: TextStyle(color: AppTheme.primaryEmerald, fontWeight: FontWeight.w900, fontSize: 13),
                     ),
                   ),
@@ -402,11 +402,11 @@ class _IciciCredentialsScreenState extends State<IciciCredentialsScreen> with Wi
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            "Institutional 1-Click Onboarding",
+                            "Quick 1-Tap Broker Connect",
                             style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 14),
                           ),
                           Text(
-                            "Log in with standard User ID & OTP • Zero API Keys",
+                            "Sign in with your regular Broker ID & OTP • No setup needed",
                             style: TextStyle(color: AppTheme.textSecondary, fontSize: 11),
                           ),
                         ],
@@ -418,7 +418,7 @@ class _IciciCredentialsScreenState extends State<IciciCredentialsScreen> with Wi
 
                 // Step 1: Login CTA
                 const Text(
-                  "STEP 1: AUTHENTICATE WITH BROKER",
+                  "STEP 1: SIGN IN TO YOUR BROKER",
                   style: TextStyle(color: AppTheme.cyan, fontWeight: FontWeight.w900, fontSize: 11, letterSpacing: 0.5),
                 ),
                 const SizedBox(height: 6),
@@ -426,7 +426,7 @@ class _IciciCredentialsScreenState extends State<IciciCredentialsScreen> with Wi
                   _selectedBroker == 'dhan'
                       ? "Generate or copy your Dhan Access Token from web.dhan.co -> My Profile -> DhanHQ Trading APIs."
                       : (_selectedBroker == 'angel'
-                          ? "Enter your Angel One Client Code, SmartAPI API Key & daily JWT session token."
+                          ? "Enter your Angel One Client Code, API Key & daily login code."
                           : "Opens the official, secure ICICI Direct authentication portal in your browser."),
                   style: const TextStyle(color: AppTheme.textSecondary, fontSize: 12, height: 1.4),
                 ),
@@ -460,9 +460,9 @@ class _IciciCredentialsScreenState extends State<IciciCredentialsScreen> with Wi
                               _selectedBroker == 'dhan'
                                   ? "Open Dhan HQ Portal"
                                   : ((_selectedBroker == 'angelone' || _selectedBroker == 'angel')
-                                      ? "Open Angel SmartAPI Portal"
+                                      ? "Sign In with Angel One"
                                       : (_selectedBroker == 'zerodha'
-                                          ? "Open Zerodha Kite OAuth"
+                                          ? "Sign In with Zerodha Kite"
                                           : ((_loginUrl.isNotEmpty && _loginUrl.contains("api_key=") && !_loginUrl.endsWith("api_key="))
                                               ? "1-Tap ICICI Direct Login"
                                               : "Connecting to ICICI Direct..."))),
@@ -542,8 +542,8 @@ class _IciciCredentialsScreenState extends State<IciciCredentialsScreen> with Wi
                       _selectedBroker == 'dhan'
                           ? "STEP 2: ACCESS TOKEN"
                           : (_selectedBroker == 'angelone' || _selectedBroker == 'angel'
-                              ? "STEP 2: JWT SESSION TOKEN"
-                              : (_selectedBroker == 'zerodha' ? "STEP 2: KITE REQUEST / ACCESS TOKEN" : "STEP 2: SESSION TOKEN")),
+                              ? "STEP 2: DAILY LOGIN CODE"
+                              : (_selectedBroker == 'zerodha' ? "STEP 2: KITE LOGIN CODE" : "STEP 2: DAILY LOGIN CODE")),
                       style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 11, letterSpacing: 0.5),
                     ),
                     GestureDetector(
@@ -655,7 +655,7 @@ class _IciciCredentialsScreenState extends State<IciciCredentialsScreen> with Wi
                     Icon(Icons.shield_outlined, color: AppTheme.textSecondary, size: 14),
                     SizedBox(width: 6),
                     Text(
-                      "AES-256 Vault Encrypted • Zero Plaintext Storage",
+                      "Encrypted & Private • Zero Plaintext Storage",
                       style: TextStyle(color: AppTheme.textSecondary, fontSize: 11, fontWeight: FontWeight.w700),
                     ),
                   ],
@@ -761,9 +761,9 @@ class _IciciCredentialsScreenState extends State<IciciCredentialsScreen> with Wi
         const SizedBox(height: 8),
         Row(
           children: [
-            card(id: 'angelone', title: 'Angel One', sub: 'SmartAPI JWT', logo: const AngelOneLogo(size: 16)),
+            card(id: 'angelone', title: 'Angel One', sub: 'Daily Login', logo: const AngelOneLogo(size: 16)),
             const SizedBox(width: 8),
-            card(id: 'zerodha', title: 'Zerodha', sub: 'Kite Connect', logo: const ZerodhaLogo(size: 16)),
+            card(id: 'zerodha', title: 'Zerodha', sub: 'Kite Login', logo: const ZerodhaLogo(size: 16)),
           ],
         ),
       ],

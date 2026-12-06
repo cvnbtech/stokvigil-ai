@@ -95,10 +95,9 @@ export default function SettingsTab({
       </div>
 
       {/* User Profile Card */}
-      <div style={{
-        background: "linear-gradient(135deg, rgba(24,21,19,0.78) 0%, rgba(18,23,42,0.95) 100%)",
-        border: `1.5px solid ${C.borderCyan}`, borderRadius: 20, padding: 18,
-        boxShadow: "0 10px 30px rgba(249,115,22,0.08)", position: "relative", overflow: "hidden"
+      <div className="glass-card" style={{
+        borderColor: C.borderCyan, borderRadius: 20, padding: 18,
+        position: "relative", overflow: "hidden"
       }}>
         <div style={{
           position: "absolute", top: -20, right: -20, width: 90, height: 90,

@@ -61,7 +61,7 @@ export default function TradeOrderModal({
   onExecute,
 }: TradeOrderModalProps) {
   const brokerLabel = isPaperMode
-    ? "Paper Sandbox (₹2L)"
+    ? "Practice Mode (₹2L)"
     : connectedBroker === "zerodha"
       ? "Zerodha Kite"
       : connectedBroker === "dhan"
@@ -143,7 +143,7 @@ export default function TradeOrderModal({
                     fontSize: 11, fontWeight: 800,
                   }}
                 >
-                  🧪 Paper Sandbox
+                  🧪 Practice Mode
                 </button>
               </div>
             )}
@@ -199,7 +199,7 @@ export default function TradeOrderModal({
                     transition: "all 0.2s ease",
                   }}
                 >
-                  {t === "SL-L" ? "SL-LIMIT" : `${t} ORDER`}
+                  {t === "SL-L" ? "STOP-LOSS LIMIT" : `${t} ORDER`}
                 </button>
               ))}
             </div>
@@ -245,7 +245,7 @@ export default function TradeOrderModal({
                 {setAutoTrailSl && (
                   <label style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 4, cursor: "pointer", background: "rgba(249,115,22,0.08)", borderRadius: 8, padding: "7px 10px", border: `1px solid ${autoTrailSl ? C.borderCyan : C.border}` }}>
                     <span style={{ fontSize: 10.5, fontWeight: 800, color: autoTrailSl ? C.cyan : C.gray1 }}>
-                      🛡️ Server Auto-Trail SL-L (Chandelier ATR)
+                      🛡️ Auto-Trail Stop-Loss (Volatility-Based)
                     </span>
                     <input
                       type="checkbox"

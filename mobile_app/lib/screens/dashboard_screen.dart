@@ -294,7 +294,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           border: Border.all(color: AppTheme.gold.withOpacity(0.42)),
                         ),
                         child: const Text(
-                          "OMS",
+                          "Orders",
                           style: TextStyle(color: AppTheme.gold, fontWeight: FontWeight.w900, fontSize: 11),
                         ),
                       ),
@@ -388,7 +388,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           ),
                           alignment: Alignment.center,
                           child: Text(
-                            "₹2L Paper Sandbox",
+                            "₹2L Practice",
                             style: TextStyle(
                               color: _isPaperMode ? AppTheme.gold : AppTheme.textSecondary,
                               fontWeight: FontWeight.w900,
@@ -423,7 +423,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         ),
                         if (_fiiDiiFlows != null)
                           Text(
-                            "FII+DII ${(_fiiDiiFlows!['combined_net'] ?? 0) >= 0 ? '+' : ''}₹${((_fiiDiiFlows!['combined_net'] ?? 0) as num).toStringAsFixed(0)} Cr",
+                            "Institutions ${(_fiiDiiFlows!['combined_net'] ?? 0) >= 0 ? '+' : ''}₹${((_fiiDiiFlows!['combined_net'] ?? 0) as num).toStringAsFixed(0)} Cr",
                             style: TextStyle(
                               color: (_fiiDiiFlows!['combined_net'] ?? 0) >= 0 ? AppTheme.primaryEmerald : AppTheme.dangerRose,
                               fontSize: 11,
@@ -495,7 +495,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text(
-                          _isPaperMode ? "PAPER SANDBOX VAULT" : "STOKVIGIL VAULT",
+                          _isPaperMode ? "PRACTICE VAULT (₹2L)" : "STOKVIGIL VAULT",
                           style: const TextStyle(
                             color: Color(0xE6FFFFFF),
                             fontSize: 11,
@@ -584,14 +584,25 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       spacing: 8,
                       runSpacing: 6,
                       children: [
-                        Text(
-                          _isPortfolioVisible
-                              ? "${isPositive ? '↑ +' : '↓ -'}₹${_formatCurrency(displayPnl.abs())}"
-                              : "••••••",
-                          style: TextStyle(
-                            color: isPositive ? AppTheme.primaryEmerald : AppTheme.dangerRose,
-                            fontWeight: FontWeight.w900,
-                            fontSize: 14,
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: const Color(0x590E0D0C),
+                            borderRadius: BorderRadius.circular(999),
+                            border: Border.all(
+                              color: Colors.white.withOpacity(0.22),
+                              width: 1,
+                            ),
+                          ),
+                          child: Text(
+                            _isPortfolioVisible
+                                ? "${isPositive ? '↑ +' : '↓ -'}₹${_formatCurrency(displayPnl.abs())}"
+                                : "••••••",
+                            style: TextStyle(
+                              color: isPositive ? AppTheme.primaryEmerald : AppTheme.dangerRose,
+                              fontWeight: FontWeight.w900,
+                              fontSize: 13,
+                            ),
                           ),
                         ),
                         Container(
@@ -616,7 +627,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           ),
                         ),
                         Text(
-                          _isPaperMode ? "Virtual Capital ₹2L" : "All Time",
+                          _isPaperMode ? "Practice Capital ₹2L" : "All Time",
                           style: const TextStyle(
                             color: Color(0xD9FFFFFF),
                             fontSize: 11.5,
@@ -761,7 +772,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     },
                   ),
                   CircularOrbButton(
-                    label: "SL-L",
+                    label: "Stop-Loss",
                     icon: Icons.shield_outlined,
                     accentColor: AppTheme.gold,
                     onTap: () {
@@ -797,7 +808,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 children: [
                   Flexible(
                     child: Text(
-                      _isPaperMode ? "Paper Sandbox Positions" : "Active Holdings",
+                      _isPaperMode ? "Practice Positions" : "Active Holdings",
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w900),
                     ),
@@ -886,7 +897,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                           onPressed: () => setState(() => _isPaperMode = true),
                                           icon: const Icon(Icons.science_outlined, color: AppTheme.gold, size: 16),
                                           label: const Text(
-                                            "Try ₹2L Paper Sandbox",
+                                            "Try ₹2L Practice Mode",
                                             style: TextStyle(
                                               color: AppTheme.gold,
                                               fontWeight: FontWeight.w800,

@@ -342,7 +342,7 @@ export default function HomeTab({
             </div>
             <div style={{ minWidth: 0 }}>
               <div style={{ fontSize: 10, color: C.gray2, fontWeight: 700 }}>
-                {isPaperMode ? "Paper Equity" : "Demat Value"}
+                {isPaperMode ? "Practice Equity" : "Demat Value"}
               </div>
               <div className="tabular-nums" style={{ fontSize: 13.5, fontWeight: 900, color: C.white, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
                 {isPortfolioVisible
@@ -358,7 +358,7 @@ export default function HomeTab({
             </div>
             <div style={{ minWidth: 0 }}>
               <div style={{ fontSize: 10, color: C.gray2, fontWeight: 700 }}>
-                {isPaperMode ? "Paper P&L" : "Total P&L"}
+                {isPaperMode ? "Practice P&L" : "Total P&L"}
               </div>
               <div className="tabular-nums" style={{ fontSize: 13.5, fontWeight: 900, color: effectiveValue > 0 ? (effectivePnl >= 0 ? C.emerald : C.rose) : C.white, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
                 {isPortfolioVisible
@@ -375,7 +375,7 @@ export default function HomeTab({
               ⇄
             </div>
             <div style={{ minWidth: 0 }}>
-              <div style={{ fontSize: 10, color: C.gray2, fontWeight: 700 }}>FII + DII</div>
+              <div style={{ fontSize: 10, color: C.gray2, fontWeight: 700 }}>Institutional Flow</div>
               <div className="tabular-nums" style={{ fontSize: 13.5, fontWeight: 900, color: fiiDiiFlows?.combined_net != null ? (fiiDiiFlows.combined_net >= 0 ? C.emerald : C.rose) : C.white, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
                 {fiiDiiFlows?.combined_net != null
                   ? `${fiiDiiFlows.combined_net >= 0 ? "+" : ""}₹${Number(fiiDiiFlows.combined_net).toLocaleString("en-IN")} Cr`
@@ -404,8 +404,13 @@ export default function HomeTab({
           style={{ borderRadius: 24, padding: 18, cursor: "pointer", display: "flex", flexDirection: "column", gap: 10 }}
         >
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}>
-            <div style={{ fontSize: 13, fontWeight: 800, color: C.white }}>
-              {featuredClean} <span style={{ color: C.gray2, fontWeight: 600 }}>· Camarilla & VWAP</span>
+            <div>
+              <div style={{ fontSize: 13, fontWeight: 800, color: C.white }}>
+                {featuredClean} <span style={{ color: C.gray2, fontWeight: 600 }}>· Key Price Levels &amp; Fair Value</span>
+              </div>
+              <div style={{ fontSize: 10.5, color: C.gray2, fontWeight: 500, marginTop: 1 }}>
+                Key intraday breakout targets &amp; institutional fair-value line
+              </div>
             </div>
             <div style={{ display: "flex", alignItems: "center", gap: 12, fontSize: 11, fontWeight: 700 }}>
               <span style={{ display: "inline-flex", alignItems: "center", gap: 5, color: C.gray1 }}>
@@ -484,15 +489,19 @@ export default function HomeTab({
                 ))}
               </div>
             </>
+          ) : chartLoading ? (
+            <div style={{ minHeight: 150, display: "flex", flexDirection: "column", justifyContent: "space-between", gap: 10, padding: "8px 4px" }}>
+              <div className="glass-shimmer" style={{ height: 18, width: "36%", borderRadius: 999 }} />
+              <div className="glass-shimmer" style={{ height: 94, width: "100%", borderRadius: 16 }} />
+              <div className="glass-shimmer" style={{ height: 12, width: "62%", borderRadius: 999 }} />
+            </div>
           ) : (
             <div style={{ minHeight: 150, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 6, textAlign: "center", padding: "16px 8px" }}>
               <div className="tabular-nums" style={{ fontSize: 22, fontWeight: 900, color: C.white }}>
                 {displayPrice != null ? `₹${displayPrice.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : "--"}
               </div>
               <div style={{ fontSize: 11.5, color: C.gray1, fontWeight: 600 }}>
-                {chartLoading
-                  ? `Fetching live 5m intraday candles for ${featuredClean}…`
-                  : `Awaiting live /api/stocks/candles feed for ${featuredClean}. Tap to open chart view.`}
+                Live intraday candles for {featuredClean} will appear here. Tap to open full chart.
               </div>
             </div>
           )}
@@ -502,8 +511,13 @@ export default function HomeTab({
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: 14 }}>
           {/* Confluence Card */}
           <div className="glass-card" style={{ borderRadius: 22, padding: 16, display: "flex", flexDirection: "column", gap: 12 }}>
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-              <span style={{ fontSize: 13.5, fontWeight: 800, color: C.white }}>Confluence</span>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+              <div>
+                <span style={{ fontSize: 13.5, fontWeight: 800, color: C.white }} title="Multi-factor AI conviction score combining trend, volume, and institutional flow (0–100)">
+                  AI Confluence
+                </span>
+                <div style={{ fontSize: 10, color: C.gray2, fontWeight: 600 }}>Trend + Volume Conviction</div>
+              </div>
               <span className="glass-card" style={{ borderRadius: 999, padding: "2px 8px", fontSize: 9.5, fontWeight: 800, color: C.gray1 }}>
                 {featuredClean}
               </span>
@@ -517,7 +531,7 @@ export default function HomeTab({
                   <div style={{ width: `${techPct ?? 0}%`, height: "100%", borderRadius: 99, background: C.cyan }} />
                 </div>
                 <div style={{ fontSize: 10, color: C.gray1, fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-                  {mtfText !== "--" ? mtfText : "Tech"}
+                  {mtfText !== "--" ? mtfText : "Multi-Timeframe"}
                 </div>
               </div>
               <div className="glass-card" style={{ borderRadius: 16, padding: "12px 10px", textAlign: "center" }}>
@@ -527,7 +541,9 @@ export default function HomeTab({
                 <div style={{ height: 4, borderRadius: 99, background: "rgba(255,255,255,0.12)", margin: "8px auto 6px", overflow: "hidden" }}>
                   <div style={{ width: vsaText !== "--" ? "76%" : "0%", height: "100%", borderRadius: 99, background: C.cyan }} />
                 </div>
-                <div style={{ fontSize: 10, color: C.gray1, fontWeight: 600 }}>Flow / VSA</div>
+                <div style={{ fontSize: 10, color: C.gray1, fontWeight: 600 }} title="Volume Spread Analysis & FII/DII Institutional Flow">
+                  Smart-Money Flow
+                </div>
               </div>
             </div>
           </div>
@@ -536,14 +552,16 @@ export default function HomeTab({
           <div className="glass-card" style={{ borderRadius: 22, padding: 16, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
             <div style={{ display: "flex", flexDirection: "column", gap: 6, flex: 1, minWidth: 0 }}>
               <div style={{ fontSize: 13.5, fontWeight: 800, color: C.white }}>Portfolio Safety</div>
-              <div style={{ fontSize: 10.5, color: C.gray2, fontWeight: 600 }}>Capital Guard</div>
+              <div style={{ fontSize: 10.5, color: safetyPct >= 70 ? C.emerald : safetyPct >= 45 ? C.gold : C.rose, fontWeight: 700 }}>
+                {safetyPct >= 70 ? "Capital Guard · Protected" : safetyPct >= 45 ? "Capital Guard · Moderate" : "Capital Guard · Elevated Risk"}
+              </div>
               <div className="tabular-nums" style={{ fontSize: 14, fontWeight: 900, color: C.white, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
                 {isPortfolioVisible
                   ? `₹${Math.max(0, effectiveInvested || effectiveValue).toLocaleString("en-IN", { maximumFractionDigits: 0 })}`
                   : "₹ ••••••"}
               </div>
               <div style={{ height: 4, borderRadius: 99, background: "rgba(255,255,255,0.12)", overflow: "hidden", marginTop: 2 }}>
-                <div style={{ width: `${safetyPct}%`, height: "100%", borderRadius: 99, background: C.cyan }} />
+                <div style={{ width: `${safetyPct}%`, height: "100%", borderRadius: 99, background: safetyPct >= 70 ? C.emerald : safetyPct >= 45 ? C.cyan : C.rose }} />
               </div>
             </div>
             <SafetyRingGauge pct={safetyPct} size={68} />
@@ -597,13 +615,13 @@ export default function HomeTab({
             onClick={() => featured ? onQuickTrade?.(featured, "SELL", "LIMIT", isPaperMode) : onViewAllSignals?.()}
           />
           <GlassOrbButton
-            label="SL-L"
+            label="Stop-Loss"
             accentColor={C.white}
             icon={<span style={{ fontSize: 10, fontWeight: 900 }}>SL</span>}
             onClick={() => featured ? onQuickTrade?.(featured, "BUY", "SL-L", isPaperMode) : onViewAllSignals?.()}
           />
           <GlassOrbButton
-            label="Paper"
+            label="Practice"
             active={isPaperMode}
             icon={<span style={{ fontSize: 10, fontWeight: 900 }}>₹2L</span>}
             onClick={() => featured ? onQuickTrade?.(featured, "BUY", "LIMIT", true) : onViewAllSignals?.()}
@@ -622,21 +640,32 @@ export default function HomeTab({
                 STOKVIGIL VAULT
               </span>
               <span style={{ fontSize: 10.5, fontWeight: 800, color: "rgba(255,255,255,0.85)" }}>
-                {isPaperMode ? "PAPER ₹2L" : "DEMAT"}
+                {isPaperMode ? "PRACTICE ₹2L" : "DEMAT"}
               </span>
             </div>
             <div style={{ position: "relative", zIndex: 2, display: "flex", justifyContent: "space-between", alignItems: "flex-end" }}>
               <div>
-                <div className="tabular-nums" style={{ fontSize: 22, fontWeight: 900, color: "#FFFFFF", lineHeight: 1.05 }}>
+                <div className="tabular-nums" style={{ fontSize: 22, fontWeight: 900, color: "#FFFFFF", lineHeight: 1.05, textShadow: "0 1px 10px rgba(14,13,12,0.45)" }}>
                   {isPortfolioVisible
                     ? `₹${effectiveValue.toLocaleString("en-IN", { maximumFractionDigits: 0 })}`
                     : "₹ ••••••"}
                 </div>
-                <div style={{ fontSize: 10.5, color: "rgba(255,255,255,0.85)", fontWeight: 600, marginTop: 2 }}>
-                  {isPaperMode ? "Virtual Capital ₹2L" : hasCredentials ? "Connected Capital" : "Portfolio Value"}
+                <div style={{ fontSize: 10.5, color: "rgba(255,255,255,0.92)", fontWeight: 600, marginTop: 3 }}>
+                  {isPaperMode ? "Practice Capital ₹2L" : hasCredentials ? "Connected Capital" : "Portfolio Value"}
                 </div>
               </div>
-              <div className="tabular-nums" style={{ fontSize: 12, fontWeight: 900, color: "#FFFFFF" }}>
+              <div
+                className="tabular-nums"
+                style={{
+                  fontSize: 11.5,
+                  fontWeight: 900,
+                  color: isPortfolioVisible ? (effectivePnlPct >= 0 ? C.emerald : C.rose) : "#FFFFFF",
+                  background: "rgba(14,13,12,0.58)",
+                  border: "1px solid rgba(255,255,255,0.24)",
+                  borderRadius: 999,
+                  padding: "3px 9px",
+                }}
+              >
                 {isPortfolioVisible ? `${effectivePnlPct >= 0 ? "+" : ""}${effectivePnlPct.toFixed(2)}%` : "•••%"}
               </div>
             </div>

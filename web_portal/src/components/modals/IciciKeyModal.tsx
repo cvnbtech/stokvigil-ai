@@ -88,7 +88,7 @@ export default function IciciKeyModal({
               <span>⚡ Connect Demat Broker</span>
             </div>
             <div style={{ fontSize: 11, color: C.gray1, marginTop: 3 }}>
-              {isIcici ? "Institutional Master App Model • 1-Tap Daily OAuth" : "Encrypted AES-256 Session Vault • Daily Broker Auth"}
+              {isIcici ? "1-Tap Secure Daily Login" : "Daily Broker Login"}
             </div>
           </div>
           <button
@@ -164,7 +164,7 @@ export default function IciciKeyModal({
 
         {keySaved && (
           <div style={{ background: "rgba(16,185,129,0.12)", border: `1px solid rgba(16,185,129,0.3)`, borderRadius: 12, padding: "10px 14px", fontSize: 12, color: C.emerald, fontWeight: 800, marginBottom: 14 }}>
-            ✅ Demat Connected & Encrypted (AES-256)! Syncing holdings...
+            ✅ Demat Connected! Syncing your holdings...
           </div>
         )}
 
@@ -174,13 +174,13 @@ export default function IciciKeyModal({
           borderRadius: 14, padding: "12px 14px", marginBottom: 14,
         }}>
           <div style={{ fontSize: 11, fontWeight: 900, color: C.cyan, textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 4 }}>
-            Step 1: Authenticate with {isIcici ? "ICICI Direct" : isDhan ? "Dhan HQ" : isZerodha ? "Zerodha Kite" : "Angel One SmartAPI"}
+            Step 1: Sign In to {isIcici ? "ICICI Direct" : isDhan ? "Dhan HQ" : isZerodha ? "Zerodha Kite" : "Angel One"}
           </div>
           <div style={{ fontSize: 11, color: C.gray1, lineHeight: 1.4, marginBottom: 10 }}>
-            {isIcici && "Opens official ICICI login. Upon redirect, StokVigil auto-captures your session token."}
-            {isDhan && "Sign in to web.dhan.co -> My Profile -> DhanHQ Trading APIs to copy your Client ID & Access Token."}
-            {isAngel && "Authenticate via SmartAPI Publisher Login using your Angel One Client Code, MPIN & TOTP."}
-            {isZerodha && "Authenticate via Kite Connect v3 OAuth and paste your request_token or daily access_token."}
+            {isIcici && "Opens official ICICI Direct login. Once you sign in, StokVigil connects automatically."}
+            {isDhan && "Sign in to web.dhan.co → My Profile → DhanHQ Trading APIs to copy your Client ID & Access Token."}
+            {isAngel && "Sign in using your Angel One Client Code, MPIN & OTP."}
+            {isZerodha && "Sign in via Zerodha Kite and paste your daily login code below."}
           </div>
           <button
             type="button"
@@ -205,7 +205,7 @@ export default function IciciKeyModal({
             }}
           >
             {isIcici ? <IciciDirectLogo size={18} /> : isDhan ? <DhanHqLogo size={18} /> : isZerodha ? <ZerodhaLogo size={18} /> : <AngelOneLogo size={18} />}
-            <span>{isIcici ? (isIciciUrlReady ? "1-Click ICICI Direct Login" : "Connecting to Broker Login...") : isDhan ? "Open Dhan HQ Portal" : isZerodha ? "Open Zerodha Kite OAuth" : "Open Angel One SmartAPI Login"}</span>
+            <span>{isIcici ? (isIciciUrlReady ? "1-Click ICICI Direct Login" : "Connecting to Broker Login...") : isDhan ? "Open Dhan HQ Portal" : isZerodha ? "Sign In with Zerodha Kite" : "Sign In with Angel One"}</span>
             <span style={{ fontSize: 11 }}>↗</span>
           </button>
         </div>
@@ -231,7 +231,7 @@ export default function IciciKeyModal({
           <div>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 6 }}>
               <span style={{ fontSize: 11, fontWeight: 900, color: C.white, textTransform: "uppercase" }}>
-                Step 2: {isDhan ? "Access Token" : isAngel ? "SmartAPI JWT Token" : isZerodha ? "Kite Request / Access Token" : "Session Token"}
+                Step 2: {isDhan ? "Access Token" : isAngel ? "Daily Login Code" : isZerodha ? "Kite Login Code" : "Daily Login Code"}
               </span>
               <button
                 type="button"
@@ -242,10 +242,10 @@ export default function IciciKeyModal({
               </button>
             </div>
             <Input
-              label={isDhan ? "Dhan Access Token" : isAngel ? "JWT Token" : isZerodha ? "Kite Token" : "Session Token"}
+              label={isDhan ? "Dhan Access Token" : isAngel ? "Angel One Login Code" : isZerodha ? "Zerodha Login Code" : "ICICI Login Code"}
               value={sessionTok}
               onChange={setSessionTok}
-              placeholder={isIcici ? "Paste your session token (apisession) here" : isZerodha ? "Paste request_token=... or daily access_token" : "Paste your daily broker token here"}
+              placeholder={isIcici ? "Paste your daily login code here (auto-filled on redirect)" : isZerodha ? "Paste your Kite login code here" : "Paste your daily broker login code here"}
             />
           </div>
         </div>
@@ -269,7 +269,7 @@ export default function IciciKeyModal({
 
         {/* Compliance Footer */}
         <div style={{ textAlign: "center", fontSize: 10, color: C.gray1, marginTop: 14, lineHeight: 1.4 }}>
-          🛡️ Non-Advisory Surveillance • AES-256 Vault Encrypted • Zero Plaintext Storage
+          🛡️ Read-Only &amp; Encrypted • Your broker login stays private
         </div>
       </div>
     </div>

@@ -56,7 +56,71 @@ export default function App() {
   const [targetPriceInput, setTargetPriceInput] = useState<string>("");
   const [stopLossPriceInput, setStopLossPriceInput] = useState<string>("");
   const [isPaperMode, setIsPaperMode] = useState<boolean>(false);
+  const [isDemoMode, setIsDemoMode] = useState<boolean>(false);
   const [autoTrailSl, setAutoTrailSl] = useState<boolean>(false);
+
+  const DEMO_HOLDINGS: HoldingItem[] = [
+    {
+      symbol: "RELIANCE.NS",
+      clean_symbol: "RELIANCE",
+      name: "Reliance Industries Ltd",
+      qty: 25,
+      avg: 2890,
+      price: 2984.5,
+      pnl: 2362.5,
+      pnlPct: 3.27,
+      changePct: 1.42,
+      dayHigh: 2998,
+      dayLow: 2935,
+      high52: 3217,
+      sector: "Energy",
+      signal: "STRONG_BUY",
+      signalType: "strong_buy",
+      target: "₹3,090",
+      sl: "₹2,910",
+      confluence_score: 86,
+    },
+    {
+      symbol: "TCS.NS",
+      clean_symbol: "TCS",
+      name: "Tata Consultancy Services",
+      qty: 12,
+      avg: 3980,
+      price: 4112.0,
+      pnl: 1584.0,
+      pnlPct: 3.32,
+      changePct: 0.94,
+      dayHigh: 4135,
+      dayLow: 4065,
+      high52: 4592,
+      sector: "IT",
+      signal: "BUY",
+      signalType: "buy",
+      target: "₹4,240",
+      sl: "₹4,015",
+      confluence_score: 79,
+    },
+    {
+      symbol: "HDFCBANK.NS",
+      clean_symbol: "HDFCBANK",
+      name: "HDFC Bank Ltd",
+      qty: 40,
+      avg: 1645,
+      price: 1698.2,
+      pnl: 2128.0,
+      pnlPct: 3.23,
+      changePct: 1.18,
+      dayHigh: 1705,
+      dayLow: 1670,
+      high52: 1794,
+      sector: "Banking",
+      signal: "HOLD",
+      signalType: "hold",
+      target: "₹1,760",
+      sl: "₹1,655",
+      confluence_score: 74,
+    },
+  ];
 
   // Upstream callbacks via refs to prevent circular hook closures
   const loadUserDataRef = useRef<(uid: string) => void>(null!);
@@ -329,7 +393,7 @@ export default function App() {
   // ─────────────────────────────────────────────
   // AUTHENTICATION SCREEN
   // ─────────────────────────────────────────────
-  if (auth.screen === "auth") {
+  if (auth.screen === "auth" && !isDemoMode) {
     return (
       <AuthScreen
         authTab={auth.authTab}
@@ -352,6 +416,11 @@ export default function App() {
         authSuccess={auth.authSuccess}
         doAuth={auth.doAuth}
         loading={auth.loading}
+        onTryDemo={() => {
+          setIsDemoMode(true);
+          setIsPaperMode(true);
+          portfolio.setIsPortfolioVisible(true);
+        }}
       />
     );
   }
@@ -413,21 +482,21 @@ export default function App() {
       {/* HOME PORTFOLIO TAB */}
       {tab === "home" && (
         <HomeTab
-          user={auth.user}
+          user={isDemoMode ? { name: "Guest Trader", email: "demo@stokvigil.ai" } : auth.user}
           fiiDiiFlows={fiiDiiFlows}
           isPortfolioVisible={portfolio.isPortfolioVisible}
           setIsPortfolioVisible={portfolio.setIsPortfolioVisible}
-          totalValue={portfolio.totalValue}
-          totalInvested={portfolio.totalInvested}
-          totalPnl={portfolio.totalPnl}
-          totalPnlPct={portfolio.totalPnlPct}
+          totalValue={isDemoMode ? 206074.5 : portfolio.totalValue}
+          totalInvested={isDemoMode ? 200000 : portfolio.totalInvested}
+          totalPnl={isDemoMode ? 6074.5 : portfolio.totalPnl}
+          totalPnlPct={isDemoMode ? 3.04 : portfolio.totalPnlPct}
           hasCredentials={portfolio.hasCredentials}
-          holdings={portfolio.holdings}
+          holdings={isDemoMode ? DEMO_HOLDINGS : portfolio.holdings}
           watchlist={watchlist.watchlist}
           alerts={alerts.alerts}
-          paperPortfolio={portfolio.paperPortfolio}
-          portfolioHeat={portfolio.portfolioHeat}
-          activeStock={activeInspector}
+          paperPortfolio={isDemoMode ? { total_portfolio_value: 206074.5, paper_cash_balance: 200000, total_pnl: 6074.5, total_pnl_percent: 3.04, holdings: DEMO_HOLDINGS.map(h => ({ symbol: h.symbol, quantity: h.qty, avg_price: h.avg, current_price: h.price, pnl: h.pnl, pnl_percent: h.pnlPct, exchange: "NSE" })) } : portfolio.paperPortfolio}
+          portfolioHeat={isDemoMode ? { heat_pct: 14 } : portfolio.portfolioHeat}
+          activeStock={activeInspector || (isDemoMode ? DEMO_HOLDINGS[0] : null)}
           isPaperMode={isPaperMode}
           onSelectInspector={(stock) => setInspectorStock(stock)}
           onQuickTrade={(stock, side, mode, paper) => {
@@ -614,7 +683,7 @@ export default function App() {
     },
     {
       id: "orders",
-      label: "Orders & Paper OMS",
+      label: "Orders & Practice Trades",
       icon: (
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
           <rect x="5" y="4" width="14" height="17" rx="2" />
@@ -709,20 +778,27 @@ export default function App() {
           </button>
 
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <button onClick={() => portfolio.openKeyModal()} title={portfolio.hasCredentials ? "Real-time broker feed connected" : "Running on fallback feed. Click to connect broker."} style={{
-              background: portfolio.hasCredentials ? "rgba(52,211,153,0.14)" : "rgba(249,115,22,0.16)",
-              border: `1px solid ${portfolio.hasCredentials ? "rgba(52,211,153,0.38)" : C.borderCyan}`,
+            <button onClick={() => {
+              if (isDemoMode) {
+                setIsDemoMode(false);
+                auth.setScreen("auth");
+                return;
+              }
+              portfolio.openKeyModal();
+            }} title={isDemoMode ? "Exit Demo & Sign In for Live Demat" : portfolio.hasCredentials ? "Real-time broker feed connected" : "Running on fallback feed. Click to connect broker."} style={{
+              background: isDemoMode ? "rgba(250,204,21,0.16)" : portfolio.hasCredentials ? "rgba(52,211,153,0.14)" : "rgba(249,115,22,0.16)",
+              border: `1px solid ${isDemoMode ? C.borderGold : portfolio.hasCredentials ? "rgba(52,211,153,0.38)" : C.borderCyan}`,
               borderRadius: 999, padding: "5px 12px",
-              color: portfolio.hasCredentials ? C.emerald : C.gold,
+              color: isDemoMode ? C.gold : portfolio.hasCredentials ? C.emerald : C.gold,
               fontSize: 11, fontWeight: 800, cursor: "pointer",
               display: "flex", alignItems: "center", gap: 6,
             }}>
-              <span style={{ width: 6, height: 6, borderRadius: "50%", background: portfolio.hasCredentials ? C.emerald : C.cyan }} />
-              {portfolio.hasCredentials ? `${portfolio.connectedBroker?.toUpperCase() || "LIVE"}` : "Connect Broker"}
+              <span style={{ width: 6, height: 6, borderRadius: "50%", background: isDemoMode ? C.gold : portfolio.hasCredentials ? C.emerald : C.cyan }} />
+              {isDemoMode ? "Demo Mode · Sign In" : portfolio.hasCredentials ? `${portfolio.connectedBroker?.toUpperCase() || "LIVE"}` : "Connect Broker"}
             </button>
             <button
-              onClick={() => { auth.setScreen("auth"); auth.setUser(null); auth.setTncAccepted(false); }}
-              title="Sign Out"
+              onClick={() => { setIsDemoMode(false); auth.setScreen("auth"); auth.setUser(null); auth.setTncAccepted(false); }}
+              title={isDemoMode ? "Exit Demo" : "Sign Out"}
               style={{
                 background: "rgba(251,113,133,0.12)", border: "1px solid rgba(251,113,133,0.32)",
                 borderRadius: 999, width: 30, height: 30, color: C.rose, cursor: "pointer",

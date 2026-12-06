@@ -109,7 +109,7 @@ export default function AlertsTab({
           },
           {
             id: "fii",
-            label: "FII Buying",
+            label: "Institutional Buying",
             icon: (c: string) => (
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
                 <path d="M3 21H21M5 21V10M9 21V10M13 21V10M17 21V10M2 10L12 3L22 10H2Z" stroke={c} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
@@ -384,7 +384,7 @@ export default function AlertsTab({
                   borderRadius: 6, padding: "4px 8px", fontSize: 10.5, color: C.cyan,
                   fontWeight: 700, display: "flex", alignItems: "center", justifyContent: "space-between"
                 }}>
-                  <span>⚡ Wyckoff VSA: {a.vsaNote}</span>
+                  <span>⚡ Smart-Money Volume: {a.vsaNote}</span>
                   {a.vix && <span style={{ color: C.gray2, fontSize: 10 }}>VIX: {a.vix}</span>}
                 </div>
               )}
@@ -413,7 +413,7 @@ export default function AlertsTab({
                 >
                   <span style={{ display: "flex", alignItems: "center", gap: 6 }}>
                     <span>🕸️</span>
-                    <span>4-Pillar Confluence Radar</span>
+                    <span>AI Signal Breakdown (4 Factors)</span>
                   </span>
                   <span>{expandedRadarId === a.id ? "▲ Hide" : "▼ View"}</span>
                 </button>
@@ -454,7 +454,7 @@ export default function AlertsTab({
                 }}
               >
                 <span>📊</span>
-                <span>Candles & Camarilla</span>
+                <span>Price Chart &amp; Key Levels</span>
               </button>
 
               <button
