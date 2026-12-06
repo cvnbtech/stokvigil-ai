@@ -47,14 +47,13 @@ export default function PasswordModal({
   return (
     <div style={{
       position: "fixed", inset: 0,
-      background: "rgba(6,8,18,0.92)", backdropFilter: "blur(16px)",
+      background: "rgba(10,9,8,0.68)", backdropFilter: "blur(28px)", WebkitBackdropFilter: "blur(28px)",
       display: "flex", alignItems: "center", justifyContent: "center",
       padding: 20, zIndex: 60,
     }}>
-      <div className="anim-fadeup" style={{
-        width: "100%", maxWidth: 380, background: C.bgCard,
-        border: `1.5px solid ${C.borderCyan}`, borderRadius: 22, padding: 20,
-        boxShadow: "0 20px 50px rgba(0,0,0,0.8)",
+      <div className="anim-fadeup glass-shell" style={{
+        width: "100%", maxWidth: 380,
+        border: `1.5px solid ${C.rimSpec}`, borderRadius: 24, padding: 20,
       }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 16 }}>
           <div style={{ fontSize: 14, fontWeight: 900, color: C.white, display: "flex", alignItems: "center", gap: 6 }}>

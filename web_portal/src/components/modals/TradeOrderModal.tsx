@@ -72,15 +72,14 @@ export default function TradeOrderModal({
   return (
     <div style={{
       position: "fixed", inset: 0,
-      background: "rgba(10,9,8,0.84)", backdropFilter: "blur(16px)",
+      background: "rgba(10,9,8,0.68)", backdropFilter: "blur(28px)", WebkitBackdropFilter: "blur(28px)",
       display: "flex", alignItems: "center", justifyContent: "center",
       padding: 20, zIndex: 60,
     }}>
-      <div className="anim-fadeup" style={{
-        width: "100%", maxWidth: 390, background: C.bgCard,
-        border: `1.5px solid ${tradeData.type === "BUY" ? "rgba(16,185,129,0.5)" : "rgba(239,68,68,0.5)"}`,
-        borderRadius: 22, padding: 22,
-        boxShadow: "0 20px 50px rgba(0,0,0,0.8)",
+      <div className="anim-fadeup glass-shell" style={{
+        width: "100%", maxWidth: 390,
+        border: `1.5px solid ${tradeData.type === "BUY" ? "rgba(52,211,153,0.45)" : "rgba(251,113,133,0.45)"}`,
+        borderRadius: 24, padding: 22,
       }}>
         {/* Header */}
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 16 }}>

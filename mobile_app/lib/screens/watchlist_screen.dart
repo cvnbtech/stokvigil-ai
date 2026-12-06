@@ -702,7 +702,7 @@ class _WatchlistScreenState extends State<WatchlistScreen> {
                             backgroundColor: AppTheme.cardBackground,
                             child: ListView.builder(
                               physics: const AlwaysScrollableScrollPhysics(),
-                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                              padding: const EdgeInsets.fromLTRB(16, 4, 16, 104),
                               itemCount: displayedList.length + 1,
                               itemBuilder: (context, index) {
                               if (index == displayedList.length) {

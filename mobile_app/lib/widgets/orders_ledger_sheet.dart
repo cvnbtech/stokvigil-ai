@@ -1,3 +1,4 @@
+import 'dart:ui';
 import 'package:flutter/material.dart';
 import '../config/theme.dart';
 import '../services/api_service.dart';
@@ -82,18 +83,31 @@ class _OrdersLedgerSheetState extends State<OrdersLedgerSheet> {
       initialChildSize: 0.78,
       minChildSize: 0.5,
       maxChildSize: 0.94,
-      builder: (context, scrollController) => Container(
-        padding: const EdgeInsets.fromLTRB(18, 14, 18, 20),
-        decoration: const BoxDecoration(
-          color: AppTheme.cardBackground,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
-          border: Border(
-            top: BorderSide(color: AppTheme.borderCyan, width: 1.2),
-            left: BorderSide(color: AppTheme.cardBorder, width: 1),
-            right: BorderSide(color: AppTheme.cardBorder, width: 1),
-          ),
-        ),
-        child: Column(
+      builder: (context, scrollController) => ClipRRect(
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 28, sigmaY: 28),
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(18, 14, 18, 24),
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  Color(0x28FFF8EE),
+                  Color(0x16FFF8EE),
+                  Color(0x52181411),
+                ],
+                stops: [0.0, 0.35, 1.0],
+              ),
+              borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+              border: Border(
+                top: BorderSide(color: AppTheme.rimSpecular, width: 1.4),
+                left: BorderSide(color: AppTheme.cardBorder, width: 1),
+                right: BorderSide(color: AppTheme.cardBorder, width: 1),
+              ),
+            ),
+            child: Column(
           children: [
             Container(
               width: 42,
@@ -156,7 +170,7 @@ class _OrdersLedgerSheetState extends State<OrdersLedgerSheet> {
                 margin: const EdgeInsets.only(bottom: 8),
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF161311),
+                  color: const Color(0x18FFF8EE),
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(
                     color: _portfolioHeat!['breached'] == true
@@ -185,7 +199,7 @@ class _OrdersLedgerSheetState extends State<OrdersLedgerSheet> {
                 margin: const EdgeInsets.only(bottom: 10),
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF161311),
+                  color: const Color(0x18FFF8EE),
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(color: AppTheme.borderCyan.withOpacity(0.5)),
                 ),
@@ -256,7 +270,7 @@ class _OrdersLedgerSheetState extends State<OrdersLedgerSheet> {
                               margin: const EdgeInsets.only(bottom: 8),
                               padding: const EdgeInsets.all(11),
                               decoration: BoxDecoration(
-                                color: const Color(0xFF161311),
+                                color: const Color(0x18FFF8EE),
                                 borderRadius: BorderRadius.circular(12),
                                 border: Border.all(color: AppTheme.cardBorder),
                               ),
@@ -305,6 +319,8 @@ class _OrdersLedgerSheetState extends State<OrdersLedgerSheet> {
                         ),
             ),
           ],
+        ),
+      ),
         ),
       ),
     );

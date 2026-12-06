@@ -3,6 +3,7 @@
 import React from "react";
 import Link from "next/link";
 import AuditLedgerView from "../../components/AuditLedgerView";
+import { AmbientGlassBackdrop } from "../../components/ui/UiAtoms";
 
 export default function TransparencyPage() {
   return (
@@ -10,12 +11,14 @@ export default function TransparencyPage() {
       className="ambient-glass-scene"
       style={{
         minHeight: "100vh",
+        position: "relative",
         color: "#FAF7F2",
         fontFamily: "Inter, system-ui, sans-serif",
         padding: "24px 20px 80px 20px",
       }}
     >
-      <div style={{ maxWidth: 1100, margin: "0 auto", display: "flex", flexDirection: "column", gap: 24 }}>
+      <AmbientGlassBackdrop />
+      <div style={{ maxWidth: 1100, margin: "0 auto", display: "flex", flexDirection: "column", gap: 24, position: "relative", zIndex: 1 }}>
         {/* Navigation Bar */}
         <div
           className="glass-pill"

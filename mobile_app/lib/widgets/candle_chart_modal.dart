@@ -1,3 +1,4 @@
+import 'dart:ui';
 import 'package:flutter/material.dart';
 import '../config/theme.dart';
 import '../screens/candle_chart_screen.dart';
@@ -95,18 +96,31 @@ class _CandleChartModalState extends State<CandleChartModal> {
     final isPos = priceChange >= 0;
     final camarilla = _candlePayload?['camarilla'] as Map<String, dynamic>?;
 
-    return Container(
-      height: MediaQuery.of(context).size.height * 0.88,
-      decoration: const BoxDecoration(
-        color: Color(0xFF161311),
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-        border: Border(
-          top: BorderSide(color: Color(0x59F97316), width: 1.5),
-          left: BorderSide(color: Color(0x15FFFFFF), width: 1),
-          right: BorderSide(color: Color(0x15FFFFFF), width: 1),
-        ),
-      ),
-      child: Column(
+    return ClipRRect(
+      borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 28, sigmaY: 28),
+        child: Container(
+          height: MediaQuery.of(context).size.height * 0.88,
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                Color(0x28FFF8EE),
+                Color(0x16FFF8EE),
+                Color(0x52181411),
+              ],
+              stops: [0.0, 0.35, 1.0],
+            ),
+            borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+            border: Border(
+              top: BorderSide(color: AppTheme.rimSpecular, width: 1.4),
+              left: BorderSide(color: AppTheme.cardBorder, width: 1),
+              right: BorderSide(color: AppTheme.cardBorder, width: 1),
+            ),
+          ),
+          child: Column(
         children: [
           // Drag Handle
           Center(
@@ -368,6 +382,8 @@ class _CandleChartModalState extends State<CandleChartModal> {
                         : const SizedBox.shrink(),
           ),
         ],
+      ),
+    ),
       ),
     );
   }

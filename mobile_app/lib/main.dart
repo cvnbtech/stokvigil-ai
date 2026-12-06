@@ -217,10 +217,10 @@ class _MainNavigationWrapperState extends State<MainNavigationWrapper> with Widg
                   gradient: const LinearGradient(
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
-                    colors: [Color(0xC8201C18), Color(0xB8141210)],
+                    colors: [Color(0x28FFF8EE), Color(0x421A1613)],
                   ),
                   borderRadius: BorderRadius.circular(999),
-                  border: Border.all(color: AppTheme.rimSpecular.withOpacity(0.30), width: 1.1),
+                  border: Border.all(color: AppTheme.rimSpecular.withOpacity(0.5), width: 1.2),
                 ),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceAround,

@@ -7,6 +7,7 @@ import {
   Btn,
   Divider,
   TncModal,
+  AmbientGlassBackdrop,
   VisibilityOutlinedIcon,
   VisibilityOffOutlinedIcon,
 } from "../ui/UiAtoms";
@@ -58,8 +59,7 @@ export default function AuthScreen({
 }: AuthScreenProps) {
   const rootStyle: React.CSSProperties = {
     minHeight: "100vh",
-    background:
-      "radial-gradient(circle at 48% 8%, rgba(255, 200, 118, 0.24) 0%, transparent 30%), radial-gradient(circle at 14% 40%, rgba(249, 115, 22, 0.18) 0%, transparent 34%), radial-gradient(circle at 82% 85%, rgba(20, 83, 95, 0.28) 0%, transparent 45%), linear-gradient(155deg, #161412 0%, #0E0D0C 55%, #131110 100%)",
+    position: "relative",
     display: "flex",
     alignItems: "center",
     justifyContent: "center",
@@ -71,11 +71,13 @@ export default function AuthScreen({
     maxWidth: 440,
     borderRadius: 32,
     position: "relative",
+    zIndex: 1,
     overflow: "hidden",
   };
 
   return (
-    <div style={rootStyle}>
+    <div className="ambient-glass-scene" style={rootStyle}>
+      <AmbientGlassBackdrop />
       <div className="glass-shell" style={phoneStyle}>
         <div className="anim-fadeup" style={{ flex: 1, display: "flex", flexDirection: "column", justifyContent: "center", padding: "28px 24px", gap: 20, position: "relative" }}>
 

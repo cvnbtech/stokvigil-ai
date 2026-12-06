@@ -1,3 +1,4 @@
+import 'dart:ui';
 import 'package:flutter/material.dart';
 import '../config/theme.dart';
 import '../models/models.dart';
@@ -64,18 +65,31 @@ class _StockDetailBottomSheetState extends State<StockDetailBottomSheet> {
       initialChildSize: 0.72,
       minChildSize: 0.48,
       maxChildSize: 0.92,
-      builder: (context, scrollController) => Container(
-        padding: const EdgeInsets.fromLTRB(20, 14, 20, 22),
-        decoration: const BoxDecoration(
-          color: AppTheme.cardBackground,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
-          border: Border(
-            top: BorderSide(color: AppTheme.borderCyan, width: 1.2),
-            left: BorderSide(color: AppTheme.cardBorder, width: 1),
-            right: BorderSide(color: AppTheme.cardBorder, width: 1),
-          ),
-        ),
-        child: ListView(
+      builder: (context, scrollController) => ClipRRect(
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 28, sigmaY: 28),
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(20, 14, 20, 26),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  Color(0x28FFF8EE),
+                  Color(0x16FFF8EE),
+                  Color(0x52181411),
+                ],
+                stops: [0.0, 0.35, 1.0],
+              ),
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+              border: const Border(
+                top: BorderSide(color: AppTheme.rimSpecular, width: 1.4),
+                left: BorderSide(color: AppTheme.cardBorder, width: 1),
+                right: BorderSide(color: AppTheme.cardBorder, width: 1),
+              ),
+            ),
+            child: ListView(
           controller: scrollController,
           children: [
             Center(
@@ -178,7 +192,7 @@ class _StockDetailBottomSheetState extends State<StockDetailBottomSheet> {
               Container(
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF161311),
+                  color: const Color(0x18FFF8EE),
                   borderRadius: BorderRadius.circular(14),
                   border: Border.all(color: AppTheme.cardBorder),
                 ),
@@ -230,7 +244,7 @@ class _StockDetailBottomSheetState extends State<StockDetailBottomSheet> {
                   padding: const EdgeInsets.all(12),
                   margin: const EdgeInsets.only(bottom: 14),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF161311),
+                    color: const Color(0x18FFF8EE),
                     borderRadius: BorderRadius.circular(14),
                     border: Border.all(color: AppTheme.cardBorder),
                   ),
@@ -283,25 +297,44 @@ class _StockDetailBottomSheetState extends State<StockDetailBottomSheet> {
             Row(
               children: [
                 Expanded(
-                  child: ElevatedButton.icon(
-                    onPressed: () {
-                      Navigator.of(context).pop();
-                      TradeOrderModal.show(
-                        context,
-                        symbol: h.symbol,
-                        currentPrice: h.currentPrice,
-                        initialType: pnlPos ? 'BUY' : 'SELL',
-                        targetPrice: targetStr,
-                        stopLoss: slStr,
-                        exchange: h.exch,
-                      );
-                    },
-                    icon: const Icon(Icons.bolt_rounded, color: Colors.white, size: 18),
-                    label: const Text("Place Order", style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900)),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppTheme.cyan,
-                      padding: const EdgeInsets.symmetric(vertical: 13),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: const LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [Color(0xFFF59E0B), Color(0xFFEF6C4D), Color(0xFFEA580C)],
+                      ),
+                      borderRadius: BorderRadius.circular(24),
+                      border: Border.all(color: const Color(0x88FFFAF0), width: 1.2),
+                      boxShadow: const [
+                        BoxShadow(
+                          color: Color(0x55F97316),
+                          blurRadius: 18,
+                          offset: Offset(0, 6),
+                        ),
+                      ],
+                    ),
+                    child: ElevatedButton.icon(
+                      onPressed: () {
+                        Navigator.of(context).pop();
+                        TradeOrderModal.show(
+                          context,
+                          symbol: h.symbol,
+                          currentPrice: h.currentPrice,
+                          initialType: pnlPos ? 'BUY' : 'SELL',
+                          targetPrice: targetStr,
+                          stopLoss: slStr,
+                          exchange: h.exch,
+                        );
+                      },
+                      icon: const Icon(Icons.bolt_rounded, color: Colors.white, size: 18),
+                      label: const Text("Place Order", style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900)),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.transparent,
+                        shadowColor: Colors.transparent,
+                        padding: const EdgeInsets.symmetric(vertical: 13),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+                      ),
                     ),
                   ),
                 ),
@@ -317,15 +350,18 @@ class _StockDetailBottomSheetState extends State<StockDetailBottomSheet> {
                     icon: const Icon(Icons.science_outlined, color: Color(0xFFFDE68A), size: 18),
                     label: const Text("Backtest", style: TextStyle(color: Color(0xFFFDE68A), fontWeight: FontWeight.w900)),
                     style: OutlinedButton.styleFrom(
-                      side: const BorderSide(color: Color(0xFFFACC15)),
+                      backgroundColor: const Color(0x16FFF8EE),
+                      side: const BorderSide(color: Color(0x55FACC15)),
                       padding: const EdgeInsets.symmetric(vertical: 13),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
                     ),
                   ),
                 ),
               ],
             ),
           ],
+        ),
+      ),
         ),
       ),
     );
@@ -336,8 +372,12 @@ class _StockDetailBottomSheetState extends State<StockDetailBottomSheet> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
         decoration: BoxDecoration(
-          color: const Color(0xFF161311),
-          borderRadius: BorderRadius.circular(11),
+          gradient: const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0x1EFFF8EE), Color(0x2E161311)],
+          ),
+          borderRadius: BorderRadius.circular(14),
           border: Border.all(color: AppTheme.cardBorder),
         ),
         child: Column(

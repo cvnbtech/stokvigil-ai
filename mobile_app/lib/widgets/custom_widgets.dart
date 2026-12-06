@@ -394,7 +394,7 @@ class CandlestickBreakoutLogoPainter extends CustomPainter {
 }
 
 // ─────────────────────────────────────────────
-// AMBIENT SMOKED ARCHITECTURAL GLASS BACKDROP
+// AMBIENT SMOKED ARCHITECTURAL GLASS BACKDROP (LUMINOUS BOKEH)
 // ─────────────────────────────────────────────
 class AmbientGlassBackground extends StatelessWidget {
   const AmbientGlassBackground({super.key});
@@ -406,31 +406,15 @@ class AmbientGlassBackground extends StatelessWidget {
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xFF161412), Color(0xFF0E0D0C), Color(0xFF131110)],
+          colors: [Color(0xFF1E1915), Color(0xFF0F0D0B), Color(0xFF171310)],
         ),
       ),
       child: Stack(
         children: [
+          // Top-center warm golden pendant lamp bokeh
           Positioned(
-            top: -80,
-            left: -40,
-            child: Container(
-              width: 280,
-              height: 280,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: RadialGradient(
-                  colors: [
-                    const Color(0xFFFFC876).withOpacity(0.20),
-                    Colors.transparent,
-                  ],
-                ),
-              ),
-            ),
-          ),
-          Positioned(
-            top: 160,
-            right: -90,
+            top: -55,
+            left: 55,
             child: Container(
               width: 260,
               height: 260,
@@ -438,24 +422,82 @@ class AmbientGlassBackground extends StatelessWidget {
                 shape: BoxShape.circle,
                 gradient: RadialGradient(
                   colors: [
-                    const Color(0xFFF97316).withOpacity(0.15),
+                    const Color(0xFFFFE6AF).withOpacity(0.54),
+                    const Color(0xFFF59E0B).withOpacity(0.24),
                     Colors.transparent,
                   ],
                 ),
               ),
             ),
           ),
+          // Mid-left amber floor lamp glow
           Positioned(
-            bottom: -90,
-            left: -40,
+            top: 200,
+            left: -75,
             child: Container(
-              width: 300,
-              height: 300,
+              width: 240,
+              height: 240,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 gradient: RadialGradient(
                   colors: [
-                    const Color(0xFF14535F).withOpacity(0.24),
+                    const Color(0xFFFFD085).withOpacity(0.46),
+                    const Color(0xFFF97316).withOpacity(0.20),
+                    Colors.transparent,
+                  ],
+                ),
+              ),
+            ),
+          ),
+          // Mid-right warm sconce bokeh
+          Positioned(
+            top: 130,
+            right: -70,
+            child: Container(
+              width: 250,
+              height: 250,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: RadialGradient(
+                  colors: [
+                    const Color(0xFFFFD892).withOpacity(0.42),
+                    const Color(0xFFEAB308).withOpacity(0.18),
+                    Colors.transparent,
+                  ],
+                ),
+              ),
+            ),
+          ),
+          // Lower-left deep architectural teal contrast
+          Positioned(
+            bottom: -95,
+            left: -40,
+            child: Container(
+              width: 310,
+              height: 310,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: RadialGradient(
+                  colors: [
+                    const Color(0xFF226874).withOpacity(0.44),
+                    Colors.transparent,
+                  ],
+                ),
+              ),
+            ),
+          ),
+          // Lower-right warm amber-coral reflection
+          Positioned(
+            bottom: -70,
+            right: -35,
+            child: Container(
+              width: 260,
+              height: 260,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: RadialGradient(
+                  colors: [
+                    const Color(0xFFF97316).withOpacity(0.28),
                     Colors.transparent,
                   ],
                 ),
@@ -516,14 +558,14 @@ class LiquidGlassSurface extends StatelessWidget {
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
                 colors: [
-                  tintColor ?? const Color(0xB31E1A16),
-                  const Color(0x8C12100E),
+                  tintColor ?? const Color(0x28FFF8EE),
+                  const Color(0x3D1A1613),
                 ],
               ),
               borderRadius: BorderRadius.circular(borderRadius),
               border: Border.all(
-                color: borderColor ?? AppTheme.rimSpecular.withOpacity(0.28),
-                width: 1.1,
+                color: borderColor ?? AppTheme.rimSpecular.withOpacity(0.45),
+                width: 1.2,
               ),
             ),
             child: child,
@@ -712,18 +754,18 @@ class GlassCard extends StatelessWidget {
             ? const LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
-                colors: [Color(0x9E201C18), Color(0x88141210)],
+                colors: [Color(0x21FFF8EE), Color(0x0DFFF8EE), Color(0x42161310)],
               )
             : null,
         color: backgroundColor,
         borderRadius: BorderRadius.circular(22),
         border: Border.all(
           color: borderColor ?? AppTheme.cardBorder,
-          width: 1,
+          width: 1.1,
         ),
         boxShadow: const [
           BoxShadow(
-            color: Color(0x66000000),
+            color: Color(0x59000000),
             blurRadius: 24,
             offset: Offset(0, 8),
           ),
@@ -999,6 +1041,8 @@ class TradeOrderModal extends StatefulWidget {
   final String symbol;
   final double currentPrice;
   final String initialType; // 'BUY' or 'SELL'
+  final String initialOrderType; // 'LIMIT' or 'SL-L'
+  final bool initialIsPaper;
   final String targetPrice;
   final String stopLoss;
   final String? exchange;
@@ -1010,6 +1054,8 @@ class TradeOrderModal extends StatefulWidget {
     required this.symbol,
     required this.currentPrice,
     this.initialType = 'BUY',
+    this.initialOrderType = 'LIMIT',
+    this.initialIsPaper = false,
     this.targetPrice = '',
     this.stopLoss = '',
     this.exchange,
@@ -1022,6 +1068,8 @@ class TradeOrderModal extends StatefulWidget {
     required String symbol,
     required double currentPrice,
     String initialType = 'BUY',
+    String initialOrderType = 'LIMIT',
+    bool initialIsPaper = false,
     String targetPrice = '',
     String stopLoss = '',
     String? exchange,
@@ -1036,6 +1084,8 @@ class TradeOrderModal extends StatefulWidget {
         symbol: symbol,
         currentPrice: currentPrice,
         initialType: initialType,
+        initialOrderType: initialOrderType,
+        initialIsPaper: initialIsPaper,
         targetPrice: targetPrice,
         stopLoss: stopLoss,
         exchange: exchange,
@@ -1072,7 +1122,8 @@ class _TradeOrderModalState extends State<TradeOrderModal> {
   void initState() {
     super.initState();
     _tradeType = widget.initialType;
-    _orderType = 'LIMIT';
+    _orderType = widget.initialOrderType;
+    _isPaper = widget.initialIsPaper;
     _limitPriceController = TextEditingController(text: widget.currentPrice.toStringAsFixed(2));
     final cleanSl = widget.stopLoss.replaceAll(RegExp(r'[^0-9.]'), '');
     _triggerPriceController = TextEditingController(text: cleanSl);

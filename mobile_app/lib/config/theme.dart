@@ -2,15 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 class AppTheme {
-  // Smoked Amber & Gold Liquid Glass Theme (Single Unified Design System)
-  static const Color darkBackground = Color(0xFF0E0D0C);
-  static const Color darkBackgroundDeep = Color(0xFF161412);
-  static const Color cardBackground = Color(0x9E181513); // Smoked translucent charcoal glass
-  static const Color cardBackground2 = Color(0x12FFFFFF); // Subtle inner frosted tile
-  static const Color glassShell = Color(0x8F181513);
-  static const Color glassTile = Color(0x0EFFFFFF);
-  static const Color cardBorder = Color(0x24FFF0DC); // rgba(255,240,220,0.14)
-  static const Color rimSpecular = Color(0x4DFFF0DC); // Top-left warm ivory specular rim
+  // Smoked Amber & Gold Liquid Glass Theme (True Optical Glass Tokens)
+  static const Color darkBackground = Color(0xFF0D0B0A);
+  static const Color darkBackgroundDeep = Color(0xFF1A1512);
+  static const Color cardBackground = Color(0x4A221D19); // Translucent smoked glass
+  static const Color cardBackground2 = Color(0x18FFF8EE); // Subtle frosted inner wash
+  static const Color glassShell = Color(0x421E1A16);
+  static const Color glassTile = Color(0x16FFF8EE);
+  static const Color cardBorder = Color(0x3DFFF4E4); // Luminous frosted border
+  static const Color rimSpecular = Color(0x73FFFAF0); // Bright top-left specular rim
 
   static const Color borderCyan = Color(0x6BF97316); // Warm Amber border
   static const Color borderViolet = Color(0x5CFACC15); // Champagne Gold border

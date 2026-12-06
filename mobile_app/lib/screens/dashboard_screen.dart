@@ -30,6 +30,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   double _totalPnlPct = 0.0;
   double? _totalDayPnl;
   List<PortfolioHolding> _holdings = [];
+  List<double> _sparkPoints = [];
   Map<String, dynamic>? _fiiDiiFlows;
   StreamSubscription<Map<String, dynamic>>? _tickSub;
 
@@ -159,6 +160,22 @@ class _DashboardScreenState extends State<DashboardScreen> {
         _holdings = list.map((item) => PortfolioHolding.fromJson(item)).toList();
         _isLoading = false;
       });
+
+      // Fetch real intraday 5m closes for primary holding sparkline
+      if (_holdings.isNotEmpty) {
+        final primarySym = _holdings.first.symbol;
+        ApiService().fetchStockCandles(symbol: primarySym, interval: '5m', period: '1d').then((candlePayload) {
+          if (!mounted || candlePayload == null) return;
+          final rawCandles = (candlePayload['candles'] as List?) ?? [];
+          final closes = rawCandles
+              .map((c) => (c is Map && c['close'] is num) ? (c['close'] as num).toDouble() : null)
+              .whereType<double>()
+              .toList();
+          if (closes.length >= 2) {
+            setState(() => _sparkPoints = closes.length > 36 ? closes.sublist(closes.length - 36) : closes);
+          }
+        });
+      }
     }
   }
 
@@ -237,18 +254,29 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final displayHoldings = _isPaperMode ? paperHoldings : _holdings;
     final isPositive = displayPnl >= 0;
 
+    final heatPctRaw = _paperPortfolio?['portfolio_heat']?['heat_pct'];
     final safeCount = displayHoldings.where((h) => h.pnlPercent >= -3.5).length;
-    final safetyPct = displayHoldings.isNotEmpty ? ((safeCount / displayHoldings.length) * 100).round() : 100;
+    final safetyPct = (_isPaperMode && heatPctRaw is num)
+        ? (100 - heatPctRaw.round()).clamp(0, 100)
+        : (displayHoldings.isNotEmpty ? ((safeCount / displayHoldings.length) * 100).round() : 100);
 
     return Scaffold(
       backgroundColor: Colors.transparent,
       body: SafeArea(
         bottom: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20.0, 14.0, 20.0, 0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
+        child: RefreshIndicator(
+          onRefresh: _loadPortfolioData,
+          color: AppTheme.cyan,
+          backgroundColor: AppTheme.cardBackground,
+          child: CustomScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            slivers: [
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(20.0, 14.0, 20.0, 0),
+                sliver: SliverToBoxAdapter(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
               // Top Brand Header with Key Active Badge
               StokVigilBrandHeader(
                 logoSize: 38,
@@ -318,11 +346,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
               ),
               const SizedBox(height: 12),
 
-              // Live Demat vs Paper Sandbox Switcher (Smoked Glass Pill)
+              // Live Demat vs Paper Sandbox Switcher (Translucent Glass Pill)
               Container(
                 padding: const EdgeInsets.all(3),
                 decoration: BoxDecoration(
-                  color: const Color(0x88141210),
+                  color: const Color(0x16FFF8EE),
                   borderRadius: BorderRadius.circular(999),
                   border: Border.all(color: AppTheme.cardBorder),
                 ),
@@ -373,45 +401,49 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   ],
                 ),
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 12),
 
-              // Dynamic Greeting & User Name
+              // Compact Frosted Status Ribbon: User + Portfolio Safety + FII/DII Net
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        _getGreeting(),
-                        style: const TextStyle(
-                          color: AppTheme.textSecondary,
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w600,
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          "${_getGreeting().replaceAll('👋', '').trim()}, ${_getUserName()}",
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: AppTheme.textPrimary,
+                            fontSize: 15,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -0.2,
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        _getUserName(),
-                        style: const TextStyle(
-                          color: AppTheme.textPrimary,
-                          fontSize: 21,
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: -0.4,
-                        ),
-                      ),
-                    ],
+                        if (_fiiDiiFlows != null)
+                          Text(
+                            "FII+DII ${(_fiiDiiFlows!['combined_net'] ?? 0) >= 0 ? '+' : ''}₹${((_fiiDiiFlows!['combined_net'] ?? 0) as num).toStringAsFixed(0)} Cr",
+                            style: TextStyle(
+                              color: (_fiiDiiFlows!['combined_net'] ?? 0) >= 0 ? AppTheme.primaryEmerald : AppTheme.dangerRose,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                      ],
+                    ),
                   ),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                     decoration: BoxDecoration(
-                      color: const Color(0x14FFFFFF),
+                      color: const Color(0x18FFF8EE),
                       borderRadius: BorderRadius.circular(999),
                       border: Border.all(color: AppTheme.cardBorder),
                     ),
                     child: Row(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
-                        PortfolioSafetyRing(percent: safetyPct, size: 28),
+                        PortfolioSafetyRing(percent: safetyPct, size: 26),
                         const SizedBox(width: 6),
                         Text(
                           "Safety $safetyPct%",
@@ -424,133 +456,37 @@ class _DashboardScreenState extends State<DashboardScreen> {
               ),
               const SizedBox(height: 14),
 
-              // Institutional FII / DII Flow Bar (Smoked Glass)
-              if (_fiiDiiFlows != null) ...[
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-                  decoration: BoxDecoration(
-                    color: const Color(0x9E181513),
-                    borderRadius: BorderRadius.circular(18),
-                    border: Border.all(color: AppTheme.cardBorder),
-                  ),
-                  child: Column(
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Expanded(
-                            child: Row(
-                              children: [
-                                const Text("🏛️ ", style: TextStyle(fontSize: 12)),
-                                const Flexible(
-                                  child: Text(
-                                    "Institutional FII / DII Flows",
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.bold),
-                                  ),
-                                ),
-                                const SizedBox(width: 4),
-                                Text(
-                                  "(${_fiiDiiFlows!['date'] ?? ''})",
-                                  style: const TextStyle(color: AppTheme.textMuted, fontSize: 9.5),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                            decoration: BoxDecoration(
-                              color: (_fiiDiiFlows!['combined_net'] ?? 0) >= 0
-                                  ? AppTheme.primaryEmerald.withOpacity(0.15)
-                                  : AppTheme.dangerRose.withOpacity(0.15),
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                            child: Text(
-                              (_fiiDiiFlows!['sentiment'] ?? 'BALANCED').toString().replaceAll('_', ' '),
-                              style: TextStyle(
-                                color: (_fiiDiiFlows!['combined_net'] ?? 0) >= 0 ? AppTheme.primaryEmerald : AppTheme.dangerRose,
-                                fontSize: 9,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ),
-                        ],
+              // Stacked Luminous Hero STOKVIGIL VAULT Card (Matches Reference Lip)
+              Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Positioned(
+                    left: 16,
+                    right: 16,
+                    bottom: -8,
+                    child: Container(
+                      height: 24,
+                      decoration: BoxDecoration(
+                        color: const Color(0x22FFF8EE),
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(color: AppTheme.cardBorder),
                       ),
-                      const SizedBox(height: 10),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Column(
-                              children: [
-                                const Text("FII NET", style: TextStyle(color: AppTheme.textMuted, fontSize: 9, fontWeight: FontWeight.bold)),
-                                const SizedBox(height: 2),
-                                Text(
-                                  "${(_fiiDiiFlows!['fii']?['net'] ?? 0) >= 0 ? '+' : ''}₹${((_fiiDiiFlows!['fii']?['net'] ?? 0) as num).toStringAsFixed(0)} Cr",
-                                  style: TextStyle(
-                                    color: (_fiiDiiFlows!['fii']?['net'] ?? 0) >= 0 ? AppTheme.primaryEmerald : AppTheme.dangerRose,
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          Expanded(
-                            child: Column(
-                              children: [
-                                const Text("DII NET", style: TextStyle(color: AppTheme.textMuted, fontSize: 9, fontWeight: FontWeight.bold)),
-                                const SizedBox(height: 2),
-                                Text(
-                                  "${(_fiiDiiFlows!['dii']?['net'] ?? 0) >= 0 ? '+' : ''}₹${((_fiiDiiFlows!['dii']?['net'] ?? 0) as num).toStringAsFixed(0)} Cr",
-                                  style: TextStyle(
-                                    color: (_fiiDiiFlows!['dii']?['net'] ?? 0) >= 0 ? AppTheme.primaryEmerald : AppTheme.dangerRose,
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          Expanded(
-                            child: Column(
-                              children: [
-                                const Text("COMBINED", style: TextStyle(color: AppTheme.cyan, fontSize: 9, fontWeight: FontWeight.bold)),
-                                const SizedBox(height: 2),
-                                Text(
-                                  "${(_fiiDiiFlows!['combined_net'] ?? 0) >= 0 ? '+' : ''}₹${((_fiiDiiFlows!['combined_net'] ?? 0) as num).toStringAsFixed(0)} Cr",
-                                  style: TextStyle(
-                                    color: (_fiiDiiFlows!['combined_net'] ?? 0) >= 0 ? AppTheme.cyan : AppTheme.dangerRose,
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w900,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 14),
-              ],
-
-              // Luminous Hero STOKVIGIL VAULT Card (Smoked Amber & Gold Liquid Glass)
-              Container(
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  gradient: AppTheme.heroVaultGradient,
-                  borderRadius: BorderRadius.circular(24),
-                  border: Border.all(color: Colors.white.withOpacity(0.36), width: 1.1),
-                  boxShadow: [
-                    BoxShadow(
-                      color: AppTheme.primaryAmber.withOpacity(0.38),
-                      blurRadius: 28,
-                      offset: const Offset(0, 10),
                     ),
-                  ],
-                ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.all(20),
+                    decoration: BoxDecoration(
+                      gradient: AppTheme.heroVaultGradient,
+                      borderRadius: BorderRadius.circular(24),
+                      border: Border.all(color: Colors.white.withOpacity(0.45), width: 1.2),
+                      boxShadow: [
+                        BoxShadow(
+                          color: AppTheme.primaryAmber.withOpacity(0.42),
+                          blurRadius: 30,
+                          offset: const Offset(0, 12),
+                        ),
+                      ],
+                    ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -696,7 +632,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       height: 44,
                       width: double.infinity,
                       child: CustomPaint(
-                        painter: PortfolioSparklinePainter(isPositive: isPositive),
+                        painter: PortfolioSparklinePainter(
+                          isPositive: isPositive,
+                          points: _sparkPoints,
+                        ),
                       ),
                     ),
                     const SizedBox(height: 12),
@@ -770,8 +709,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     ),
                   ],
                 ),
+                  ),
+                ],
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 22),
 
               // 4 Circular Liquid Glass Quick-Action Orbs (Buy / Sell / SL-L / Paper)
               Row(
@@ -783,7 +724,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     accentColor: AppTheme.primaryEmerald,
                     onTap: () {
                       if (displayHoldings.isNotEmpty) {
-                        StockDetailBottomSheet.show(context, holding: displayHoldings.first);
+                        final h = displayHoldings.first;
+                        TradeOrderModal.show(
+                          context,
+                          symbol: h.symbol,
+                          currentPrice: h.currentPrice,
+                          initialType: 'BUY',
+                          initialOrderType: 'LIMIT',
+                          initialIsPaper: _isPaperMode,
+                          exchange: h.exch,
+                        );
                       } else {
                         OrdersLedgerSheet.show(context);
                       }
@@ -795,7 +745,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     accentColor: AppTheme.dangerRose,
                     onTap: () {
                       if (displayHoldings.isNotEmpty) {
-                        StockDetailBottomSheet.show(context, holding: displayHoldings.first);
+                        final h = displayHoldings.first;
+                        TradeOrderModal.show(
+                          context,
+                          symbol: h.symbol,
+                          currentPrice: h.currentPrice,
+                          initialType: 'SELL',
+                          initialOrderType: 'LIMIT',
+                          initialIsPaper: _isPaperMode,
+                          exchange: h.exch,
+                        );
                       } else {
                         OrdersLedgerSheet.show(context);
                       }
@@ -805,7 +764,22 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     label: "SL-L",
                     icon: Icons.shield_outlined,
                     accentColor: AppTheme.gold,
-                    onTap: () => OrdersLedgerSheet.show(context),
+                    onTap: () {
+                      if (displayHoldings.isNotEmpty) {
+                        final h = displayHoldings.first;
+                        TradeOrderModal.show(
+                          context,
+                          symbol: h.symbol,
+                          currentPrice: h.currentPrice,
+                          initialType: 'BUY',
+                          initialOrderType: 'SL-L',
+                          initialIsPaper: _isPaperMode,
+                          exchange: h.exch,
+                        );
+                      } else {
+                        OrdersLedgerSheet.show(context);
+                      }
+                    },
                   ),
                   CircularOrbButton(
                     label: "Paper",
@@ -821,10 +795,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(
-                    _isPaperMode ? "Paper Sandbox Positions" : "Active Holdings",
-                    style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w900),
+                  Flexible(
+                    child: Text(
+                      _isPaperMode ? "Paper Sandbox Positions" : "Active Holdings",
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w900),
+                    ),
                   ),
+                  const SizedBox(width: 8),
                   Text(
                     "Tap for details • ${displayHoldings.length} stocks",
                     style: const TextStyle(color: AppTheme.cyan, fontSize: 12, fontWeight: FontWeight.bold),
@@ -832,24 +810,25 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 ],
               ),
               const SizedBox(height: 10),
-
-              // Active Holdings Scrollable Area
-              Expanded(
-                child: RefreshIndicator(
-                  onRefresh: _loadPortfolioData,
-                  color: AppTheme.cyan,
-                  child: _isLoading
-                      ? const Center(
-                          child: Padding(
-                            padding: EdgeInsets.all(30),
-                            child: CircularProgressIndicator(color: AppTheme.cyan),
-                          ),
-                        )
-                      : displayHoldings.isEmpty
-                          ? ListView(
-                              physics: const AlwaysScrollableScrollPhysics(),
-                              children: [
-                                GlassCard(
+                    ],
+                  ),
+                ),
+              ),
+              if (_isLoading)
+                const SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: Center(
+                    child: Padding(
+                      padding: EdgeInsets.all(30),
+                      child: CircularProgressIndicator(color: AppTheme.cyan),
+                    ),
+                  ),
+                )
+              else if (displayHoldings.isEmpty)
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 108),
+                  sliver: SliverToBoxAdapter(
+                    child: GlassCard(
                                   child: Column(
                                     children: [
                                       const Icon(Icons.account_balance_wallet_outlined, color: AppTheme.textSecondary, size: 40),
@@ -903,15 +882,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                     ],
                                   ),
                                 ),
-                              ],
-                            )
-                          : ListView.builder(
-                              physics: const AlwaysScrollableScrollPhysics(),
-                              padding: const EdgeInsets.only(bottom: 96),
-                              itemCount: displayHoldings.length,
-                              itemBuilder: (context, index) {
-                                final item = displayHoldings[index];
-                                final pnlPos = item.pnl >= 0;
+                  ),
+                )
+              else
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 108),
+                  sliver: SliverList.builder(
+                    itemCount: displayHoldings.length,
+                    itemBuilder: (context, index) {
+                      final item = displayHoldings[index];
+                      final pnlPos = item.pnl >= 0;
                     return GlassCard(
                       margin: const EdgeInsets.only(bottom: 12),
                       onTap: () => StockDetailBottomSheet.show(context, holding: item),
@@ -1046,7 +1026,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     },
                   ),
                 ),
-              ),
             ],
           ),
         ),
@@ -1060,27 +1039,46 @@ class _DashboardScreenState extends State<DashboardScreen> {
 // ─────────────────────────────────────────────
 class PortfolioSparklinePainter extends CustomPainter {
   final bool isPositive;
+  final List<double> points;
 
-  const PortfolioSparklinePainter({this.isPositive = true});
+  const PortfolioSparklinePainter({this.isPositive = true, this.points = const []});
 
   @override
   void paint(Canvas canvas, Size size) {
     final color = isPositive ? Colors.white : const Color(0xFFFFE4E6);
     final path = Path();
 
-    // Smooth ascending/descending Bezier curve
-    final startY = isPositive ? size.height * 0.82 : size.height * 0.22;
-    final endY = isPositive ? size.height * 0.12 : size.height * 0.88;
-
-    path.moveTo(0, startY);
-    path.cubicTo(
-      size.width * 0.35,
-      isPositive ? size.height * 0.65 : size.height * 0.35,
-      size.width * 0.68,
-      isPositive ? size.height * 0.28 : size.height * 0.72,
-      size.width,
-      endY,
-    );
+    if (points.length >= 2) {
+      double minV = points.first;
+      double maxV = points.first;
+      for (final p in points) {
+        if (p < minV) minV = p;
+        if (p > maxV) maxV = p;
+      }
+      final span = (maxV - minV).abs() < 0.001 ? 1.0 : (maxV - minV);
+      for (int i = 0; i < points.length; i++) {
+        final x = (i / (points.length - 1)) * size.width;
+        final y = size.height * 0.88 - ((points[i] - minV) / span) * (size.height * 0.74);
+        if (i == 0) {
+          path.moveTo(x, y);
+        } else {
+          path.lineTo(x, y);
+        }
+      }
+    } else {
+      // Flat neutral directional fallback when intraday ticks are awaiting stream
+      final startY = isPositive ? size.height * 0.78 : size.height * 0.25;
+      final endY = isPositive ? size.height * 0.16 : size.height * 0.84;
+      path.moveTo(0, startY);
+      path.cubicTo(
+        size.width * 0.35,
+        isPositive ? size.height * 0.65 : size.height * 0.35,
+        size.width * 0.68,
+        isPositive ? size.height * 0.28 : size.height * 0.72,
+        size.width,
+        endY,
+      );
+    }
 
     // Gradient fill below curve
     final fillPath = Path.from(path)
@@ -1118,5 +1116,6 @@ class PortfolioSparklinePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  bool shouldRepaint(covariant PortfolioSparklinePainter oldDelegate) =>
+      oldDelegate.isPositive != isPositive || oldDelegate.points != points;
 }

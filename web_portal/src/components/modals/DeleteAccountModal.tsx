@@ -20,14 +20,14 @@ export default function DeleteAccountModal({
   return (
     <div style={{
       position: "fixed", inset: 0,
-      background: "rgba(10,9,8,0.84)", backdropFilter: "blur(16px)",
+      background: "rgba(10,9,8,0.68)", backdropFilter: "blur(28px)", WebkitBackdropFilter: "blur(28px)",
       display: "flex", alignItems: "center", justifyContent: "center",
       padding: 20, zIndex: 60,
     }}>
-      <div className="anim-fadeup" style={{
-        width: "100%", maxWidth: 400, background: C.bgCard,
-        border: `1.5px solid rgba(239,68,68,0.5)`, borderRadius: 22, padding: 22,
-        boxShadow: "0 20px 50px rgba(0,0,0,0.8), 0 0 30px rgba(239,68,68,0.15)",
+      <div className="anim-fadeup glass-shell" style={{
+        width: "100%", maxWidth: 400,
+        border: `1.5px solid rgba(251,113,133,0.48)`, borderRadius: 24, padding: 22,
+        boxShadow: "0 24px 54px rgba(0,0,0,0.72), 0 0 32px rgba(251,113,133,0.12)",
       }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 14 }}>
           <div style={{ fontSize: 15, fontWeight: 900, color: C.white, display: "flex", alignItems: "center", gap: 8 }}>
@@ -72,8 +72,8 @@ export default function DeleteAccountModal({
               onClick={onClose}
               style={{
                 flex: 1, height: 44, borderRadius: 12,
-                background: "#131A2B", border: "1.2px solid #2A364F",
-                color: "#94A3B8", fontSize: 13.5, fontWeight: 800, cursor: "pointer",
+                background: "rgba(255,248,238,0.06)", border: "1.2px solid rgba(255,244,228,0.18)",
+                color: C.gray1, fontSize: 13.5, fontWeight: 800, cursor: "pointer",
                 transition: "all 0.2s ease"
               }}
             >

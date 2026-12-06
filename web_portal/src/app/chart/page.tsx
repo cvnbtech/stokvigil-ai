@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { BACKEND_URL } from "../../components/ui/DesignTokens";
+import { AmbientGlassBackdrop } from "../../components/ui/UiAtoms";
 
 const LightweightCandleChart = dynamic(
   () => import("../../components/LightweightCandleChart"),
@@ -44,12 +45,14 @@ function ChartContent() {
       className="ambient-glass-scene"
       style={{
         minHeight: "100vh",
+        position: "relative",
         color: "#FAF7F2",
         fontFamily: "Inter, system-ui, sans-serif",
         padding: "16px 14px 40px 14px",
       }}
     >
-      <div style={{ maxWidth: 1200, margin: "0 auto", display: "flex", flexDirection: "column", gap: 16 }}>
+      <AmbientGlassBackdrop />
+      <div style={{ maxWidth: 1200, margin: "0 auto", display: "flex", flexDirection: "column", gap: 16, position: "relative", zIndex: 1 }}>
         {/* Top Header */}
         <div
           className="glass-pill"

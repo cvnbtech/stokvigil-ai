@@ -122,6 +122,90 @@ export function VisibilityOffOutlinedIcon({ size = 15, color = "currentColor" }:
 }
 
 // ─────────────────────────────────────────────
+// LUMINOUS ARCHITECTURAL BOKEH SCENE BACKDROP
+// ─────────────────────────────────────────────
+export function AmbientGlassBackdrop() {
+  return (
+    <div
+      aria-hidden="true"
+      style={{
+        position: "fixed",
+        inset: 0,
+        zIndex: 0,
+        pointerEvents: "none",
+        overflow: "hidden",
+      }}
+    >
+      {/* Top-center golden pendant lamp bokeh (visible behind browser pill & header) */}
+      <div
+        style={{
+          position: "absolute",
+          top: -70,
+          left: "44%",
+          width: 300,
+          height: 300,
+          borderRadius: "50%",
+          background: "radial-gradient(circle, rgba(255,232,175,0.68) 0%, rgba(245,158,11,0.34) 42%, transparent 72%)",
+          filter: "blur(26px)",
+        }}
+      />
+      {/* Left warm floor lamp orb (visible through left dock & chart card) */}
+      <div
+        style={{
+          position: "absolute",
+          top: "30%",
+          left: "3%",
+          width: 240,
+          height: 240,
+          borderRadius: "50%",
+          background: "radial-gradient(circle, rgba(255,220,145,0.62) 0%, rgba(249,115,22,0.28) 45%, transparent 74%)",
+          filter: "blur(24px)",
+        }}
+      />
+      {/* Right warm chandelier / sconce bokeh (visible behind Vault & Live Signals) */}
+      <div
+        style={{
+          position: "absolute",
+          top: "18%",
+          right: "4%",
+          width: 280,
+          height: 280,
+          borderRadius: "50%",
+          background: "radial-gradient(circle, rgba(255,216,142,0.52) 0%, rgba(234,179,8,0.24) 46%, transparent 74%)",
+          filter: "blur(30px)",
+        }}
+      />
+      {/* Lower-left architectural teal-slate depth contrast */}
+      <div
+        style={{
+          position: "absolute",
+          bottom: -110,
+          left: "8%",
+          width: 440,
+          height: 360,
+          borderRadius: "50%",
+          background: "radial-gradient(circle, rgba(32,102,114,0.48) 0%, rgba(18,56,68,0.22) 52%, transparent 76%)",
+          filter: "blur(42px)",
+        }}
+      />
+      {/* Lower-right warm amber-coral ambient reflection */}
+      <div
+        style={{
+          position: "absolute",
+          bottom: -80,
+          right: "14%",
+          width: 360,
+          height: 320,
+          borderRadius: "50%",
+          background: "radial-gradient(circle, rgba(249,115,22,0.32) 0%, rgba(217,119,6,0.14) 50%, transparent 76%)",
+          filter: "blur(36px)",
+        }}
+      />
+    </div>
+  );
+}
+
+// ─────────────────────────────────────────────
 // REUSABLE COMPONENTS
 // ─────────────────────────────────────────────
 export function Card({ children, style, onClick }: { children: React.ReactNode; style?: React.CSSProperties; onClick?: () => void }) {
@@ -274,10 +358,11 @@ export function Input({ label, type = "text", value, onChange, placeholder = "",
         onChange={e => onChange(e.target.value)}
         placeholder={placeholder}
         style={{
-          background: "rgba(14,13,12,0.72)", border: `1.5px solid ${C.border}`, borderRadius: 14,
+          background: "rgba(255, 248, 238, 0.06)", border: `1px solid ${C.border}`, borderRadius: 14,
           padding: "12px 14px", fontSize: 13, color: C.white, outline: "none",
           transition: "border-color 0.2s", fontFamily: "Inter, sans-serif",
-          boxShadow: `inset 0 1px 0 rgba(255,240,220,0.08)`,
+          backdropFilter: "blur(14px)",
+          boxShadow: `inset 0 1px 0 rgba(255, 250, 240, 0.16)`,
         }}
         onFocus={e => (e.target.style.borderColor = C.cyan)}
         onBlur={e => (e.target.style.borderColor = C.border)}

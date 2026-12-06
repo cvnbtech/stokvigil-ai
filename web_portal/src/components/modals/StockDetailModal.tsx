@@ -68,14 +68,14 @@ export default function StockDetailModal({
   return (
     <div style={{
       position: "fixed", inset: 0,
-      background: "rgba(10,9,8,0.84)", backdropFilter: "blur(16px)",
+      background: "rgba(10,9,8,0.68)", backdropFilter: "blur(28px)", WebkitBackdropFilter: "blur(28px)",
       display: "flex", alignItems: "center", justifyContent: "center",
       padding: 16, zIndex: 50,
     }}>
-      <div className="anim-fadeup" style={{
+      <div className="anim-fadeup glass-shell" style={{
         width: "100%", maxWidth: 460, maxHeight: "90vh", overflowY: "auto",
-        background: C.bgCard, border: `1.5px solid ${C.borderCyan}`,
-        borderRadius: 22, padding: 20, boxShadow: "0 10px 40px rgba(0,0,0,0.6)"
+        border: `1.5px solid ${C.rimSpec}`,
+        borderRadius: 24, padding: 20,
       }}>
         {/* Header Bar */}
         <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", marginBottom: 14 }}>

@@ -1,7 +1,7 @@
 "use client";
 import React, { useState, useRef, useEffect } from "react";
 import { C, HoldingItem, BACKEND_URL } from "../components/ui/DesignTokens";
-import { TradingAILogo, DraggableVerticalCanvas, GlassOrbButton } from "../components/ui/UiAtoms";
+import { TradingAILogo, DraggableVerticalCanvas, GlassOrbButton, AmbientGlassBackdrop } from "../components/ui/UiAtoms";
 import AuthScreen from "../components/auth/AuthScreen";
 import HomeTab from "../components/tabs/HomeTab";
 import dynamic from "next/dynamic";
@@ -361,14 +361,13 @@ export default function App() {
   // ─────────────────────────────────────────────
   const rootStyle: React.CSSProperties = {
     minHeight: "100vh",
-    background:
-      "radial-gradient(circle at 48% 4%, rgba(255, 200, 118, 0.24) 0%, transparent 28%), radial-gradient(circle at 12% 34%, rgba(249, 115, 22, 0.18) 0%, transparent 32%), radial-gradient(circle at 88% 24%, rgba(250, 204, 21, 0.14) 0%, transparent 28%), radial-gradient(circle at 30% 88%, rgba(20, 83, 95, 0.28) 0%, transparent 45%), linear-gradient(155deg, #161412 0%, #0E0D0C 52%, #131110 100%)",
+    position: "relative",
     display: "flex",
     flexDirection: "column",
     alignItems: "center",
     justifyContent: "center",
     padding: isDesktop ? "14px 18px" : "0",
-    gap: isDesktop ? 12 : 0,
+    gap: isDesktop ? 14 : 0,
   };
 
   const phoneStyle: React.CSSProperties = {
@@ -410,7 +409,7 @@ export default function App() {
   };
 
   const centerTabContent = (
-    <DraggableVerticalCanvas className="no-scrollbar" style={{ flex: 1, overflowY: "auto", padding: isDesktop ? "4px 6px 20px" : "16px 16px 20px" }}>
+    <DraggableVerticalCanvas className="no-scrollbar" style={{ flex: 1, overflowY: "auto", padding: isDesktop ? (tab === "home" ? "18px 22px 22px" : "4px 6px 20px") : "16px 16px 20px" }}>
       {/* HOME PORTFOLIO TAB */}
       {tab === "home" && (
         <HomeTab
@@ -424,6 +423,27 @@ export default function App() {
           totalPnlPct={portfolio.totalPnlPct}
           hasCredentials={portfolio.hasCredentials}
           holdings={portfolio.holdings}
+          watchlist={watchlist.watchlist}
+          alerts={alerts.alerts}
+          paperPortfolio={portfolio.paperPortfolio}
+          portfolioHeat={portfolio.portfolioHeat}
+          activeStock={activeInspector}
+          isPaperMode={isPaperMode}
+          onSelectInspector={(stock) => setInspectorStock(stock)}
+          onQuickTrade={(stock, side, mode, paper) => {
+            setOrderType(mode || "LIMIT");
+            setIsPaperMode(Boolean(paper));
+            handleOpenTradeModalFromWatchlist({
+              symbol: stock.symbol,
+              price: stock.price,
+              type: side,
+              target: stock.target || "--",
+              sl: stock.sl || "--",
+              qty: stock.qty || 10,
+            });
+          }}
+          onOpenChart={(sym) => setChartingSymbol(sym)}
+          onViewAllSignals={() => setTab("alerts")}
           openKeyModal={() => portfolio.openKeyModal()}
           setSelectedStock={(stock) => {
             if (isDesktop) setInspectorStock(stock);
@@ -559,81 +579,157 @@ export default function App() {
     </DraggableVerticalCanvas>
   );
 
-  const desktopDockTabs: Array<{ id: typeof tab; label: string; short: string }> = [
-    { id: "home", label: "Desk", short: "Desk" },
-    { id: "alerts", label: "Alerts", short: "Alrt" },
-    { id: "watchlist", label: "Watchlist", short: "List" },
-    { id: "orders", label: "Orders & Paper", short: "OMS" },
-    { id: "backtest", label: "Backtest", short: "Test" },
-    { id: "options", label: "F&O Payoff", short: "F&O" },
-    { id: "ledger", label: "Audit Ledger", short: "Aud" },
-    { id: "settings", label: "Settings", short: "Set" },
+  const desktopDockTabs: Array<{ id: typeof tab; label: string; icon: React.ReactNode }> = [
+    {
+      id: "home",
+      label: "StokVigil Desk",
+      icon: (
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+          <rect x="3" y="3" width="7" height="7" rx="1.8" />
+          <rect x="14" y="3" width="7" height="7" rx="1.8" />
+          <rect x="3" y="14" width="7" height="7" rx="1.8" />
+          <rect x="14" y="14" width="7" height="7" rx="1.8" />
+        </svg>
+      ),
+    },
+    {
+      id: "alerts",
+      label: "Alerts & Signals",
+      icon: (
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+          <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+        </svg>
+      ),
+    },
+    {
+      id: "watchlist",
+      label: "Watchlist & Radar",
+      icon: (
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M3 17l6-6 4 4 8-8" />
+          <path d="M17 7h4v4" />
+        </svg>
+      ),
+    },
+    {
+      id: "orders",
+      label: "Orders & Paper OMS",
+      icon: (
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+          <rect x="5" y="4" width="14" height="17" rx="2" />
+          <path d="M9 9h6M9 13h6M9 17h4" />
+        </svg>
+      ),
+    },
+    {
+      id: "backtest",
+      label: "Backtest & Rules",
+      icon: (
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M9 3h6M10 3v5l-5 9a2 2 0 0 0 1.7 3h10.6a2 2 0 0 0 1.7-3l-5-9V3" />
+        </svg>
+      ),
+    },
+    {
+      id: "options",
+      label: "F&O Payoff",
+      icon: (
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M3 18c4-8 7-12 9-12s5 4 9 12" />
+          <path d="M3 12h18" strokeDasharray="3 3" />
+        </svg>
+      ),
+    },
+    {
+      id: "ledger",
+      label: "Audit Ledger",
+      icon: (
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+          <path d="m9 12 2 2 4-4" />
+        </svg>
+      ),
+    },
+    {
+      id: "settings",
+      label: "Settings",
+      icon: (
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+          <circle cx="12" cy="12" r="3" />
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+        </svg>
+      ),
+    },
   ];
 
   return (
-    <div style={rootStyle}>
+    <div className="ambient-glass-scene" style={rootStyle}>
+      <AmbientGlassBackdrop />
       {/* Detached Floating Top Command Bar (Desktop Web App) */}
       {isDesktop && (
         <div className="glass-pill" style={{
           width: "100%",
-          maxWidth: 1420,
+          maxWidth: 1360,
           borderRadius: 999,
-          padding: "8px 16px",
+          padding: "7px 16px",
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",
           gap: 14,
+          position: "relative",
           zIndex: 40,
         }}>
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-            <TradingAILogo size={32} />
-            <div style={{ fontWeight: 900, fontSize: 14.5, color: C.white, letterSpacing: "-0.3px" }}>
-              StokVigil <span style={{ background: `linear-gradient(135deg, ${C.gold}, ${C.cyan})`, WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent" }}>Desk</span>
+            <div style={{ display: "flex", alignItems: "center", gap: 6, paddingRight: 6 }}>
+              <span style={{ width: 10, height: 10, borderRadius: "50%", background: "#FB7185" }} />
+              <span style={{ width: 10, height: 10, borderRadius: "50%", background: "#FACC15" }} />
+              <span style={{ width: 10, height: 10, borderRadius: "50%", background: "#34D399" }} />
             </div>
-            <div className="pulse-live" style={{ display: "flex", alignItems: "center", gap: 5, marginLeft: 6, background: "rgba(52,211,153,0.12)", border: "1px solid rgba(52,211,153,0.3)", borderRadius: 999, padding: "3px 10px" }}>
-              <div style={{ width: 6, height: 6, borderRadius: "50%", background: C.emerald, boxShadow: `0 0 8px ${C.emerald}` }} />
-              <span style={{ fontSize: 10, color: C.emerald, fontWeight: 800 }}>NSE/BSE LIVE 09:15–15:30</span>
+            <TradingAILogo size={28} />
+            <div style={{ fontWeight: 900, fontSize: 14, color: C.white, letterSpacing: "-0.3px" }}>
+              StokVigil <span style={{ background: `linear-gradient(135deg, ${C.gold}, ${C.cyan})`, WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent" }}>Desk</span>
             </div>
           </div>
 
           <button
             onClick={() => setTab("watchlist")}
             style={{
-              flex: 1, maxWidth: 360,
-              background: "rgba(255,255,255,0.05)", border: `1px solid ${C.border}`,
-              borderRadius: 999, padding: "7px 14px",
+              flex: 1, maxWidth: 380,
+              background: "rgba(255,248,238,0.07)", border: `1px solid ${C.border}`,
+              borderRadius: 999, padding: "6px 14px",
               display: "flex", alignItems: "center", justifyContent: "space-between",
               color: C.gray1, fontSize: 11.5, fontWeight: 600, cursor: "pointer",
             }}
           >
-            <span>app.stokvigil.ai · Search NSE / BSE / Rules</span>
-            <span style={{ fontSize: 10, fontWeight: 800, color: C.gold, background: "rgba(250,204,21,0.12)", borderRadius: 999, padding: "2px 8px" }}>
-              {isPaperMode ? "₹2L PAPER" : "LIVE DESK"}
+            <span>app.stokvigil.ai</span>
+            <span style={{ fontSize: 10, fontWeight: 800, color: C.gold, background: "rgba(250,204,21,0.14)", borderRadius: 999, padding: "2px 8px" }}>
+              {isPaperMode ? "₹2L PAPER" : "NSE LIVE"}
             </span>
           </button>
 
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
             <button onClick={() => portfolio.openKeyModal()} title={portfolio.hasCredentials ? "Real-time broker feed connected" : "Running on fallback feed. Click to connect broker."} style={{
-              background: portfolio.hasCredentials ? "rgba(52,211,153,0.14)" : "rgba(249,115,22,0.14)",
-              border: `1px solid ${portfolio.hasCredentials ? "rgba(52,211,153,0.35)" : C.borderCyan}`,
-              borderRadius: 999, padding: "6px 12px",
+              background: portfolio.hasCredentials ? "rgba(52,211,153,0.14)" : "rgba(249,115,22,0.16)",
+              border: `1px solid ${portfolio.hasCredentials ? "rgba(52,211,153,0.38)" : C.borderCyan}`,
+              borderRadius: 999, padding: "5px 12px",
               color: portfolio.hasCredentials ? C.emerald : C.gold,
               fontSize: 11, fontWeight: 800, cursor: "pointer",
               display: "flex", alignItems: "center", gap: 6,
             }}>
               <span style={{ width: 6, height: 6, borderRadius: "50%", background: portfolio.hasCredentials ? C.emerald : C.cyan }} />
-              {portfolio.hasCredentials ? `${portfolio.connectedBroker?.toUpperCase() || "LIVE"} Connected` : "Connect Broker"}
+              {portfolio.hasCredentials ? `${portfolio.connectedBroker?.toUpperCase() || "LIVE"}` : "Connect Broker"}
             </button>
             <button
               onClick={() => { auth.setScreen("auth"); auth.setUser(null); auth.setTncAccepted(false); }}
               title="Sign Out"
               style={{
-                background: "rgba(251,113,133,0.12)", border: "1px solid rgba(251,113,133,0.3)",
-                borderRadius: 999, width: 32, height: 32, color: C.rose, cursor: "pointer",
+                background: "rgba(251,113,133,0.12)", border: "1px solid rgba(251,113,133,0.32)",
+                borderRadius: 999, width: 30, height: 30, color: C.rose, cursor: "pointer",
                 display: "flex", alignItems: "center", justifyContent: "center",
               }}
             >
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none">
                 <path d="M9 21H5C4.46957 21 3.96086 20.7893 3.58579 20.4142C3.21071 20.0391 3 19.5304 3 19V5C3 4.46957 3.21071 3.96086 3.58579 3.58579C3.96086 3.21071 4.46957 3 5 3H9" stroke={C.rose} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"/>
                 <path d="M16 17L21 12L16 7" stroke={C.rose} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"/>
                 <path d="M21 12H9" stroke={C.rose} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"/>
@@ -643,7 +739,7 @@ export default function App() {
         </div>
       )}
 
-      <div style={{ width: "100%", maxWidth: isDesktop ? 1480 : 440, display: "flex", alignItems: "center", gap: isDesktop ? 14 : 0 }}>
+      <div style={{ width: "100%", maxWidth: isDesktop ? 1420 : 440, display: "flex", alignItems: "center", gap: isDesktop ? 16 : 0, position: "relative", zIndex: 1 }}>
         {/* Detached Floating Vertical Pill Dock (Desktop Left Sidebar) */}
         {isDesktop && (
           <aside className="glass-pill" style={{
@@ -671,14 +767,14 @@ export default function App() {
                     }
                     setTab(item.id);
                   }}
-                  icon={<span style={{ fontSize: 10, fontWeight: 900, letterSpacing: "-0.2px" }}>{item.short}</span>}
+                  icon={item.icon}
                 />
               );
             })}
           </aside>
         )}
 
-      <div className={isDesktop ? "glass-shell" : ""} style={{ ...phoneStyle, background: isDesktop ? C.glassShell : "transparent" }}>
+      <div className={isDesktop ? "glass-shell" : ""} style={phoneStyle}>
         {/* Mobile Sticky Frosted Header */}
         {!isDesktop && (
           <div className="glass-pill" style={{
@@ -744,9 +840,14 @@ export default function App() {
           </div>
         )}
 
-        {/* Responsive Workspace: 3-Pane Desktop Terminal (>= 1024px) OR Mobile View */}
+        {/* Responsive Workspace: Sample-1 Bento Desk on Home OR 3-Pane Terminal on Analytical Tabs */}
         {isDesktop ? (
-          <div style={{ flex: 1, display: "grid", gridTemplateColumns: "270px minmax(0, 1fr) 335px", gap: 14, padding: "16px 18px", overflow: "hidden" }}>
+          tab === "home" ? (
+            <div style={{ flex: 1, display: "flex", flexDirection: "column", overflow: "hidden" }}>
+              {centerTabContent}
+            </div>
+          ) : (
+            <div style={{ flex: 1, display: "grid", gridTemplateColumns: "260px minmax(0, 1fr) 330px", gap: 14, padding: "16px 18px", overflow: "hidden" }}>
             {/* Left Rail: Live Market & Holdings Quick Switcher */}
             <div className="no-scrollbar glass-card" style={{ borderRadius: 24, padding: 12, overflowY: "auto", display: "flex", flexDirection: "column", gap: 9 }}>
               <div style={{ fontSize: 10.5, fontWeight: 900, color: C.gray2, letterSpacing: "0.06em", padding: "2px 4px" }}>
@@ -976,6 +1077,7 @@ export default function App() {
               )}
             </div>
           </div>
+          )
         ) : (
           centerTabContent
         )}

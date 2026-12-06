@@ -16,48 +16,48 @@ export const supabase: SupabaseClient | null = isSupabaseConfigured
   ? createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
   : null;
 
-// Smoked Amber & Gold Liquid Glass Theme (Single Unified Design System)
+// Smoked Amber & Gold Liquid Glass Theme (True Optical Glass Tokens)
 export const C = {
-  bg:           "#0E0D0C",
-  bgCard:       "rgba(24, 21, 19, 0.62)",
-  bgCard2:      "rgba(255, 255, 255, 0.055)",
-  glassShell:   "rgba(24, 21, 19, 0.56)",
-  glassCard:    "rgba(255, 255, 255, 0.055)",
-  glassCardHi:  "rgba(255, 255, 255, 0.095)",
-  border:       "rgba(255, 240, 220, 0.14)",
-  rimSpec:      "rgba(255, 240, 220, 0.30)",
-  borderCyan:   "rgba(249, 115, 22, 0.42)",
-  borderViolet: "rgba(250, 204, 21, 0.36)",
-  borderAmber:  "rgba(249, 115, 22, 0.42)",
-  borderGold:   "rgba(250, 204, 21, 0.36)",
+  bg:           "#0D0B0A",
+  bgCard:       "rgba(32, 28, 24, 0.34)",
+  bgCard2:      "rgba(255, 250, 240, 0.07)",
+  glassShell:   "rgba(28, 24, 21, 0.32)",
+  glassCard:    "rgba(255, 248, 238, 0.075)",
+  glassCardHi:  "rgba(255, 248, 238, 0.13)",
+  border:       "rgba(255, 244, 228, 0.22)",
+  rimSpec:      "rgba(255, 250, 240, 0.46)",
+  borderCyan:   "rgba(249, 115, 22, 0.50)",
+  borderViolet: "rgba(250, 204, 21, 0.42)",
+  borderAmber:  "rgba(249, 115, 22, 0.50)",
+  borderGold:   "rgba(250, 204, 21, 0.42)",
   cyan:         "#F97316",
   violet:       "#FACC15",
   gold:         "#FACC15",
-  amberGlow:    "rgba(249, 115, 22, 0.42)",
-  heroGradient: "linear-gradient(135deg, #FACC15 0%, #F97316 48%, #DC2626 100%)",
+  amberGlow:    "rgba(249, 115, 22, 0.48)",
+  heroGradient: "linear-gradient(135deg, #FDE047 0%, #FB923C 48%, #EA580C 100%)",
   emerald:      "#34D399",
   rose:         "#FB7185",
   amber:        "#F59E0B",
   white:        "#FAF7F2",
-  gray1:        "#B8B0A6",
-  gray2:        "#837B72",
+  gray1:        "#CFC8BE",
+  gray2:        "#9A9186",
   gray3:        "#27221E",
 };
 
 export const GLASS_CARD_STYLE: React.CSSProperties = {
-  background: C.glassCard,
-  backdropFilter: "blur(24px) saturate(165%)",
-  WebkitBackdropFilter: "blur(24px) saturate(165%)",
-  border: `1px solid ${C.border}`,
-  boxShadow: `inset 0 1px 0 ${C.rimSpec}, 0 16px 38px -14px rgba(0,0,0,0.55)`,
+  background: "linear-gradient(135deg, rgba(255, 248, 238, 0.11) 0%, rgba(255, 248, 238, 0.04) 55%, rgba(20, 17, 15, 0.18) 100%)",
+  backdropFilter: "blur(28px) saturate(185%)",
+  WebkitBackdropFilter: "blur(28px) saturate(185%)",
+  border: `1px solid rgba(255, 244, 228, 0.22)`,
+  boxShadow: `inset 1px 1px 0 rgba(255, 250, 240, 0.36), inset -1px -1px 0 rgba(255, 255, 255, 0.06), 0 18px 40px -14px rgba(0,0,0,0.55)`,
 };
 
 export const GLASS_SHELL_STYLE: React.CSSProperties = {
-  background: C.glassShell,
-  backdropFilter: "blur(34px) saturate(185%)",
-  WebkitBackdropFilter: "blur(34px) saturate(185%)",
-  border: `1.5px solid ${C.border}`,
-  boxShadow: `inset 1px 1.5px 0 ${C.rimSpec}, inset -1px -1px 0 rgba(255,255,255,0.05), 0 32px 72px -18px rgba(0,0,0,0.68)`,
+  background: "linear-gradient(135deg, rgba(255, 248, 238, 0.11) 0%, rgba(34, 29, 25, 0.32) 48%, rgba(16, 14, 12, 0.42) 100%)",
+  backdropFilter: "blur(40px) saturate(195%)",
+  WebkitBackdropFilter: "blur(40px) saturate(195%)",
+  border: `1.5px solid rgba(255, 244, 228, 0.28)`,
+  boxShadow: `inset 1.5px 1.5px 0 rgba(255, 250, 240, 0.48), inset -1px -1px 0 rgba(255, 255, 255, 0.08), 0 36px 80px -16px rgba(0,0,0,0.72)`,
 };
 
 export interface HoldingItem {
