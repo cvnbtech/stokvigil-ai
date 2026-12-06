@@ -684,8 +684,8 @@ def get_user_portfolio(
         h_target = (quote_obj.get("target") if quote_obj else None)
         h_stop_loss = (quote_obj.get("stop_loss") if quote_obj else None)
         if h_pack:
-            p_analysis = h_pack.get("analysis", {})
-            p_tactical = p_analysis.get("tactical_levels") or h_pack.get("tactical_levels", {})
+            p_analysis = h_pack.get("analysis") or {}
+            p_tactical = p_analysis.get("tactical_levels") or h_pack.get("tactical_levels") or {}
             p_bias = p_analysis.get("action_bias") or h_pack.get("action_bias")
             if p_bias and not h_signal:
                 h_signal = p_bias.replace("_", " ")
