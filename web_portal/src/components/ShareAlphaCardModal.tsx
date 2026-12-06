@@ -63,18 +63,18 @@ export default function ShareAlphaCardModal({ alert, onClose }: ShareAlphaCardMo
 
       // Dark background gradient
       const bgGrad = ctx.createLinearGradient(0, 0, 1080, 1080);
-      bgGrad.addColorStop(0, "#080B16");
+      bgGrad.addColorStop(0, "rgba(255,255,255,0.045)");
       bgGrad.addColorStop(1, "#0B1120");
       ctx.fillStyle = bgGrad;
       ctx.fillRect(0, 0, 1080, 1080);
 
       // Outer border
-      ctx.strokeStyle = "rgba(6, 182, 212, 0.35)";
+      ctx.strokeStyle = "rgba(249, 115, 22, 0.35)";
       ctx.lineWidth = 4;
       ctx.strokeRect(30, 30, 1020, 1020);
 
       // Top branding banner
-      ctx.fillStyle = "#06b6d4";
+      ctx.fillStyle = "#F97316";
       ctx.font = "bold 28px Inter, system-ui, sans-serif";
       ctx.fillText("STOKVIGIL AI", 70, 95);
 
@@ -107,7 +107,7 @@ export default function ShareAlphaCardModal({ alert, onClose }: ShareAlphaCardMo
       ctx.fillText(`CONFLUENCE: ${alert.confluenceScore}/100`, 90, 283);
 
       // Catalyst title
-      ctx.fillStyle = "#38bdf8";
+      ctx.fillStyle = "#FACC15";
       ctx.font = "bold 28px Inter, system-ui, sans-serif";
       ctx.fillText(`⚡ ${alert.catalyst}`, 70, 345);
 
@@ -116,9 +116,9 @@ export default function ShareAlphaCardModal({ alert, onClose }: ShareAlphaCardMo
       ctx.fillText(alert.title.length > 55 ? alert.title.substring(0, 52) + "..." : alert.title, 70, 385);
 
       // Tactical Levels Box
-      ctx.fillStyle = "rgba(6, 182, 212, 0.08)";
+      ctx.fillStyle = "rgba(249, 115, 22, 0.08)";
       ctx.fillRect(70, 430, 940, 140);
-      ctx.strokeStyle = "rgba(6, 182, 212, 0.25)";
+      ctx.strokeStyle = "rgba(249, 115, 22, 0.25)";
       ctx.strokeRect(70, 430, 940, 140);
 
       // Target
@@ -141,7 +141,7 @@ export default function ShareAlphaCardModal({ alert, onClose }: ShareAlphaCardMo
       ctx.fillStyle = "#94a3b8";
       ctx.font = "600 20px Inter, system-ui, sans-serif";
       ctx.fillText("RISK:REWARD", 750, 475);
-      ctx.fillStyle = "#06b6d4";
+      ctx.fillStyle = "#F97316";
       ctx.font = "900 36px Inter, system-ui, sans-serif";
       ctx.fillText(alert.riskReward || "-", 750, 525);
 
@@ -158,9 +158,9 @@ export default function ShareAlphaCardModal({ alert, onClose }: ShareAlphaCardMo
 
         const pColWidth = 210;
         const pillars = [
-          { name: "Technicals", val: factors.technicals, col: "#06b6d4" },
+          { name: "Technicals", val: factors.technicals, col: "#F97316" },
           { name: "Smart Flow", val: factors.flow, col: "#10b981" },
-          { name: "Forensics", val: factors.forensics, col: "#3b82f6" },
+          { name: "Forensics", val: factors.forensics, col: "#FACC15" },
           { name: "Catalyst", val: factors.catalysts, col: "#f59e0b" },
         ];
 
@@ -188,7 +188,7 @@ export default function ShareAlphaCardModal({ alert, onClose }: ShareAlphaCardMo
       ctx.font = "500 18px Inter, system-ui, sans-serif";
       ctx.fillText("Audited by StokVigil AI • Non-repudiation verified on NSE • 100% Quantitative", 70, 980);
 
-      ctx.fillStyle = "#38bdf8";
+      ctx.fillStyle = "#FACC15";
       ctx.font = "bold 20px Inter, system-ui, sans-serif";
       ctx.fillText("stokvigil.ai", 880, 980);
 
@@ -218,13 +218,13 @@ export default function ShareAlphaCardModal({ alert, onClose }: ShareAlphaCardMo
       padding: 16,
     }}>
       <div style={{
-        background: "#080B16",
-        border: "1.5px solid rgba(6, 182, 212, 0.35)",
+        background: "rgba(255,255,255,0.045)",
+        border: "1.5px solid rgba(249, 115, 22, 0.35)",
         borderRadius: 24,
         padding: 24,
         maxWidth: 520,
         width: "100%",
-        boxShadow: "0 24px 64px rgba(0, 0, 0, 0.8), 0 0 40px rgba(6, 182, 212, 0.15)",
+        boxShadow: "0 24px 64px rgba(0, 0, 0, 0.8), 0 0 40px rgba(249, 115, 22, 0.15)",
         display: "flex",
         flexDirection: "column",
         gap: 16,
@@ -234,7 +234,7 @@ export default function ShareAlphaCardModal({ alert, onClose }: ShareAlphaCardMo
         {/* Header */}
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
           <div>
-            <div style={{ fontSize: 11, fontWeight: 800, color: "#06b6d4", textTransform: "uppercase", letterSpacing: "0.08em" }}>
+            <div style={{ fontSize: 11, fontWeight: 800, color: "#F97316", textTransform: "uppercase", letterSpacing: "0.08em" }}>
               1-Tap Shareable
             </div>
             <div style={{ fontSize: 18, fontWeight: 900, color: "#ffffff" }}>
@@ -264,7 +264,7 @@ export default function ShareAlphaCardModal({ alert, onClose }: ShareAlphaCardMo
         {/* Card Visual Preview */}
         <div style={{
           background: "linear-gradient(135deg, #0B1120 0%, #030712 100%)",
-          border: "1px solid rgba(6, 182, 212, 0.25)",
+          border: "1px solid rgba(249, 115, 22, 0.25)",
           borderRadius: 18,
           padding: 18,
           display: "flex",
@@ -274,7 +274,7 @@ export default function ShareAlphaCardModal({ alert, onClose }: ShareAlphaCardMo
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
             <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
               <span style={{ fontSize: 24, fontWeight: 900, color: "#ffffff" }}>{alert.symbol}</span>
-              <span style={{ fontSize: 11, fontWeight: 800, color: "#06b6d4" }}>NSE</span>
+              <span style={{ fontSize: 11, fontWeight: 800, color: "#F97316" }}>NSE</span>
             </div>
             <div style={{
               background: "rgba(16, 185, 129, 0.15)",
@@ -298,8 +298,8 @@ export default function ShareAlphaCardModal({ alert, onClose }: ShareAlphaCardMo
             display: "grid",
             gridTemplateColumns: "1fr 1fr 1fr",
             gap: 8,
-            background: "rgba(6, 182, 212, 0.06)",
-            border: "1px solid rgba(6, 182, 212, 0.2)",
+            background: "rgba(249, 115, 22, 0.06)",
+            border: "1px solid rgba(249, 115, 22, 0.2)",
             borderRadius: 12,
             padding: "8px 12px",
             textAlign: "center"
@@ -314,7 +314,7 @@ export default function ShareAlphaCardModal({ alert, onClose }: ShareAlphaCardMo
             </div>
             <div>
               <div style={{ fontSize: 9, color: "#94a3b8", fontWeight: 700 }}>R:R RATIO</div>
-              <div style={{ fontSize: 13, fontWeight: 900, color: "#06b6d4" }}>{alert.riskReward || "-"}</div>
+              <div style={{ fontSize: 13, fontWeight: 900, color: "#F97316" }}>{alert.riskReward || "-"}</div>
             </div>
           </div>
 
@@ -376,9 +376,9 @@ export default function ShareAlphaCardModal({ alert, onClose }: ShareAlphaCardMo
             onClick={handleDownloadImage}
             disabled={downloading}
             style={{
-              background: "rgba(6, 182, 212, 0.15)",
-              border: "1.5px solid rgba(6, 182, 212, 0.4)",
-              color: "#06b6d4",
+              background: "rgba(249, 115, 22, 0.15)",
+              border: "1.5px solid rgba(249, 115, 22, 0.4)",
+              color: "#F97316",
               borderRadius: 12,
               padding: "10px 14px",
               fontSize: 12,

@@ -108,9 +108,9 @@ export default function AuditLedgerView({
             <button
               onClick={onBack}
               style={{
-                background: "rgba(6, 182, 212, 0.12)",
-                border: "1px solid rgba(6, 182, 212, 0.35)",
-                color: "#06b6d4",
+                background: "rgba(249, 115, 22, 0.12)",
+                border: "1px solid rgba(249, 115, 22, 0.35)",
+                color: "#F97316",
                 padding: "6px 12px",
                 borderRadius: 10,
                 fontSize: 11,
@@ -152,7 +152,7 @@ export default function AuditLedgerView({
             title: "VERIFIED SIGNALS",
             value: summary ? `${summary.total_verified_signals}` : loading ? "..." : "--",
             sub: "Audited across NSE/BSE & F&O Watchlists",
-            color: "#06b6d4",
+            color: "#F97316",
           },
           {
             title: "AVG RISK:REWARD",
@@ -163,7 +163,7 @@ export default function AuditLedgerView({
                 ? "..."
                 : "--",
             sub: "Asymmetric Volatility Ratio per alert",
-            color: "#38bdf8",
+            color: "#FACC15",
           },
           {
             title: "PROFIT FACTOR",
@@ -180,7 +180,7 @@ export default function AuditLedgerView({
           <div
             key={i}
             style={{
-              background: "#080B16",
+              background: "rgba(255,255,255,0.045)",
               border: "1px solid rgba(255, 255, 255, 0.08)",
               borderRadius: 16,
               padding: 16,
@@ -201,8 +201,8 @@ export default function AuditLedgerView({
       {/* Quantitative Verification Standards Methodology Card */}
       <div
         style={{
-          background: "rgba(6, 182, 212, 0.04)",
-          border: "1px solid rgba(6, 182, 212, 0.2)",
+          background: "rgba(249, 115, 22, 0.04)",
+          border: "1px solid rgba(249, 115, 22, 0.2)",
           borderRadius: 16,
           padding: 16,
           display: "flex",
@@ -210,7 +210,7 @@ export default function AuditLedgerView({
           gap: 8,
         }}
       >
-        <div style={{ fontSize: 12, fontWeight: 900, color: "#06b6d4", display: "flex", alignItems: "center", gap: 6 }}>
+        <div style={{ fontSize: 12, fontWeight: 900, color: "#F97316", display: "flex", alignItems: "center", gap: 6 }}>
           <span>🔬</span> QUANTITATIVE VERIFICATION STANDARDS
         </div>
         <div style={{ fontSize: 11.5, color: "#cbd5e1", lineHeight: 1.5 }}>
@@ -227,7 +227,7 @@ export default function AuditLedgerView({
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           style={{
-            background: "#080B16",
+            background: "rgba(255,255,255,0.045)",
             border: "1px solid rgba(255, 255, 255, 0.1)",
             borderRadius: 10,
             padding: "8px 14px",
@@ -251,9 +251,9 @@ export default function AuditLedgerView({
               key={opt.id}
               onClick={() => setFilterOutcome(opt.id)}
               style={{
-                background: filterOutcome === opt.id ? "rgba(6, 182, 212, 0.2)" : "#080B16",
-                color: filterOutcome === opt.id ? "#06b6d4" : "#94a3b8",
-                border: `1px solid ${filterOutcome === opt.id ? "rgba(6, 182, 212, 0.4)" : "rgba(255, 255, 255, 0.08)"}`,
+                background: filterOutcome === opt.id ? "rgba(249, 115, 22, 0.2)" : "rgba(255,255,255,0.045)",
+                color: filterOutcome === opt.id ? "#F97316" : "#94a3b8",
+                border: `1px solid ${filterOutcome === opt.id ? "rgba(249, 115, 22, 0.4)" : "rgba(255, 255, 255, 0.08)"}`,
                 borderRadius: 8,
                 padding: "6px 10px",
                 fontSize: 10.5,
@@ -270,7 +270,7 @@ export default function AuditLedgerView({
       {/* Signal Ledger Table / Card List */}
       <div
         style={{
-          background: "#080B16",
+          background: "rgba(255,255,255,0.045)",
           border: "1px solid rgba(255, 255, 255, 0.08)",
           borderRadius: 16,
           overflow: "hidden",
@@ -312,8 +312,8 @@ export default function AuditLedgerView({
                       <td style={{ padding: "12px 14px" }}>
                         <span
                           style={{
-                            background: "rgba(6, 182, 212, 0.1)",
-                            color: "#06b6d4",
+                            background: "rgba(249, 115, 22, 0.1)",
+                            color: "#F97316",
                             padding: "3px 6px",
                             borderRadius: 6,
                             fontSize: 9.5,
@@ -331,7 +331,7 @@ export default function AuditLedgerView({
                       <td style={{ padding: "12px 14px", color: "#cbd5e1" }}>{sig.entry_range}</td>
                       <td style={{ padding: "12px 14px", fontWeight: 800, color: "#10b981" }}>{sig.target_1}</td>
                       <td style={{ padding: "12px 14px", fontWeight: 800, color: "#f43f5e" }}>{sig.stop_loss}</td>
-                      <td style={{ padding: "12px 14px", fontWeight: 700, color: "#06b6d4" }}>{sig.risk_reward}</td>
+                      <td style={{ padding: "12px 14px", fontWeight: 700, color: "#F97316" }}>{sig.risk_reward}</td>
                       <td style={{ padding: "12px 14px" }}>
                         <span
                           style={{

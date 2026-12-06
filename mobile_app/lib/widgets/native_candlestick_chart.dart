@@ -81,7 +81,7 @@ class _NativeCandlestickChartState extends State<NativeCandlestickChart> {
           },
           onTapDown: (d) => _updateCrosshair(d.localPosition, constraints.maxWidth),
           child: Container(
-            color: const Color(0xFF080B16),
+            color: const Color(0xFF141210),
             child: CustomPaint(
               size: Size(constraints.maxWidth, constraints.maxHeight),
               painter: _CandlePainter(
@@ -204,7 +204,7 @@ class _CandlePainter extends CustomPainter {
         'h5': const Color(0xFFA855F7),
         'h4': const Color(0xFFEC4899),
         'h3': const Color(0xFF10B981),
-        'l3': const Color(0xFF06B6D4),
+        'l3': AppTheme.gold,
         'l4': const Color(0xFFF43F5E),
       };
       for (final entry in levels.entries) {

@@ -210,7 +210,7 @@ class _WatchlistScreenState extends State<WatchlistScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF0F172A),
+        backgroundColor: const Color(0xFF181513),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: Text("Remove $symbol?", style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
         content: Text("Are you sure you want to stop tracking $symbol?", style: const TextStyle(color: AppTheme.textSecondary)),
@@ -269,9 +269,9 @@ class _WatchlistScreenState extends State<WatchlistScreen> {
           }).toList();
 
     return Scaffold(
-      backgroundColor: AppTheme.darkBackground,
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
-        backgroundColor: AppTheme.darkBackground,
+        backgroundColor: Colors.transparent,
         elevation: 0,
         title: const StokVigilBrandHeader(),
       ),
@@ -398,7 +398,7 @@ class _WatchlistScreenState extends State<WatchlistScreen> {
                       gradient: AppTheme.logoGradient,
                       borderRadius: BorderRadius.circular(12),
                       boxShadow: const [
-                        BoxShadow(color: Color(0x4D06B6D4), blurRadius: 10, offset: Offset(0, 4)),
+                        BoxShadow(color: Color(0x4DF97316), blurRadius: 10, offset: Offset(0, 4)),
                       ],
                     ),
                     child: Row(
@@ -426,7 +426,7 @@ class _WatchlistScreenState extends State<WatchlistScreen> {
               child: Container(
                 margin: const EdgeInsets.only(bottom: 12),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF0D111E),
+                  color: const Color(0xCC181513),
                   borderRadius: BorderRadius.circular(14),
                   border: Border.all(color: AppTheme.borderCyan.withOpacity(0.6)),
                   boxShadow: [
@@ -639,10 +639,10 @@ class _WatchlistScreenState extends State<WatchlistScreen> {
                     child: Container(
                       padding: const EdgeInsets.symmetric(vertical: 7),
                       decoration: BoxDecoration(
-                        color: !_isBeginnerMode ? const Color(0xFFA855F7).withOpacity(0.18) : Colors.transparent,
+                        color: !_isBeginnerMode ? const Color(0xFFFACC15).withOpacity(0.18) : Colors.transparent,
                         borderRadius: BorderRadius.circular(10),
                         border: Border.all(
-                          color: !_isBeginnerMode ? const Color(0xFFA855F7).withOpacity(0.5) : AppTheme.cardBorder,
+                          color: !_isBeginnerMode ? const Color(0xFFFACC15).withOpacity(0.5) : AppTheme.cardBorder,
                         ),
                       ),
                       child: Row(
@@ -798,9 +798,9 @@ class _WatchlistScreenState extends State<WatchlistScreen> {
                             signalBg = AppTheme.cyan.withOpacity(0.16);
                             signalBorder = AppTheme.cyan.withOpacity(0.45);
                           } else if (signal == 'TAKE PROFIT' || signal == 'PROFIT BOOKING') {
-                            signalColor = const Color(0xFFA855F7);
-                            signalBg = const Color(0xFFA855F7).withOpacity(0.16);
-                            signalBorder = const Color(0xFFA855F7).withOpacity(0.45);
+                            signalColor = const Color(0xFFFACC15);
+                            signalBg = const Color(0xFFFACC15).withOpacity(0.16);
+                            signalBorder = const Color(0xFFFACC15).withOpacity(0.45);
                           } else if (signal == 'DEFENSIVE TRIM' || signal.contains('DEFENSIVE TRIM') || signal.contains('TRIM')) {
                             signalColor = const Color(0xFFF59E0B); // Amber Warning
                             signalBg = const Color(0xFFF59E0B).withOpacity(0.18);

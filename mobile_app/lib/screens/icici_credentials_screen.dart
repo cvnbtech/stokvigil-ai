@@ -594,10 +594,10 @@ class _IciciCredentialsScreenState extends State<IciciCredentialsScreen> with Wi
                     decoration: BoxDecoration(
                       gradient: const LinearGradient(
                         colors: [
-                          Color(0xFF00B4D8),
-                          Color(0xFF0284C7),
-                          Color(0xFF6366F1),
-                          Color(0xFF8B5CF6),
+                          Color(0xFFF97316),
+                          Color(0xFFF97316),
+                          Color(0xFFFACC15),
+                          Color(0xFFFACC15),
                         ],
                         begin: Alignment.centerLeft,
                         end: Alignment.centerRight,
@@ -605,7 +605,7 @@ class _IciciCredentialsScreenState extends State<IciciCredentialsScreen> with Wi
                       borderRadius: BorderRadius.circular(16),
                       boxShadow: [
                         BoxShadow(
-                          color: _isFormValid ? const Color(0x6606B6D4) : const Color(0x3306B6D4),
+                          color: _isFormValid ? const Color(0x66F97316) : const Color(0x33F97316),
                           blurRadius: _isFormValid ? 16 : 10,
                           offset: const Offset(0, 4),
                         ),

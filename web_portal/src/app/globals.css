@@ -4,16 +4,95 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  --sv-bg: #0E0D0C;
+  --sv-shell: rgba(24, 21, 19, 0.56);
+  --sv-card: rgba(255, 255, 255, 0.055);
+  --sv-card-hi: rgba(255, 255, 255, 0.095);
+  --sv-rim: rgba(255, 240, 220, 0.14);
+  --sv-rim-spec: rgba(255, 240, 220, 0.30);
+  --sv-amber: #F97316;
+  --sv-gold: #FACC15;
+  --sv-ivory: #FAF7F2;
+}
+
 * { box-sizing: border-box; margin: 0; padding: 0; }
 
 html, body {
   height: 100%;
-  background: #070913;
-  color: #f8fafc;
+  background: #0E0D0C;
+  color: #FAF7F2;
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   overflow-x: hidden;
+}
+
+/* Warm Smoked Architectural Liquid Glass Backdrop */
+.ambient-glass-scene {
+  background:
+    radial-gradient(circle at 48% 4%, rgba(255, 200, 118, 0.24) 0%, transparent 28%),
+    radial-gradient(circle at 12% 34%, rgba(249, 115, 22, 0.18) 0%, transparent 32%),
+    radial-gradient(circle at 88% 24%, rgba(250, 204, 21, 0.14) 0%, transparent 28%),
+    radial-gradient(circle at 30% 88%, rgba(20, 83, 95, 0.28) 0%, transparent 45%),
+    linear-gradient(155deg, #161412 0%, #0E0D0C 52%, #131110 100%);
+}
+
+/* Sculpted Liquid Glass Primitives */
+.glass-shell {
+  background: var(--sv-shell);
+  backdrop-filter: blur(34px) saturate(185%);
+  -webkit-backdrop-filter: blur(34px) saturate(185%);
+  border: 1.5px solid var(--sv-rim);
+  box-shadow:
+    inset 1px 1.5px 0 0 var(--sv-rim-spec),
+    inset -1px -1px 0 0 rgba(255, 255, 255, 0.05),
+    0 32px 72px -18px rgba(0, 0, 0, 0.68);
+}
+
+.glass-card {
+  background: var(--sv-card);
+  backdrop-filter: blur(22px) saturate(165%);
+  -webkit-backdrop-filter: blur(22px) saturate(165%);
+  border: 1px solid var(--sv-rim);
+  box-shadow:
+    inset 0 1px 0 0 var(--sv-rim-spec),
+    0 12px 30px -12px rgba(0, 0, 0, 0.45);
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), background 0.2s ease, border-color 0.2s ease;
+}
+
+.glass-card:hover {
+  background: var(--sv-card-hi);
+}
+
+.glass-pill {
+  background: rgba(24, 21, 19, 0.68);
+  backdrop-filter: blur(26px) saturate(180%);
+  -webkit-backdrop-filter: blur(26px) saturate(180%);
+  border: 1px solid var(--sv-rim);
+  box-shadow: inset 0 1px 0 var(--sv-rim-spec), 0 16px 36px -10px rgba(0, 0, 0, 0.52);
+}
+
+.hero-vault {
+  position: relative;
+  background: linear-gradient(135deg, #FACC15 0%, #F97316 48%, #DC2626 100%);
+  border: 1px solid rgba(255, 255, 255, 0.38);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.55),
+    0 20px 44px -12px rgba(249, 115, 22, 0.42);
+  overflow: hidden;
+}
+
+.hero-vault::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(120deg, rgba(255, 255, 255, 0.32) 0%, rgba(255, 255, 255, 0.06) 36%, transparent 62%);
+  pointer-events: none;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
 }
 
 /* HIDE SCROLLBAR UTILITY FOR APP CHIPS & SLIDERS WITH SMOOTH TOUCH & DRAG SCROLLING */
@@ -28,54 +107,54 @@ html, body {
   display: none;
 }
 
-/* CUSTOM VISIBLE CYAN SCROLLBAR */
+/* CUSTOM VISIBLE AMBER-GOLD SCROLLBAR */
 .custom-scroll {
   scrollbar-width: thin;
-  scrollbar-color: #06B6D4 #0A0E1A;
+  scrollbar-color: #F97316 #161412;
 }
 .custom-scroll::-webkit-scrollbar {
   width: 6px;
 }
 .custom-scroll::-webkit-scrollbar-track {
-  background: #0A0E1A;
+  background: #161412;
   border-radius: 999px;
 }
 .custom-scroll::-webkit-scrollbar-thumb {
-  background: linear-gradient(180deg, #06B6D4, #8B5CF6);
+  background: linear-gradient(180deg, #FACC15, #F97316);
   border-radius: 999px;
-  box-shadow: 0 0 10px rgba(6, 182, 212, 0.5);
+  box-shadow: 0 0 10px rgba(249, 115, 22, 0.45);
 }
 .custom-scroll::-webkit-scrollbar-thumb:hover {
-  background: #38BDF8;
+  background: #FB923C;
 }
 
-/* SLEEK HORIZONTAL CYAN SCROLLBAR FOR CHIPS & CAROUSELS */
+/* SLEEK HORIZONTAL AMBER-GOLD SCROLLBAR FOR CHIPS & CAROUSELS */
 .chip-scroll {
   scrollbar-width: thin;
-  scrollbar-color: #06B6D4 rgba(6, 182, 212, 0.15);
+  scrollbar-color: #F97316 rgba(249, 115, 22, 0.16);
 }
 .chip-scroll::-webkit-scrollbar {
   height: 4px;
 }
 .chip-scroll::-webkit-scrollbar-track {
-  background: rgba(6, 182, 212, 0.08);
+  background: rgba(255, 240, 220, 0.06);
   border-radius: 999px;
 }
 .chip-scroll::-webkit-scrollbar-thumb {
-  background: linear-gradient(90deg, #06B6D4, #8B5CF6);
+  background: linear-gradient(90deg, #FACC15, #F97316);
   border-radius: 999px;
-  box-shadow: 0 0 8px rgba(6, 182, 212, 0.6);
+  box-shadow: 0 0 8px rgba(249, 115, 22, 0.5);
 }
 .chip-scroll::-webkit-scrollbar-thumb:hover {
-  background: #38BDF8;
+  background: #FB923C;
 }
 
 @keyframes pulseDot {
-  0%, 100% { opacity: 1; filter: drop-shadow(0 0 6px rgba(16, 185, 129, 0.7)); }
-  50% { opacity: 0.30; filter: drop-shadow(0 0 1px rgba(16, 185, 129, 0.1)); }
+  0%, 100% { opacity: 1; filter: drop-shadow(0 0 6px rgba(52, 211, 153, 0.7)); }
+  50% { opacity: 0.35; filter: drop-shadow(0 0 1px rgba(52, 211, 153, 0.12)); }
 }
 @keyframes fadeUp {
-  from { opacity: 0; transform: translateY(20px); }
+  from { opacity: 0; transform: translateY(16px); }
   to   { opacity: 1; transform: translateY(0); }
 }
 @keyframes slideUp {
@@ -87,21 +166,21 @@ html, body {
   50% { transform: translateY(5px); }
 }
 
-.anim-fadeup   { animation: fadeUp 0.4s cubic-bezier(0.16,1,0.3,1) both; }
+.anim-fadeup   { animation: fadeUp 0.35s cubic-bezier(0.16,1,0.3,1) both; }
 .anim-slideup  { animation: slideUp 0.35s cubic-bezier(0.16,1,0.3,1) both; }
-.pulse-live    { animation: pulseDot 1.5s ease-in-out infinite; }
+.pulse-live    { animation: pulseDot 1.6s ease-in-out infinite; }
 .bounce-indicator { animation: bounceIcon 1.2s ease-in-out infinite; }
 
 @keyframes pulseRedShield {
   0%, 100% {
     opacity: 1;
     transform: scale(1);
-    filter: drop-shadow(0 0 6px rgba(239, 68, 68, 0.9));
+    filter: drop-shadow(0 0 6px rgba(251, 113, 133, 0.9));
   }
   50% {
     opacity: 0.65;
     transform: scale(1.12);
-    filter: drop-shadow(0 0 14px rgba(239, 68, 68, 1));
+    filter: drop-shadow(0 0 14px rgba(251, 113, 133, 1));
   }
 }
 .pulse-shield {

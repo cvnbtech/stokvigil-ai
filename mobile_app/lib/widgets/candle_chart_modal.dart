@@ -98,10 +98,10 @@ class _CandleChartModalState extends State<CandleChartModal> {
     return Container(
       height: MediaQuery.of(context).size.height * 0.88,
       decoration: const BoxDecoration(
-        color: Color(0xFF080B16),
+        color: Color(0xFF161311),
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
         border: Border(
-          top: BorderSide(color: Color(0x5906B6D4), width: 1.5),
+          top: BorderSide(color: Color(0x59F97316), width: 1.5),
           left: BorderSide(color: Color(0x15FFFFFF), width: 1),
           right: BorderSide(color: Color(0x15FFFFFF), width: 1),
         ),
@@ -139,7 +139,7 @@ class _CandleChartModalState extends State<CandleChartModal> {
                         padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
                         decoration: BoxDecoration(
                           gradient: const LinearGradient(
-                            colors: [Color(0xFF06B6D4), Color(0xFF6366F1)],
+                            colors: [Color(0xFFF97316), Color(0xFFFACC15)],
                             begin: Alignment.topLeft,
                             end: Alignment.bottomRight,
                           ),
@@ -294,14 +294,14 @@ class _CandleChartModalState extends State<CandleChartModal> {
               spacing: 10,
               runSpacing: 4,
               children: [
-                _buildLegendItem("VWAP", const Color(0xFF06B6D4)),
+                _buildLegendItem("VWAP", const Color(0xFFF97316)),
                 _buildLegendItem("Chandelier SL", const Color(0xFFF59E0B)),
                 if (camarilla != null && (camarilla['h4'] ?? 0) > 0) ...[
                   if (camarilla['h5'] != null && (camarilla['h5'] ?? 0) > 0)
-                    _buildLegendItem("H5: ₹${camarilla['h5']}", const Color(0xFFA855F7)),
+                    _buildLegendItem("H5: ₹${camarilla['h5']}", const Color(0xFFFACC15)),
                   _buildLegendItem("H4: ₹${camarilla['h4']}", const Color(0xFFEC4899)),
                   _buildLegendItem("H3: ₹${camarilla['h3']}", const Color(0xFF10B981)),
-                  _buildLegendItem("L3: ₹${camarilla['l3']}", const Color(0xFF06B6D4)),
+                  _buildLegendItem("L3: ₹${camarilla['l3']}", const Color(0xFFF97316)),
                   _buildLegendItem("L4: ₹${camarilla['l4']}", const Color(0xFFF43F5E)),
                   if (camarilla['l5'] != null && (camarilla['l5'] ?? 0) > 0)
                     _buildLegendItem("L5: ₹${camarilla['l5']}", const Color(0xFFDC2626)),

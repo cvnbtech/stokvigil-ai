@@ -1,9 +1,11 @@
 import 'dart:async';
+import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:provider/provider.dart';
 import 'config/theme.dart';
+import 'widgets/custom_widgets.dart';
 import 'screens/auth_screen.dart';
 import 'screens/icici_credentials_screen.dart';
 import 'screens/dashboard_screen.dart';
@@ -177,15 +179,12 @@ class _MainNavigationWrapperState extends State<MainNavigationWrapper> with Widg
     ];
 
     return Scaffold(
+      extendBody: true,
       body: Stack(
         children: [
-          // Background ambient radial lights
-          Positioned.fill(
-            child: Container(
-              decoration: const BoxDecoration(
-                color: AppTheme.darkBackground,
-              ),
-            ),
+          // Warm Smoked Architectural Liquid Glass Backdrop
+          const Positioned.fill(
+            child: AmbientGlassBackground(),
           ),
           IndexedStack(
             index: _currentIndex,
@@ -193,26 +192,46 @@ class _MainNavigationWrapperState extends State<MainNavigationWrapper> with Widg
           ),
         ],
       ),
-      bottomNavigationBar: Container(
-        decoration: const BoxDecoration(
-          color: Color(0xF6060812), // rgba(6,8,18,0.97)
-          border: Border(
-            top: BorderSide(color: Color(0x33334155), width: 1),
+      bottomNavigationBar: SafeArea(
+        top: false,
+        child: Container(
+          margin: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(999),
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x8C000000),
+                blurRadius: 28,
+                offset: Offset(0, 10),
+              ),
+            ],
           ),
-        ),
-        child: SafeArea(
-          top: false,
-          child: Container(
-            height: 62,
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceAround,
-              children: [
-                _buildNavItem(0, 'Home', Icons.bar_chart_rounded, Icons.bar_chart_rounded),
-                _buildNavItem(1, 'Alerts', Icons.notifications_none_rounded, Icons.notifications_rounded),
-                _buildNavItem(2, 'Watchlist', Icons.format_list_bulleted_rounded, Icons.format_list_bulleted_rounded),
-                _buildNavItem(3, 'Settings', Icons.settings_outlined, Icons.settings_rounded),
-              ],
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(999),
+            child: BackdropFilter(
+              filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
+              child: Container(
+                height: 64,
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [Color(0xC8201C18), Color(0xB8141210)],
+                  ),
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(color: AppTheme.rimSpecular.withOpacity(0.30), width: 1.1),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceAround,
+                  children: [
+                    _buildNavItem(0, 'Home', Icons.bar_chart_rounded, Icons.bar_chart_rounded),
+                    _buildNavItem(1, 'Alerts', Icons.notifications_none_rounded, Icons.notifications_rounded),
+                    _buildNavItem(2, 'Watchlist', Icons.format_list_bulleted_rounded, Icons.format_list_bulleted_rounded),
+                    _buildNavItem(3, 'Settings', Icons.settings_outlined, Icons.settings_rounded),
+                  ],
+                ),
+              ),
             ),
           ),
         ),
@@ -232,42 +251,37 @@ class _MainNavigationWrapperState extends State<MainNavigationWrapper> with Widg
           mainAxisSize: MainAxisSize.min,
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(
-              isSelected ? activeIcon : icon,
-              color: isSelected ? const Color(0xFF00B4D8) : const Color(0xFF64748B),
-              size: 22,
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
+              width: 38,
+              height: 30,
+              decoration: BoxDecoration(
+                color: isSelected ? AppTheme.primaryAmber : Colors.transparent,
+                borderRadius: BorderRadius.circular(999),
+                boxShadow: isSelected
+                    ? [
+                        BoxShadow(
+                          color: AppTheme.primaryAmber.withOpacity(0.48),
+                          blurRadius: 14,
+                        ),
+                      ]
+                    : null,
+              ),
+              child: Icon(
+                isSelected ? activeIcon : icon,
+                color: isSelected ? const Color(0xFF0E0D0C) : AppTheme.textSecondary,
+                size: 19,
+              ),
             ),
-            const SizedBox(height: 3),
+            const SizedBox(height: 2),
             Text(
               label,
               style: TextStyle(
-                color: isSelected ? const Color(0xFF00B4D8) : const Color(0xFF64748B),
-                fontWeight: isSelected ? FontWeight.w900 : FontWeight.w600,
-                fontSize: 11,
+                color: isSelected ? AppTheme.textPrimary : AppTheme.textMuted,
+                fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                fontSize: 10,
               ),
             ),
-            const SizedBox(height: 4),
-            // Glowing Indicator Pill
-            if (isSelected)
-              Container(
-                width: 24,
-                height: 3,
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFF00B4D8), Color(0xFF8B5CF6)],
-                  ),
-                  borderRadius: BorderRadius.circular(2),
-                  boxShadow: const [
-                    BoxShadow(
-                      color: Color(0xBB00B4D8),
-                      blurRadius: 6,
-                      offset: Offset(0, 1),
-                    ),
-                  ],
-                ),
-              )
-            else
-              const SizedBox(height: 3),
           ],
         ),
       ),

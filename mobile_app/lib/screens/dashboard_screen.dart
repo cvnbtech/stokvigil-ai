@@ -237,10 +237,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final displayHoldings = _isPaperMode ? paperHoldings : _holdings;
     final isPositive = displayPnl >= 0;
 
+    final safeCount = displayHoldings.where((h) => h.pnlPercent >= -3.5).length;
+    final safetyPct = displayHoldings.isNotEmpty ? ((safeCount / displayHoldings.length) * 100).round() : 100;
+
     return Scaffold(
+      backgroundColor: Colors.transparent,
       body: SafeArea(
+        bottom: false,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(20.0, 16.0, 20.0, 0),
+          padding: const EdgeInsets.fromLTRB(20.0, 14.0, 20.0, 0),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -254,15 +259,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       onTap: () => OrdersLedgerSheet.show(context),
                       child: Container(
                         margin: const EdgeInsets.only(right: 6),
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF8B5CF6).withOpacity(0.14),
+                          color: AppTheme.gold.withOpacity(0.14),
                           borderRadius: BorderRadius.circular(20),
-                          border: Border.all(color: const Color(0xFF8B5CF6).withOpacity(0.45)),
+                          border: Border.all(color: AppTheme.gold.withOpacity(0.42)),
                         ),
                         child: const Text(
                           "OMS",
-                          style: TextStyle(color: Color(0xFFC4B5FD), fontWeight: FontWeight.w900, fontSize: 11),
+                          style: TextStyle(color: AppTheme.gold, fontWeight: FontWeight.w900, fontSize: 11),
                         ),
                       ),
                     ),
@@ -271,15 +276,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                         decoration: BoxDecoration(
-                          color: (_hasCredentials ? AppTheme.cyan : AppTheme.dangerRose).withOpacity(0.12),
+                          color: (_hasCredentials ? AppTheme.primaryEmerald : AppTheme.primaryAmber).withOpacity(0.14),
                           borderRadius: BorderRadius.circular(20),
                           border: Border.all(
-                            color: _hasCredentials ? AppTheme.cyan : AppTheme.dangerRose,
+                            color: _hasCredentials ? AppTheme.primaryEmerald : AppTheme.primaryAmber,
                             width: 1.2,
                           ),
                           boxShadow: [
                             BoxShadow(
-                              color: (_hasCredentials ? AppTheme.cyan : AppTheme.dangerRose).withOpacity(0.15),
+                              color: (_hasCredentials ? AppTheme.primaryEmerald : AppTheme.primaryAmber).withOpacity(0.18),
                               blurRadius: 8,
                               offset: const Offset(0, 2),
                             ),
@@ -289,19 +294,19 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Text(
-                              _hasCredentials ? "●" : "⚡",
+                              "●",
                               style: TextStyle(
-                                fontSize: 11,
-                                color: _hasCredentials ? AppTheme.cyan : AppTheme.dangerRose,
+                                fontSize: 10,
+                                color: _hasCredentials ? AppTheme.primaryEmerald : AppTheme.primaryAmber,
                               ),
                             ),
                             const SizedBox(width: 6),
                             Text(
                               _hasCredentials ? "Demat Linked" : "Connect Demat",
                               style: TextStyle(
-                                color: _hasCredentials ? AppTheme.cyan : AppTheme.dangerRose,
+                                color: _hasCredentials ? AppTheme.primaryEmerald : AppTheme.gold,
                                 fontWeight: FontWeight.w900,
-                                fontSize: 12,
+                                fontSize: 11.5,
                               ),
                             ),
                           ],
@@ -313,12 +318,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
               ),
               const SizedBox(height: 12),
 
-              // Live Demat vs Paper Sandbox Switcher
+              // Live Demat vs Paper Sandbox Switcher (Smoked Glass Pill)
               Container(
                 padding: const EdgeInsets.all(3),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF080B16),
-                  borderRadius: BorderRadius.circular(12),
+                  color: const Color(0x88141210),
+                  borderRadius: BorderRadius.circular(999),
                   border: Border.all(color: AppTheme.cardBorder),
                 ),
                 child: Row(
@@ -329,14 +334,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         child: Container(
                           padding: const EdgeInsets.symmetric(vertical: 7),
                           decoration: BoxDecoration(
-                            color: !_isPaperMode ? AppTheme.cyan.withOpacity(0.18) : Colors.transparent,
-                            borderRadius: BorderRadius.circular(9),
+                            color: !_isPaperMode ? AppTheme.primaryAmber.withOpacity(0.24) : Colors.transparent,
+                            borderRadius: BorderRadius.circular(999),
                           ),
                           alignment: Alignment.center,
                           child: Text(
-                            "⚡ Live Demat",
+                            "Live Demat",
                             style: TextStyle(
-                              color: !_isPaperMode ? AppTheme.cyan : AppTheme.textSecondary,
+                              color: !_isPaperMode ? AppTheme.gold : AppTheme.textSecondary,
                               fontWeight: FontWeight.w900,
                               fontSize: 11.5,
                             ),
@@ -350,14 +355,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         child: Container(
                           padding: const EdgeInsets.symmetric(vertical: 7),
                           decoration: BoxDecoration(
-                            color: _isPaperMode ? const Color(0xFF8B5CF6).withOpacity(0.24) : Colors.transparent,
-                            borderRadius: BorderRadius.circular(9),
+                            color: _isPaperMode ? AppTheme.gold.withOpacity(0.22) : Colors.transparent,
+                            borderRadius: BorderRadius.circular(999),
                           ),
                           alignment: Alignment.center,
                           child: Text(
-                            "🧪 Paper Sandbox",
+                            "₹2L Paper Sandbox",
                             style: TextStyle(
-                              color: _isPaperMode ? const Color(0xFFC4B5FD) : AppTheme.textSecondary,
+                              color: _isPaperMode ? AppTheme.gold : AppTheme.textSecondary,
                               fontWeight: FontWeight.w900,
                               fontSize: 11.5,
                             ),
@@ -371,37 +376,60 @@ class _DashboardScreenState extends State<DashboardScreen> {
               const SizedBox(height: 14),
 
               // Dynamic Greeting & User Name
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(
-                    _getGreeting(),
-                    style: const TextStyle(
-                      color: AppTheme.textSecondary,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                    ),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        _getGreeting(),
+                        style: const TextStyle(
+                          color: AppTheme.textSecondary,
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        _getUserName(),
+                        style: const TextStyle(
+                          color: AppTheme.textPrimary,
+                          fontSize: 21,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: -0.4,
+                        ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 3),
-                  Text(
-                    _getUserName(),
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 22,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: -0.4,
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: const Color(0x14FFFFFF),
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(color: AppTheme.cardBorder),
+                    ),
+                    child: Row(
+                      children: [
+                        PortfolioSafetyRing(percent: safetyPct, size: 28),
+                        const SizedBox(width: 6),
+                        Text(
+                          "Safety $safetyPct%",
+                          style: const TextStyle(color: AppTheme.textPrimary, fontSize: 11, fontWeight: FontWeight.w800),
+                        ),
+                      ],
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 14),
 
-              // Institutional FII / DII Flow Bar
+              // Institutional FII / DII Flow Bar (Smoked Glass)
               if (_fiiDiiFlows != null) ...[
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF080B16),
+                    color: const Color(0x9E181513),
                     borderRadius: BorderRadius.circular(18),
                     border: Border.all(color: AppTheme.cardBorder),
                   ),
@@ -508,22 +536,18 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 const SizedBox(height: 14),
               ],
 
-              // Hero Gradient Demat Portfolio Balance Card (Matches Screenshot Design)
+              // Luminous Hero STOKVIGIL VAULT Card (Smoked Amber & Gold Liquid Glass)
               Container(
-                padding: const EdgeInsets.all(22),
+                padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFF0D111E), Color(0xFF161C2E)],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
+                  gradient: AppTheme.heroVaultGradient,
                   borderRadius: BorderRadius.circular(24),
-                  border: Border.all(color: AppTheme.borderCyan, width: 1.2),
-                  boxShadow: const [
+                  border: Border.all(color: Colors.white.withOpacity(0.36), width: 1.1),
+                  boxShadow: [
                     BoxShadow(
-                      color: Color(0x3D06B6D4),
-                      blurRadius: 20,
-                      offset: Offset(0, 8),
+                      color: AppTheme.primaryAmber.withOpacity(0.38),
+                      blurRadius: 28,
+                      offset: const Offset(0, 10),
                     ),
                   ],
                 ),
@@ -535,25 +559,25 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text(
-                          _isPaperMode ? "PAPER SANDBOX EQUITY" : "DEMAT PORTFOLIO VALUE",
+                          _isPaperMode ? "PAPER SANDBOX VAULT" : "STOKVIGIL VAULT",
                           style: const TextStyle(
-                            color: Color(0xFF94A3B8),
+                            color: Color(0xE6FFFFFF),
                             fontSize: 11,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: 0.8,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: 0.9,
                           ),
                         ),
                         GestureDetector(
                           onTap: () => setState(() => _isPortfolioVisible = !_isPortfolioVisible),
                           behavior: HitTestBehavior.opaque,
                           child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                             decoration: BoxDecoration(
-                              color: Colors.white.withOpacity(0.06),
-                              borderRadius: BorderRadius.circular(12),
+                              color: const Color(0x470E0D0C),
+                              borderRadius: BorderRadius.circular(999),
                               border: Border.all(
-                                color: Colors.white.withOpacity(0.12),
-                                width: 0.8,
+                                color: Colors.white.withOpacity(0.28),
+                                width: 0.9,
                               ),
                             ),
                             child: Row(
@@ -561,16 +585,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
                               children: [
                                 Icon(
                                   _isPortfolioVisible ? Icons.visibility_outlined : Icons.visibility_off_outlined,
-                                  color: const Color(0xFF94A3B8),
-                                  size: 15,
+                                  color: Colors.white,
+                                  size: 14,
                                 ),
                                 const SizedBox(width: 4),
                                 Text(
                                   _isPortfolioVisible ? "Hide" : "Show",
                                   style: const TextStyle(
-                                    color: Color(0xFF94A3B8),
+                                    color: Colors.white,
                                     fontSize: 10.5,
-                                    fontWeight: FontWeight.w700,
+                                    fontWeight: FontWeight.w800,
                                   ),
                                 ),
                               ],
@@ -635,12 +659,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           ),
                         ),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
                           decoration: BoxDecoration(
-                            color: (isPositive ? AppTheme.primaryEmerald : AppTheme.dangerRose).withOpacity(0.12),
-                            borderRadius: BorderRadius.circular(20),
+                            color: const Color(0x470E0D0C),
+                            borderRadius: BorderRadius.circular(999),
                             border: Border.all(
-                              color: (isPositive ? AppTheme.primaryEmerald : AppTheme.dangerRose).withOpacity(0.4),
+                              color: Colors.white.withOpacity(0.28),
                               width: 1,
                             ),
                           ),
@@ -648,8 +672,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                             _isPortfolioVisible
                                 ? "${isPositive ? '+' : '-'}${displayPnlPct.abs().toStringAsFixed(2)}%"
                                 : "••• %",
-                            style: TextStyle(
-                              color: isPositive ? AppTheme.primaryEmerald : AppTheme.dangerRose,
+                            style: const TextStyle(
+                              color: Colors.white,
                               fontWeight: FontWeight.w900,
                               fontSize: 11,
                             ),
@@ -658,9 +682,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         Text(
                           _isPaperMode ? "Virtual Capital ₹2L" : "All Time",
                           style: const TextStyle(
-                            color: Color(0xFF64748B),
+                            color: Color(0xD9FFFFFF),
                             fontSize: 11.5,
-                            fontWeight: FontWeight.w600,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                       ],
@@ -669,17 +693,17 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
                     // Glowing Sparkline Area Chart
                     SizedBox(
-                      height: 48,
+                      height: 44,
                       width: double.infinity,
                       child: CustomPaint(
                         painter: PortfolioSparklinePainter(isPositive: isPositive),
                       ),
                     ),
-                    const SizedBox(height: 14),
+                    const SizedBox(height: 12),
 
                     // Divider
-                    const Divider(color: Color(0x33334155), height: 1),
-                    const SizedBox(height: 14),
+                    Divider(color: Colors.white.withOpacity(0.24), height: 1),
+                    const SizedBox(height: 12),
 
                     // 3-Column Stats Footer: Invested | Holdings | Day P&L
                     Row(
@@ -691,7 +715,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           children: [
                             Text(
                               _isPaperMode ? "Paper Cash" : "Invested",
-                              style: const TextStyle(color: Color(0xFF64748B), fontSize: 11, fontWeight: FontWeight.w600),
+                              style: const TextStyle(color: Color(0xD9FFFFFF), fontSize: 10.5, fontWeight: FontWeight.w600),
                             ),
                             const SizedBox(height: 3),
                             Text(
@@ -708,7 +732,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           children: [
                             const Text(
                               "Holdings",
-                              style: TextStyle(color: Color(0xFF64748B), fontSize: 11, fontWeight: FontWeight.w600),
+                              style: TextStyle(color: Color(0xD9FFFFFF), fontSize: 10.5, fontWeight: FontWeight.w600),
                             ),
                             const SizedBox(height: 3),
                             Text(
@@ -725,7 +749,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           children: [
                             const Text(
                               "Day P&L",
-                              style: TextStyle(color: Color(0xFF64748B), fontSize: 11, fontWeight: FontWeight.w600),
+                              style: TextStyle(color: Color(0xD9FFFFFF), fontSize: 10.5, fontWeight: FontWeight.w600),
                             ),
                             const SizedBox(height: 3),
                             Text(
@@ -734,12 +758,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                   : _totalDayPnl != null
                                       ? "${_totalDayPnl! >= 0 ? '+₹' : '-₹'}${_formatCurrency(_totalDayPnl!.abs())}"
                                       : "--",
-                              style: TextStyle(
-                                color: _totalDayPnl == null
-                                    ? const Color(0xFF94A3B8)
-                                    : _totalDayPnl! >= 0
-                                        ? AppTheme.primaryEmerald
-                                        : AppTheme.dangerRose,
+                              style: const TextStyle(
+                                color: Colors.white,
                                 fontSize: 14,
                                 fontWeight: FontWeight.w900,
                               ),
@@ -751,7 +771,51 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   ],
                 ),
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 16),
+
+              // 4 Circular Liquid Glass Quick-Action Orbs (Buy / Sell / SL-L / Paper)
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceAround,
+                children: [
+                  CircularOrbButton(
+                    label: "Buy",
+                    icon: Icons.add_rounded,
+                    accentColor: AppTheme.primaryEmerald,
+                    onTap: () {
+                      if (displayHoldings.isNotEmpty) {
+                        StockDetailBottomSheet.show(context, holding: displayHoldings.first);
+                      } else {
+                        OrdersLedgerSheet.show(context);
+                      }
+                    },
+                  ),
+                  CircularOrbButton(
+                    label: "Sell",
+                    icon: Icons.remove_rounded,
+                    accentColor: AppTheme.dangerRose,
+                    onTap: () {
+                      if (displayHoldings.isNotEmpty) {
+                        StockDetailBottomSheet.show(context, holding: displayHoldings.first);
+                      } else {
+                        OrdersLedgerSheet.show(context);
+                      }
+                    },
+                  ),
+                  CircularOrbButton(
+                    label: "SL-L",
+                    icon: Icons.shield_outlined,
+                    accentColor: AppTheme.gold,
+                    onTap: () => OrdersLedgerSheet.show(context),
+                  ),
+                  CircularOrbButton(
+                    label: "Paper",
+                    icon: Icons.science_outlined,
+                    active: _isPaperMode,
+                    onTap: () => setState(() => _isPaperMode = !_isPaperMode),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 18),
 
               // Active Holdings Section Header (Matches Screenshot)
               Row(
@@ -804,28 +868,19 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                       ),
                                       if (!_isPaperMode) ...[
                                         const SizedBox(height: 16),
-                                        Container(
-                                          height: 44,
-                                          decoration: BoxDecoration(
-                                            gradient: const LinearGradient(
-                                              colors: [
-                                                Color(0xFF00B4D8),
-                                                Color(0xFF0284C7),
-                                                Color(0xFF6366F1),
-                                                Color(0xFF8B5CF6),
+                                          Container(
+                                            height: 44,
+                                            decoration: BoxDecoration(
+                                              gradient: AppTheme.heroVaultGradient,
+                                              borderRadius: BorderRadius.circular(999),
+                                              boxShadow: [
+                                                BoxShadow(
+                                                  color: AppTheme.primaryAmber.withOpacity(0.38),
+                                                  blurRadius: 14,
+                                                  offset: const Offset(0, 4),
+                                                ),
                                               ],
-                                              begin: Alignment.centerLeft,
-                                              end: Alignment.centerRight,
                                             ),
-                                            borderRadius: BorderRadius.circular(14),
-                                            boxShadow: const [
-                                              BoxShadow(
-                                                color: Color(0x5506B6D4),
-                                                blurRadius: 12,
-                                                offset: Offset(0, 3),
-                                              ),
-                                            ],
-                                          ),
                                           child: ElevatedButton(
                                             style: ElevatedButton.styleFrom(
                                               backgroundColor: Colors.transparent,
@@ -852,7 +907,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                             )
                           : ListView.builder(
                               physics: const AlwaysScrollableScrollPhysics(),
-                              padding: const EdgeInsets.only(bottom: 16),
+                              padding: const EdgeInsets.only(bottom: 96),
                               itemCount: displayHoldings.length,
                               itemBuilder: (context, index) {
                                 final item = displayHoldings[index];
@@ -1010,7 +1065,7 @@ class PortfolioSparklinePainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final color = isPositive ? AppTheme.primaryEmerald : AppTheme.dangerRose;
+    final color = isPositive ? Colors.white : const Color(0xFFFFE4E6);
     final path = Path();
 
     // Smooth ascending/descending Bezier curve

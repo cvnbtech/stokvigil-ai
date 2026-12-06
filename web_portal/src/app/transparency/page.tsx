@@ -7,23 +7,24 @@ import AuditLedgerView from "../../components/AuditLedgerView";
 export default function TransparencyPage() {
   return (
     <div
+      className="ambient-glass-scene"
       style={{
         minHeight: "100vh",
-        background: "#030712",
-        color: "#f8fafc",
+        color: "#FAF7F2",
         fontFamily: "Inter, system-ui, sans-serif",
-        padding: "32px 20px 80px 20px",
+        padding: "24px 20px 80px 20px",
       }}
     >
-      <div style={{ maxWidth: 1100, margin: "0 auto", display: "flex", flexDirection: "column", gap: 32 }}>
+      <div style={{ maxWidth: 1100, margin: "0 auto", display: "flex", flexDirection: "column", gap: 24 }}>
         {/* Navigation Bar */}
         <div
+          className="glass-pill"
           style={{
             display: "flex",
             alignItems: "center",
             justifyContent: "space-between",
-            borderBottom: "1px solid rgba(255,255,255,0.08)",
-            paddingBottom: 20,
+            borderRadius: 999,
+            padding: "10px 18px",
           }}
         >
           <Link href="/" style={{ display: "flex", alignItems: "center", gap: 10, textDecoration: "none" }}>
@@ -31,21 +32,21 @@ export default function TransparencyPage() {
               style={{
                 width: 38,
                 height: 38,
-                borderRadius: 12,
-                background: "linear-gradient(135deg, #06b6d4 0%, #3b82f6 100%)",
+                borderRadius: 999,
+                background: "linear-gradient(135deg, #FACC15 0%, #F97316 100%)",
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
-                fontSize: 18,
+                fontSize: 16,
                 fontWeight: 900,
-                color: "#030712",
+                color: "#0E0D0C",
               }}
             >
-              ⚡
+              SV
             </div>
             <div>
-              <div style={{ fontSize: 18, fontWeight: 900, color: "#ffffff" }}>STOKVIGIL AI</div>
-              <div style={{ fontSize: 10, color: "#06b6d4", fontWeight: 700, letterSpacing: "0.08em" }}>
+              <div style={{ fontSize: 16, fontWeight: 900, color: "#FAF7F2" }}>STOKVIGIL AI</div>
+              <div style={{ fontSize: 10, color: "#FACC15", fontWeight: 700, letterSpacing: "0.08em" }}>
                 TRANSPARENCY & AUDIT LEDGER
               </div>
             </div>
@@ -54,11 +55,11 @@ export default function TransparencyPage() {
           <Link
             href="/"
             style={{
-              background: "rgba(6, 182, 212, 0.12)",
-              border: "1px solid rgba(6, 182, 212, 0.35)",
-              color: "#06b6d4",
+              background: "rgba(249, 115, 22, 0.14)",
+              border: "1px solid rgba(249, 115, 22, 0.4)",
+              color: "#FACC15",
               padding: "8px 16px",
-              borderRadius: 12,
+              borderRadius: 999,
               fontSize: 12,
               fontWeight: 800,
               textDecoration: "none",

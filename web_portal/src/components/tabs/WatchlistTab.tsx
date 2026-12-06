@@ -77,7 +77,7 @@ export default function WatchlistTab({
           <div style={{ fontSize: 16, fontWeight: 900, color: C.white, display: "flex", alignItems: "center", gap: 8 }}>
             <span>Watchlist</span>
             <span style={{
-              background: "rgba(6,182,212,0.12)", border: `1px solid ${C.borderCyan}`,
+              background: "rgba(249,115,22,0.12)", border: `1px solid ${C.borderCyan}`,
               color: C.cyan, borderRadius: 20, padding: "2px 8px", fontSize: 10, fontWeight: 800
             }}>
               {watchlist.length} Stocks
@@ -100,7 +100,7 @@ export default function WatchlistTab({
             <button
               onClick={() => handleModeChange("simplified")}
               style={{
-                background: viewMode === "simplified" ? "rgba(6,182,212,0.2)" : "transparent",
+                background: viewMode === "simplified" ? "rgba(249,115,22,0.2)" : "transparent",
                 border: viewMode === "simplified" ? `1px solid ${C.borderCyan}` : "1px solid transparent",
                 color: viewMode === "simplified" ? C.cyan : C.gray2,
                 borderRadius: 8,
@@ -165,7 +165,7 @@ export default function WatchlistTab({
           <div style={{
             flex: 1, position: "relative", display: "flex", alignItems: "center",
             background: C.bgCard, border: `1.5px solid ${C.borderCyan}`, borderRadius: 14,
-            boxShadow: "0 4px 12px rgba(6,182,212,0.06)"
+            boxShadow: "0 4px 12px rgba(249,115,22,0.06)"
           }}>
             <span style={{ position: "absolute", left: 12, fontSize: 14, color: C.cyan }}>🔍</span>
             <input
@@ -188,7 +188,7 @@ export default function WatchlistTab({
               border: "none", borderRadius: 14, padding: "0 18px",
               color: "#fff", fontSize: 12.5, cursor: "pointer", fontWeight: 800,
               display: "flex", alignItems: "center", gap: 6,
-              boxShadow: "0 4px 14px rgba(6,182,212,0.3)",
+              boxShadow: "0 4px 14px rgba(249,115,22,0.3)",
               whiteSpace: "nowrap"
             }}
           >
@@ -201,11 +201,11 @@ export default function WatchlistTab({
         {tickerSuggestions.length > 0 && ticker.trim().length > 0 && (
           <div style={{
             marginTop: 8,
-            background: "#0D111E",
+            background: "rgba(24,21,19,0.78)",
             border: `1.5px solid ${C.borderCyan}`,
             borderRadius: 14,
             padding: "8px 10px",
-            boxShadow: "0 10px 25px rgba(6,182,212,0.18)",
+            boxShadow: "0 10px 25px rgba(249,115,22,0.18)",
             display: "flex",
             flexDirection: "column",
             gap: 4
@@ -235,12 +235,12 @@ export default function WatchlistTab({
                   cursor: "pointer",
                   transition: "background 0.2s ease"
                 }}
-                onMouseEnter={e => e.currentTarget.style.background = "rgba(6,182,212,0.1)"}
+                onMouseEnter={e => e.currentTarget.style.background = "rgba(249,115,22,0.1)"}
                 onMouseLeave={e => e.currentTarget.style.background = "rgba(255,255,255,0.03)"}
               >
                 <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
                   <span style={{
-                    background: "rgba(6,182,212,0.15)",
+                    background: "rgba(249,115,22,0.15)",
                     border: `1px solid ${C.borderCyan}`,
                     borderRadius: 6,
                     padding: "2px 7px",
@@ -281,8 +281,8 @@ export default function WatchlistTab({
 
       {/* DEMAT AUTO-SYNC WATCHLIST CARD */}
       <div style={{
-        background: "linear-gradient(135deg, rgba(6,182,212,0.08) 0%, rgba(13,17,30,0.95) 100%)",
-        border: "1px solid rgba(6,182,212,0.25)",
+        background: "linear-gradient(135deg, rgba(249,115,22,0.08) 0%, rgba(24,21,19,0.78) 100%)",
+        border: "1px solid rgba(249,115,22,0.25)",
         borderRadius: 16,
         padding: "14px 18px",
         display: "flex",
@@ -293,7 +293,7 @@ export default function WatchlistTab({
         <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
           <div style={{
             width: 36, height: 36, borderRadius: 10,
-            background: "rgba(6,182,212,0.12)", border: "1px solid rgba(6,182,212,0.3)",
+            background: "rgba(249,115,22,0.12)", border: "1px solid rgba(249,115,22,0.3)",
             display: "flex", alignItems: "center", justifyContent: "center", fontSize: 18
           }}>
             📊
@@ -385,7 +385,7 @@ export default function WatchlistTab({
               }}>
                 <div style={{
                   width: 52, height: 52, borderRadius: 16,
-                  background: "rgba(6,182,212,0.1)", border: `1px solid ${C.borderCyan}`,
+                  background: "rgba(249,115,22,0.1)", border: `1px solid ${C.borderCyan}`,
                   display: "flex", alignItems: "center", justifyContent: "center", fontSize: 24
                 }}>
                   📌
@@ -408,7 +408,7 @@ export default function WatchlistTab({
             const isPos = !isNegative && Boolean(item.isPositive);
             return (
             <div key={item.id} style={{
-              background: "linear-gradient(145deg, #0D111E 0%, #12172A 100%)",
+              background: "linear-gradient(145deg, rgba(24,21,19,0.78) 0%, rgba(255,255,255,0.065) 100%)",
               border: `1px solid ${C.border}`,
               borderRadius: 16, padding: "14px 16px",
               display: "flex", flexDirection: "column", gap: 10,
@@ -435,8 +435,8 @@ export default function WatchlistTab({
                       <span style={{
                         fontSize: 9, fontWeight: 800,
                         color: (item.exchange === "BSE" || item.symbol.endsWith(".BO")) ? C.amber : C.cyan,
-                        background: (item.exchange === "BSE" || item.symbol.endsWith(".BO")) ? "rgba(245,158,11,0.12)" : "rgba(6,182,212,0.12)",
-                        border: `1px solid ${(item.exchange === "BSE" || item.symbol.endsWith(".BO")) ? "rgba(245,158,11,0.3)" : "rgba(6,182,212,0.3)"}`,
+                        background: (item.exchange === "BSE" || item.symbol.endsWith(".BO")) ? "rgba(245,158,11,0.12)" : "rgba(249,115,22,0.12)",
+                        border: `1px solid ${(item.exchange === "BSE" || item.symbol.endsWith(".BO")) ? "rgba(245,158,11,0.3)" : "rgba(249,115,22,0.3)"}`,
                         borderRadius: 4, padding: "1px 5px",
                       }}>
                         {item.exchange || (item.symbol.endsWith(".BO") ? "BSE" : "NSE")}
@@ -444,8 +444,8 @@ export default function WatchlistTab({
                       <span style={{
                         fontSize: 9.5, fontWeight: 700,
                         color: item.auto ? C.cyan : C.gray2,
-                        background: item.auto ? "rgba(6,182,212,0.1)" : "rgba(255,255,255,0.05)",
-                        borderRadius: 4, padding: "1px 5px", border: `1px solid ${item.auto ? "rgba(6,182,212,0.25)" : C.border}`
+                        background: item.auto ? "rgba(249,115,22,0.1)" : "rgba(255,255,255,0.05)",
+                        borderRadius: 4, padding: "1px 5px", border: `1px solid ${item.auto ? "rgba(249,115,22,0.25)" : C.border}`
                       }}>
                         {item.auto ? "📊 Demat Auto-Sync" : "📌 Custom"}
                       </span>
@@ -524,8 +524,8 @@ export default function WatchlistTab({
                     <span style={{
                       fontSize: 9.5, fontWeight: 800,
                       color: item.derivatives.fo_oi_status === "LONG_BUILDUP" ? C.emerald : item.derivatives.fo_oi_status === "SHORT_BUILDUP" ? C.rose : C.cyan,
-                      background: item.derivatives.fo_oi_status === "LONG_BUILDUP" ? "rgba(16,185,129,0.1)" : item.derivatives.fo_oi_status === "SHORT_BUILDUP" ? "rgba(244,63,94,0.1)" : "rgba(6,182,212,0.1)",
-                      border: `1px solid ${item.derivatives.fo_oi_status === "LONG_BUILDUP" ? "rgba(16,185,129,0.25)" : item.derivatives.fo_oi_status === "SHORT_BUILDUP" ? "rgba(244,63,94,0.25)" : "rgba(6,182,212,0.25)"}`,
+                      background: item.derivatives.fo_oi_status === "LONG_BUILDUP" ? "rgba(16,185,129,0.1)" : item.derivatives.fo_oi_status === "SHORT_BUILDUP" ? "rgba(244,63,94,0.1)" : "rgba(249,115,22,0.1)",
+                      border: `1px solid ${item.derivatives.fo_oi_status === "LONG_BUILDUP" ? "rgba(16,185,129,0.25)" : item.derivatives.fo_oi_status === "SHORT_BUILDUP" ? "rgba(244,63,94,0.25)" : "rgba(249,115,22,0.25)"}`,
                       borderRadius: 4, padding: "1px 5px"
                     }}>
                       {viewMode === "simplified"
@@ -565,7 +565,7 @@ export default function WatchlistTab({
                   {item.sector_rs?.sector_rs_regime === "SECTOR_LEADER" && (
                     <span style={{
                       fontSize: 9.5, fontWeight: 800, color: C.cyan,
-                      background: "rgba(6,182,212,0.1)", border: "1px solid rgba(6,182,212,0.25)",
+                      background: "rgba(249,115,22,0.1)", border: "1px solid rgba(249,115,22,0.25)",
                       borderRadius: 4, padding: "1px 5px"
                     }}>
                       {viewMode === "simplified" ? "👑 Top Sector Leader" : "🚀 Leader"}

@@ -169,7 +169,7 @@ class _StockDetailBottomSheetState extends State<StockDetailBottomSheet> {
                 children: [
                   _metricTile("VSA FLOW", vsa, Colors.white),
                   const SizedBox(width: 8),
-                  _metricTile("F&O OI BUILDUP", oi, const Color(0xFFC4B5FD)),
+                  _metricTile("F&O OI BUILDUP", oi, const Color(0xFFFDE68A)),
                 ],
               ),
               const SizedBox(height: 14),
@@ -178,7 +178,7 @@ class _StockDetailBottomSheetState extends State<StockDetailBottomSheet> {
               Container(
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF080B16),
+                  color: const Color(0xFF161311),
                   borderRadius: BorderRadius.circular(14),
                   border: Border.all(color: AppTheme.cardBorder),
                 ),
@@ -230,7 +230,7 @@ class _StockDetailBottomSheetState extends State<StockDetailBottomSheet> {
                   padding: const EdgeInsets.all(12),
                   margin: const EdgeInsets.only(bottom: 14),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF080B16),
+                    color: const Color(0xFF161311),
                     borderRadius: BorderRadius.circular(14),
                     border: Border.all(color: AppTheme.cardBorder),
                   ),
@@ -314,10 +314,10 @@ class _StockDetailBottomSheetState extends State<StockDetailBottomSheet> {
                         MaterialPageRoute(builder: (_) => BacktestScreen(initialSymbol: h.symbol)),
                       );
                     },
-                    icon: const Icon(Icons.science_outlined, color: Color(0xFFC4B5FD), size: 18),
-                    label: const Text("Backtest", style: TextStyle(color: Color(0xFFC4B5FD), fontWeight: FontWeight.w900)),
+                    icon: const Icon(Icons.science_outlined, color: Color(0xFFFDE68A), size: 18),
+                    label: const Text("Backtest", style: TextStyle(color: Color(0xFFFDE68A), fontWeight: FontWeight.w900)),
                     style: OutlinedButton.styleFrom(
-                      side: const BorderSide(color: Color(0xFF8B5CF6)),
+                      side: const BorderSide(color: Color(0xFFFACC15)),
                       padding: const EdgeInsets.symmetric(vertical: 13),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                     ),
@@ -336,7 +336,7 @@ class _StockDetailBottomSheetState extends State<StockDetailBottomSheet> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
         decoration: BoxDecoration(
-          color: const Color(0xFF080B16),
+          color: const Color(0xFF161311),
           borderRadius: BorderRadius.circular(11),
           border: Border.all(color: AppTheme.cardBorder),
         ),

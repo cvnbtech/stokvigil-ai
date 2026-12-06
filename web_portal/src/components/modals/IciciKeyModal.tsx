@@ -73,7 +73,7 @@ export default function IciciKeyModal({
   return (
     <div style={{
       position: "fixed", inset: 0,
-      background: "rgba(6,8,18,0.92)", backdropFilter: "blur(16px)",
+      background: "rgba(10,9,8,0.84)", backdropFilter: "blur(16px)",
       display: "flex", alignItems: "center", justifyContent: "center",
       padding: 20, zIndex: 50,
     }}>
@@ -107,7 +107,7 @@ export default function IciciKeyModal({
             onClick={() => handleBrokerSelect("icici")}
             style={{
               padding: "8px 6px", borderRadius: 8, border: "none",
-              background: isIcici ? "rgba(6,182,212,0.16)" : "transparent",
+              background: isIcici ? "rgba(249,115,22,0.16)" : "transparent",
               color: isIcici ? C.cyan : C.gray1,
               fontSize: 10.5, fontWeight: 800, cursor: "pointer",
               display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 4,
@@ -153,7 +153,7 @@ export default function IciciKeyModal({
             style={{
               padding: "8px 6px", borderRadius: 8, border: "none",
               background: isZerodha ? "rgba(56,189,248,0.16)" : "transparent",
-              color: isZerodha ? "#38BDF8" : C.gray1,
+              color: isZerodha ? "#FACC15" : C.gray1,
               fontSize: 10.5, fontWeight: 800, cursor: "pointer",
               display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 4,
             }}
@@ -171,7 +171,7 @@ export default function IciciKeyModal({
 
         {/* Step 1: Official Broker Portal Login */}
         <div style={{
-          background: "rgba(6,182,212,0.04)", border: "1px solid rgba(6,182,212,0.2)",
+          background: "rgba(249,115,22,0.04)", border: "1px solid rgba(249,115,22,0.2)",
           borderRadius: 14, padding: "12px 14px", marginBottom: 14,
         }}>
           <div style={{ fontSize: 11, fontWeight: 900, color: C.cyan, textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 4 }}>
@@ -200,7 +200,7 @@ export default function IciciKeyModal({
               if (fallbackUrl) window.open(fallbackUrl, "_blank");
             }}
             style={{
-              width: "100%", background: "rgba(6,182,212,0.12)", border: `1.5px solid ${C.borderCyan}`,
+              width: "100%", background: "rgba(249,115,22,0.12)", border: `1.5px solid ${C.borderCyan}`,
               borderRadius: 10, padding: "10px 14px", color: C.cyan, fontSize: 12, fontWeight: 900, cursor: "pointer",
               display: "flex", alignItems: "center", justifyContent: "center", gap: 8,
             }}
@@ -258,8 +258,8 @@ export default function IciciKeyModal({
           disabled={!canSubmit}
           style={{
             width: "100%", padding: "12px 16px", borderRadius: 14,
-            background: "linear-gradient(90deg, #00B4D8 0%, #0284C7 35%, #6366F1 70%, #8B5CF6 100%)",
-            boxShadow: !canSubmit ? "0 4px 14px rgba(6,182,212,0.15)" : "0 8px 24px rgba(6,182,212,0.35)",
+            background: "linear-gradient(135deg, #FACC15 0%, #F97316 50%, #DC2626 100%)",
+            boxShadow: !canSubmit ? "0 4px 14px rgba(249,115,22,0.15)" : "0 8px 24px rgba(249,115,22,0.35)",
             opacity: !canSubmit ? 0.45 : 1,
             cursor: !canSubmit ? "not-allowed" : "pointer",
             transition: "all 0.2s ease"

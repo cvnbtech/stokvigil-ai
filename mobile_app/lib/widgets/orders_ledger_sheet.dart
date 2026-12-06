@@ -131,9 +131,9 @@ class _OrdersLedgerSheetState extends State<OrdersLedgerSheet> {
                 margin: const EdgeInsets.only(bottom: 10),
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF8B5CF6).withOpacity(0.1),
+                  color: const Color(0xFFFACC15).withOpacity(0.1),
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: const Color(0xFF8B5CF6).withOpacity(0.35)),
+                  border: Border.all(color: const Color(0xFFFACC15).withOpacity(0.35)),
                 ),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -144,7 +144,7 @@ class _OrdersLedgerSheetState extends State<OrdersLedgerSheet> {
                     ),
                     Text(
                       "Equity: ₹${((_paperPortfolio!['total_portfolio_value'] ?? 200000) as num).toStringAsFixed(0)}",
-                      style: const TextStyle(color: Color(0xFFC4B5FD), fontSize: 11.5, fontWeight: FontWeight.w800),
+                      style: const TextStyle(color: Color(0xFFFDE68A), fontSize: 11.5, fontWeight: FontWeight.w800),
                     ),
                   ],
                 ),
@@ -156,7 +156,7 @@ class _OrdersLedgerSheetState extends State<OrdersLedgerSheet> {
                 margin: const EdgeInsets.only(bottom: 8),
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF080B16),
+                  color: const Color(0xFF161311),
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(
                     color: _portfolioHeat!['breached'] == true
@@ -185,7 +185,7 @@ class _OrdersLedgerSheetState extends State<OrdersLedgerSheet> {
                 margin: const EdgeInsets.only(bottom: 10),
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF080B16),
+                  color: const Color(0xFF161311),
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(color: AppTheme.borderCyan.withOpacity(0.5)),
                 ),
@@ -220,7 +220,7 @@ class _OrdersLedgerSheetState extends State<OrdersLedgerSheet> {
                       selected: _filter == f,
                       onSelected: (_) => setState(() => _filter = f),
                       selectedColor: AppTheme.cyan.withOpacity(0.22),
-                      backgroundColor: const Color(0xFF080B16),
+                      backgroundColor: const Color(0xFF161311),
                       labelStyle: TextStyle(color: _filter == f ? AppTheme.cyan : AppTheme.textSecondary),
                     ),
                   ),
@@ -256,7 +256,7 @@ class _OrdersLedgerSheetState extends State<OrdersLedgerSheet> {
                               margin: const EdgeInsets.only(bottom: 8),
                               padding: const EdgeInsets.all(11),
                               decoration: BoxDecoration(
-                                color: const Color(0xFF080B16),
+                                color: const Color(0xFF161311),
                                 borderRadius: BorderRadius.circular(12),
                                 border: Border.all(color: AppTheme.cardBorder),
                               ),

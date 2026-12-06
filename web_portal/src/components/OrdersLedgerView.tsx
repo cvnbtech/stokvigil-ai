@@ -74,7 +74,7 @@ export default function OrdersLedgerView({
         <button
           onClick={onRefresh}
           style={{
-            background: "rgba(6,182,212,0.12)", border: `1px solid ${C.borderCyan}`,
+            background: "rgba(249,115,22,0.12)", border: `1px solid ${C.borderCyan}`,
             color: C.cyan, borderRadius: 10, padding: "6px 10px", fontSize: 11, fontWeight: 800, cursor: "pointer",
           }}
         >
@@ -87,7 +87,7 @@ export default function OrdersLedgerView({
         <div style={{ display: "grid", gridTemplateColumns: paperPortfolio && portfolioHeat ? "repeat(auto-fit, minmax(220px, 1fr))" : "1fr", gap: 10 }}>
           {paperPortfolio && (
             <div style={{
-              background: "linear-gradient(135deg, rgba(139,92,246,0.12), rgba(6,182,212,0.08))",
+              background: "linear-gradient(135deg, rgba(250,204,21,0.12), rgba(249,115,22,0.08))",
               border: `1px solid ${C.borderViolet}`, borderRadius: 16, padding: 14,
               display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap",
             }}>
@@ -184,7 +184,7 @@ export default function OrdersLedgerView({
             onClick={() => setFilterMode(m)}
             style={{
               flex: 1, padding: "7px 0", borderRadius: 10, fontSize: 11, fontWeight: 800, cursor: "pointer",
-              background: filterMode === m ? "rgba(6,182,212,0.16)" : C.bgCard,
+              background: filterMode === m ? "rgba(249,115,22,0.16)" : C.bgCard,
               color: filterMode === m ? C.cyan : C.gray2,
               border: `1px solid ${filterMode === m ? C.borderCyan : C.border}`,
             }}
@@ -218,7 +218,7 @@ export default function OrdersLedgerView({
                     <span style={{ fontSize: 13.5, fontWeight: 900, color: C.white }}>{o.symbol}</span>
                     <span style={{ fontSize: 10, color: C.gray2 }}>{o.is_paper ? "🧪 PAPER" : `⚡ ${String(o.broker_id || "").toUpperCase()}`}</span>
                     {o.basket_id && (
-                      <span style={{ fontSize: 9.5, fontWeight: 800, padding: "1px 6px", borderRadius: 6, background: "rgba(139,92,246,0.18)", color: "#C4B5FD" }}>
+                      <span style={{ fontSize: 9.5, fontWeight: 800, padding: "1px 6px", borderRadius: 6, background: "rgba(250,204,21,0.18)", color: "#FDE68A" }}>
                         🧺 BASKET
                       </span>
                     )}
@@ -266,7 +266,7 @@ export default function OrdersLedgerView({
                       value={editPrice}
                       onChange={(e) => setEditPrice(e.target.value)}
                       placeholder="Limit ₹"
-                      style={{ flex: 1, minWidth: 80, background: "#04060E", border: `1px solid ${C.borderCyan}`, borderRadius: 8, padding: "6px 8px", color: C.white, fontSize: 11 }}
+                      style={{ flex: 1, minWidth: 80, background: "#141210", border: `1px solid ${C.borderCyan}`, borderRadius: 8, padding: "6px 8px", color: C.white, fontSize: 11 }}
                     />
                     {o.order_type === "SL-L" && (
                       <input
@@ -274,13 +274,13 @@ export default function OrdersLedgerView({
                         value={editTrigger}
                         onChange={(e) => setEditTrigger(e.target.value)}
                         placeholder="Trigger ₹"
-                        style={{ flex: 1, minWidth: 80, background: "#04060E", border: `1px solid ${C.amber}`, borderRadius: 8, padding: "6px 8px", color: C.amber, fontSize: 11 }}
+                        style={{ flex: 1, minWidth: 80, background: "#141210", border: `1px solid ${C.amber}`, borderRadius: 8, padding: "6px 8px", color: C.amber, fontSize: 11 }}
                       />
                     )}
                     <button
                       disabled={busyId === o.id}
                       onClick={() => submitEdit(o.id)}
-                      style={{ background: C.cyan, color: "#04060E", border: "none", borderRadius: 8, padding: "6px 10px", fontSize: 11, fontWeight: 900, cursor: "pointer" }}
+                      style={{ background: C.cyan, color: "#141210", border: "none", borderRadius: 8, padding: "6px 10px", fontSize: 11, fontWeight: 900, cursor: "pointer" }}
                     >
                       Save
                     </button>
@@ -295,7 +295,7 @@ export default function OrdersLedgerView({
                   <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
                     <button
                       onClick={() => startEdit(o)}
-                      style={{ flex: 1, background: "rgba(6,182,212,0.1)", border: `1px solid ${C.borderCyan}`, color: C.cyan, borderRadius: 8, padding: "6px 8px", fontSize: 10.5, fontWeight: 800, cursor: "pointer" }}
+                      style={{ flex: 1, background: "rgba(249,115,22,0.1)", border: `1px solid ${C.borderCyan}`, color: C.cyan, borderRadius: 8, padding: "6px 8px", fontSize: 10.5, fontWeight: 800, cursor: "pointer" }}
                     >
                       ✏️ Modify {o.order_type}
                     </button>

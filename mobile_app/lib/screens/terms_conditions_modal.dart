@@ -131,7 +131,7 @@ class _TermsConditionsModalState extends State<TermsConditionsModal> {
             // Scroll Progress Indicator Bar
             LinearProgressIndicator(
               value: _scrollProgress,
-              backgroundColor: const Color(0xFF080B16),
+              backgroundColor: const Color(0xFF161311),
               color: AppTheme.cyan,
               minHeight: 3,
             ),
@@ -150,7 +150,7 @@ class _TermsConditionsModalState extends State<TermsConditionsModal> {
                     return Container(
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF080B16),
+                        color: const Color(0xFF161311),
                         borderRadius: BorderRadius.circular(14),
                         border: Border.all(color: AppTheme.cardBorder),
                       ),

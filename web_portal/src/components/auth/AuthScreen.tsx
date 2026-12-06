@@ -58,67 +58,55 @@ export default function AuthScreen({
 }: AuthScreenProps) {
   const rootStyle: React.CSSProperties = {
     minHeight: "100vh",
-    background: "#060812",
+    background:
+      "radial-gradient(circle at 48% 8%, rgba(255, 200, 118, 0.24) 0%, transparent 30%), radial-gradient(circle at 14% 40%, rgba(249, 115, 22, 0.18) 0%, transparent 34%), radial-gradient(circle at 82% 85%, rgba(20, 83, 95, 0.28) 0%, transparent 45%), linear-gradient(155deg, #161412 0%, #0E0D0C 55%, #131110 100%)",
     display: "flex",
     alignItems: "center",
     justifyContent: "center",
-    padding: "0",
+    padding: "20px 16px",
   };
 
   const phoneStyle: React.CSSProperties = {
     width: "100%",
-    maxWidth: 430,
-    height: "100vh",
-    maxHeight: "920px",
-    background: C.bg,
-    display: "flex",
-    flexDirection: "column",
-    boxShadow: "0 25px 60px rgba(0,0,0,0.8), 0 0 40px rgba(6,182,212,0.08)",
+    maxWidth: 440,
+    borderRadius: 32,
     position: "relative",
     overflow: "hidden",
   };
 
   return (
     <div style={rootStyle}>
-      <div style={phoneStyle}>
-        {/* Ambient Radial Lights */}
-        <div style={{
-          position: "absolute", inset: 0, pointerEvents: "none",
-          background: "radial-gradient(ellipse 80% 50% at 50% 100%, rgba(139,92,246,0.18) 0%, transparent 70%), radial-gradient(ellipse 60% 40% at 80% 10%, rgba(6,182,212,0.12) 0%, transparent 60%)",
-        }} />
-
-        <div className="anim-fadeup" style={{ flex: 1, display: "flex", flexDirection: "column", justifyContent: "center", padding: "16px 24px 32px", gap: 20, position: "relative" }}>
+      <div className="glass-shell" style={phoneStyle}>
+        <div className="anim-fadeup" style={{ flex: 1, display: "flex", flexDirection: "column", justifyContent: "center", padding: "28px 24px", gap: 20, position: "relative" }}>
 
           {/* LOGO & BRAND */}
           <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6 }}>
             <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
               <TradingAILogo size={44} />
               <div style={{ fontSize: 26, fontWeight: 900, color: C.white, letterSpacing: "-0.5px" }}>
-                StokVigil <span style={{ background: `linear-gradient(135deg, ${C.cyan}, ${C.violet})`, WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent" }}>AI</span>
+                StokVigil <span style={{ background: `linear-gradient(135deg, ${C.gold}, ${C.cyan})`, WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent" }}>AI</span>
               </div>
             </div>
-            <div style={{ fontSize: 12, color: C.cyan, fontWeight: 800, letterSpacing: "0.04em" }}>
-              Track Your Stocks. Spot the Signals.
+            <div style={{ fontSize: 12, color: C.gold, fontWeight: 800, letterSpacing: "0.04em" }}>
+              Institutional Quantitative Surveillance
             </div>
           </div>
 
           {/* AUTH CARD */}
-          <div style={{
-            background: C.bgCard,
-            border: `1px solid ${C.border}`,
+          <div className="glass-card" style={{
             borderRadius: 24, padding: "22px 20px",
             display: "flex", flexDirection: "column", gap: 16,
-            boxShadow: "0 16px 40px rgba(0,0,0,0.6)",
           }}>
 
             {/* Mode Toggle */}
-            <div style={{ display: "flex", background: "#080B16", borderRadius: 12, padding: 4, border: `1px solid ${C.border}` }}>
+            <div style={{ display: "flex", background: "rgba(14,13,12,0.7)", borderRadius: 999, padding: 4, border: `1px solid ${C.border}` }}>
               {(["signin", "signup"] as const).map(t => (
                 <button key={t} onClick={() => setAuthTab(t)} style={{
-                  flex: 1, padding: "9px 0", borderRadius: 9, border: "none", cursor: "pointer",
+                  flex: 1, padding: "9px 0", borderRadius: 999, border: "none", cursor: "pointer",
                   fontSize: 12, fontWeight: 800,
-                  background: authTab === t ? `linear-gradient(135deg, ${C.cyan}, ${C.violet})` : "transparent",
+                  background: authTab === t ? C.heroGradient : "transparent",
                   color: authTab === t ? "#fff" : C.gray1,
+                  boxShadow: authTab === t ? `0 4px 14px ${C.amberGlow}` : "none",
                   transition: "all 0.2s",
                 }}>
                   {t === "signin" ? "Sign In" : "Create Account"}
@@ -201,9 +189,9 @@ export default function AuthScreen({
                 gap: 12,
                 padding: "12px 14px",
                 background: tncAccepted
-                  ? "rgba(16,185,129,0.08)"
-                  : "rgba(6,182,212,0.06)",
-                border: `1.5px solid ${tncAccepted ? "rgba(16,185,129,0.35)" : C.borderCyan}`,
+                  ? "rgba(52,211,153,0.10)"
+                  : "rgba(249,115,22,0.08)",
+                border: `1.5px solid ${tncAccepted ? "rgba(52,211,153,0.38)" : C.borderCyan}`,
                 borderRadius: 14,
                 cursor: tncAccepted ? "default" : "pointer",
                 transition: "all 0.2s cubic-bezier(0.16,1,0.3,1)",
@@ -220,12 +208,12 @@ export default function AuthScreen({
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "center",
-                  color: tncAccepted ? "#080B16" : "transparent",
+                  color: tncAccepted ? "#0E0D0C" : "transparent",
                   fontWeight: 900,
                   fontSize: 13,
                   boxShadow: tncAccepted
-                    ? "0 0 10px rgba(16,185,129,0.4)"
-                    : "0 0 8px rgba(6,182,212,0.2)",
+                    ? "0 0 10px rgba(52,211,153,0.4)"
+                    : "0 0 8px rgba(249,115,22,0.22)",
                   flexShrink: 0,
                   transition: "all 0.2s ease",
                 }}>

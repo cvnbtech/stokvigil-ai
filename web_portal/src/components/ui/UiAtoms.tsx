@@ -1,6 +1,6 @@
 "use client";
 import React, { useState, useRef } from "react";
-import { C } from "./DesignTokens";
+import { C, GLASS_CARD_STYLE, GLASS_SHELL_STYLE } from "./DesignTokens";
 
 export function decodeSafeBase64(str: string): string {
   if (!str) return "";
@@ -56,13 +56,13 @@ export function TradingAILogo({ size = 48 }: { size?: number }) {
     <svg width={size} height={size} viewBox="0 0 52 52" fill="none" xmlns="http://www.w3.org/2000/svg">
       <defs>
         <linearGradient id="c2_bg" x1="0" y1="0" x2="52" y2="52" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#0D111E" />
-          <stop offset="100%" stopColor="#080B16" />
+          <stop offset="0%" stopColor="#1E1A16" />
+          <stop offset="100%" stopColor="#0E0D0C" />
         </linearGradient>
         <linearGradient id="c2_line" x1="4" y1="44" x2="48" y2="6" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#06B6D4" />
-          <stop offset="50%" stopColor="#38BDF8" />
-          <stop offset="100%" stopColor="#8B5CF6" />
+          <stop offset="0%" stopColor="#FACC15" />
+          <stop offset="55%" stopColor="#F97316" />
+          <stop offset="100%" stopColor="#FB7185" />
         </linearGradient>
         <filter id="c2_glow" x="-30%" y="-30%" width="160%" height="160%">
           <feGaussianBlur stdDeviation="1.8" result="blur" />
@@ -75,17 +75,17 @@ export function TradingAILogo({ size = 48 }: { size?: number }) {
 
       <rect x="0" y="0" width="52" height="52" rx="14" fill="url(#c2_bg)" />
       <rect x="0.75" y="0.75" width="50.5" height="50.5" rx="13.2"
-            fill="none" stroke="rgba(6,182,212,0.25)" strokeWidth="1.5" />
+            fill="none" stroke="rgba(255,240,220,0.28)" strokeWidth="1.5" />
 
       {/* Candlesticks Underneath */}
-      <line x1="14" y1="18" x2="14" y2="38" stroke="#10B981" strokeWidth="1.2" opacity="0.6" />
-      <rect x="12" y="22" width="4" height="12" rx="1" fill="#10B981" opacity="0.85" />
+      <line x1="14" y1="18" x2="14" y2="38" stroke="#34D399" strokeWidth="1.2" opacity="0.65" />
+      <rect x="12" y="22" width="4" height="12" rx="1" fill="#34D399" opacity="0.88" />
 
-      <line x1="24" y1="24" x2="24" y2="40" stroke="#EF4444" strokeWidth="1.2" opacity="0.6" />
-      <rect x="22" y="27" width="4" height="8" rx="1" fill="#EF4444" opacity="0.85" />
+      <line x1="24" y1="24" x2="24" y2="40" stroke="#FB7185" strokeWidth="1.2" opacity="0.65" />
+      <rect x="22" y="27" width="4" height="8" rx="1" fill="#FB7185" opacity="0.88" />
 
-      <line x1="34" y1="10" x2="34" y2="36" stroke="#06B6D4" strokeWidth="1.2" opacity="0.6" />
-      <rect x="32" y="14" width="4" height="18" rx="1" fill="#06B6D4" opacity="0.9" />
+      <line x1="34" y1="10" x2="34" y2="36" stroke="#FACC15" strokeWidth="1.2" opacity="0.7" />
+      <rect x="32" y="14" width="4" height="18" rx="1" fill="#FACC15" opacity="0.92" />
 
       {/* Overlaid Up-Down-Up Breakout Arrow */}
       <path
@@ -128,17 +128,104 @@ export function Card({ children, style, onClick }: { children: React.ReactNode; 
   return (
     <div
       onClick={onClick}
+      className="glass-card"
       style={{
-        background: C.bgCard,
-        border: `1px solid ${C.border}`,
-        borderRadius: 20,
+        ...GLASS_CARD_STYLE,
+        borderRadius: 22,
         padding: 16,
-        boxShadow: "0 8px 24px rgba(0,0,0,0.4)",
         cursor: onClick ? "pointer" : "default",
         ...style,
       }}
     >
       {children}
+    </div>
+  );
+}
+
+export function GlassOrbButton({
+  label,
+  icon,
+  active = false,
+  accentColor,
+  onClick,
+  title,
+  size = 42,
+}: {
+  label?: string;
+  icon: React.ReactNode;
+  active?: boolean;
+  accentColor?: string;
+  onClick?: () => void;
+  title?: string;
+  size?: number;
+}) {
+  return (
+    <button
+      onClick={onClick}
+      title={title || label}
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        alignItems: "center",
+        gap: 5,
+        background: "none",
+        border: "none",
+        cursor: "pointer",
+        padding: 0,
+      }}
+    >
+      <span
+        style={{
+          width: size,
+          height: size,
+          borderRadius: 999,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          background: active ? C.cyan : C.glassCard,
+          color: active ? "#0E0D0C" : (accentColor || C.white),
+          border: `1px solid ${active ? "rgba(255,255,255,0.45)" : C.border}`,
+          boxShadow: active
+            ? `0 0 22px ${C.amberGlow}, inset 0 1px 0 rgba(255,255,255,0.5)`
+            : `inset 0 1px 0 ${C.rimSpec}, 0 8px 18px rgba(0,0,0,0.35)`,
+          backdropFilter: "blur(18px)",
+          WebkitBackdropFilter: "blur(18px)",
+          transition: "all 0.2s cubic-bezier(0.16,1,0.3,1)",
+        }}
+      >
+        {icon}
+      </span>
+      {label && (
+        <span style={{ fontSize: 10.5, fontWeight: 700, color: active ? C.white : C.gray1 }}>
+          {label}
+        </span>
+      )}
+    </button>
+  );
+}
+
+export function SafetyRingGauge({ pct, size = 64 }: { pct: number; size?: number }) {
+  const clamped = Math.max(0, Math.min(100, pct));
+  const r = 25;
+  const c = 2 * Math.PI * r;
+  const offset = c - (clamped / 100) * c;
+  return (
+    <div style={{ position: "relative", width: size, height: size, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+      <svg viewBox="0 0 64 64" width={size} height={size} style={{ transform: "rotate(-90deg)" }}>
+        <circle cx="32" cy="32" r={r} fill="none" stroke="rgba(255,240,220,0.12)" strokeWidth="6.5" />
+        <circle
+          cx="32" cy="32" r={r}
+          fill="none"
+          stroke={clamped >= 70 ? C.gold : clamped >= 45 ? C.cyan : C.rose}
+          strokeWidth="6.5"
+          strokeDasharray={c}
+          strokeDashoffset={offset}
+          strokeLinecap="round"
+        />
+      </svg>
+      <span className="tabular-nums" style={{ position: "absolute", fontSize: 12, fontWeight: 900, color: C.white }}>
+        {Math.round(clamped)}%
+      </span>
     </div>
   );
 }
@@ -160,12 +247,14 @@ export function Btn({
     opacity: disabled ? 0.45 : 1,
   };
   const variants: Record<string, React.CSSProperties> = {
-    primary:   { background: `linear-gradient(135deg, ${C.cyan}, #3B82F6, ${C.violet})`, color: "#fff", boxShadow: `0 8px 24px rgba(6,182,212,0.35)` },
-    secondary: { background: "rgba(6,182,212,0.08)", color: C.cyan, border: `1.5px solid ${C.borderCyan}` },
-    ghost:     { background: C.bgCard2, color: C.gray1, border: `1px solid ${C.border}` },
-    danger:    { background: "rgba(239,68,68,0.12)", color: C.rose, border: `1.5px solid rgba(239,68,68,0.3)` },
+    primary: disabled
+      ? { background: "rgba(255,255,255,0.08)", color: C.gray1, border: `1px solid ${C.border}`, boxShadow: "none" }
+      : { background: C.heroGradient, color: "#FFFFFF", border: "1px solid rgba(255,255,255,0.3)", boxShadow: `inset 0 1px 0 rgba(255,255,255,0.45), 0 10px 26px ${C.amberGlow}` },
+    secondary: { background: "rgba(249,115,22,0.14)", color: C.gold, border: `1px solid ${C.borderCyan}`, backdropFilter: "blur(16px)" },
+    ghost:     { background: C.glassCard, color: C.gray1, border: `1px solid ${C.border}`, boxShadow: `inset 0 1px 0 ${C.rimSpec}` },
+    danger:    { background: "rgba(251,113,133,0.14)", color: C.rose, border: "1px solid rgba(251,113,133,0.35)" },
   };
-  return <button style={{ ...base, ...variants[variant], ...style }} onClick={onClick} disabled={disabled}>{children}</button>;
+  return <button style={{ ...base, ...variants[variant], opacity: disabled && variant !== "primary" ? 0.45 : 1, ...style }} onClick={onClick} disabled={disabled}>{children}</button>;
 }
 
 export function Input({ label, type = "text", value, onChange, placeholder = "", rightAction }: {
@@ -185,9 +274,10 @@ export function Input({ label, type = "text", value, onChange, placeholder = "",
         onChange={e => onChange(e.target.value)}
         placeholder={placeholder}
         style={{
-          background: "#080B16", border: `1.5px solid ${C.border}`, borderRadius: 12,
+          background: "rgba(14,13,12,0.72)", border: `1.5px solid ${C.border}`, borderRadius: 14,
           padding: "12px 14px", fontSize: 13, color: C.white, outline: "none",
           transition: "border-color 0.2s", fontFamily: "Inter, sans-serif",
+          boxShadow: `inset 0 1px 0 rgba(255,240,220,0.08)`,
         }}
         onFocus={e => (e.target.style.borderColor = C.cyan)}
         onBlur={e => (e.target.style.borderColor = C.border)}
@@ -198,18 +288,18 @@ export function Input({ label, type = "text", value, onChange, placeholder = "",
 
 export function Badge({ label, color = "cyan" }: { label: string; color?: "cyan" | "emerald" | "rose" | "amber" | "violet" }) {
   const map: Record<string, { bg: string; text: string; border: string }> = {
-    cyan:    { bg: "rgba(6,182,212,0.12)",  text: C.cyan,    border: "rgba(6,182,212,0.3)" },
-    emerald: { bg: "rgba(16,185,129,0.12)", text: C.emerald, border: "rgba(16,185,129,0.3)" },
-    rose:    { bg: "rgba(239,68,68,0.12)",  text: C.rose,    border: "rgba(239,68,68,0.3)" },
-    amber:   { bg: "rgba(245,158,11,0.12)", text: C.amber,   border: "rgba(245,158,11,0.3)" },
-    violet:  { bg: "rgba(139,92,246,0.12)", text: C.violet,  border: "rgba(139,92,246,0.3)" },
+    cyan:    { bg: "rgba(249,115,22,0.14)",  text: "#FB923C",  border: "rgba(249,115,22,0.34)" },
+    emerald: { bg: "rgba(52,211,153,0.14)",  text: C.emerald,  border: "rgba(52,211,153,0.34)" },
+    rose:    { bg: "rgba(251,113,133,0.14)", text: C.rose,     border: "rgba(251,113,133,0.34)" },
+    amber:   { bg: "rgba(245,158,11,0.14)",  text: C.amber,    border: "rgba(245,158,11,0.34)" },
+    violet:  { bg: "rgba(250,204,21,0.14)",  text: C.gold,     border: "rgba(250,204,21,0.34)" },
   };
   const m = map[color];
   return (
     <span style={{
       background: m.bg, color: m.text, border: `1px solid ${m.border}`,
-      borderRadius: 8, padding: "3px 9px", fontSize: 10, fontWeight: 800,
-      letterSpacing: "0.06em", whiteSpace: "nowrap",
+      borderRadius: 999, padding: "3px 10px", fontSize: 10, fontWeight: 800,
+      letterSpacing: "0.05em", whiteSpace: "nowrap",
     }}>{label}</span>
   );
 }
@@ -245,30 +335,30 @@ export function SignalBadge({ signal, type }: { signal: string; type?: "strong_b
       : isMisShort
         ? "linear-gradient(135deg, rgba(245,158,11,0.25), rgba(217,119,6,0.2))"
         : isStrong
-          ? "linear-gradient(135deg, rgba(16,185,129,0.25), rgba(6,182,212,0.25))"
+          ? "linear-gradient(135deg, rgba(52,211,153,0.22), rgba(249,115,22,0.18))"
           : isBuy
-            ? "rgba(6,182,212,0.18)"
+            ? "rgba(249,115,22,0.16)"
             : isSell
-              ? "rgba(239,68,68,0.18)"
+              ? "rgba(251,113,133,0.16)"
               : isHold
-                ? "rgba(234,179,8,0.18)"
-                : "rgba(148,163,184,0.15)";
+                ? "rgba(250,204,21,0.14)"
+                : "rgba(184,176,166,0.12)";
 
   const border = isCapExit
-    ? "rgba(239,68,68,0.8)"
+    ? "rgba(251,113,133,0.75)"
     : isDefensiveTrim
-      ? "rgba(245,158,11,0.8)"
+      ? "rgba(245,158,11,0.75)"
       : isMisShort
-        ? "rgba(245,158,11,0.7)"
+        ? "rgba(245,158,11,0.68)"
         : isStrong
-          ? "rgba(16,185,129,0.5)"
+          ? "rgba(52,211,153,0.5)"
           : isBuy
-            ? "rgba(6,182,212,0.4)"
+            ? "rgba(249,115,22,0.42)"
             : isSell
-              ? "rgba(239,68,68,0.4)"
+              ? "rgba(251,113,133,0.42)"
               : isHold
-                ? "rgba(234,179,8,0.4)"
-                : "rgba(148,163,184,0.3)";
+                ? "rgba(250,204,21,0.38)"
+                : "rgba(255,240,220,0.2)";
 
   const color = isCapExit
     ? C.rose
@@ -279,21 +369,21 @@ export function SignalBadge({ signal, type }: { signal: string; type?: "strong_b
         : isStrong
           ? C.emerald
           : isBuy
-            ? C.cyan
+            ? "#FB923C"
             : isSell
               ? C.rose
               : isHold
-                ? "#EAB308"
-                : C.gray2;
+                ? C.gold
+                : C.gray1;
 
   const boxShadow = isCapExit
-    ? "0 0 14px rgba(239,68,68,0.55)"
+    ? "0 0 14px rgba(251,113,133,0.45)"
     : isDefensiveTrim
-      ? "0 0 12px rgba(245,158,11,0.4)"
+      ? "0 0 12px rgba(245,158,11,0.35)"
       : isMisShort
-        ? "0 0 10px rgba(245,158,11,0.35)"
+        ? "0 0 10px rgba(245,158,11,0.3)"
       : isStrong
-        ? "0 0 10px rgba(16,185,129,0.3)"
+        ? "0 0 10px rgba(52,211,153,0.25)"
         : "none";
 
   return (
@@ -381,19 +471,18 @@ export function TncModal({ onAccept, onClose }: { onAccept: () => void; onClose:
   return (
     <div style={{
       position: "fixed", inset: 0,
-      background: "rgba(6,8,18,0.92)",
-      backdropFilter: "blur(20px)",
+      background: "rgba(10, 9, 8, 0.84)",
+      backdropFilter: "blur(24px)",
+      WebkitBackdropFilter: "blur(24px)",
       display: "flex", alignItems: "center", justifyContent: "center",
       zIndex: 100, padding: "20px 16px",
     }}>
-      <div className="anim-fadeup" style={{
-        width: "100%", maxWidth: 420,
-        height: "80vh", maxHeight: "580px",
-        background: C.bgCard,
-        border: `1.5px solid ${C.borderCyan}`,
-        borderRadius: 24,
+      <div className="anim-fadeup glass-shell" style={{
+        width: "100%", maxWidth: 440,
+        height: "80vh", maxHeight: "590px",
+        ...GLASS_SHELL_STYLE,
+        borderRadius: 28,
         display: "flex", flexDirection: "column",
-        boxShadow: "0 20px 50px rgba(0,0,0,0.9), 0 0 30px rgba(6,182,212,0.2)",
         overflow: "hidden",
       }}>
         {/* Fixed Header */}
@@ -401,22 +490,23 @@ export function TncModal({ onAccept, onClose }: { onAccept: () => void; onClose:
           padding: "16px 20px 14px",
           borderBottom: `1px solid ${C.border}`,
           display: "flex", alignItems: "center", justifyContent: "space-between",
-          background: "#0A0E1A", flexShrink: 0,
+          background: "rgba(18, 16, 14, 0.72)", flexShrink: 0,
         }}>
           <div>
             <div style={{ fontWeight: 900, fontSize: 15, color: C.white, display: "flex", alignItems: "center", gap: 6 }}>
               <span>📄</span> Terms & Conditions
             </div>
-            <div style={{ fontSize: 11, color: C.cyan, fontWeight: 600, marginTop: 2 }}>
+            <div style={{ fontSize: 11, color: C.gold, fontWeight: 600, marginTop: 2 }}>
               StokVigil AI • Updated August 2026
             </div>
           </div>
           <button
             onClick={onClose}
             style={{
-              background: C.bgCard2, border: `1px solid ${C.border}`,
-              borderRadius: 10, padding: "6px 12px", color: C.gray1,
+              background: C.glassCard, border: `1px solid ${C.border}`,
+              borderRadius: 999, width: 32, height: 32, color: C.gray1,
               cursor: "pointer", fontSize: 13, fontWeight: 700,
+              display: "flex", alignItems: "center", justifyContent: "center",
             }}
           >
             ✕
@@ -424,16 +514,16 @@ export function TncModal({ onAccept, onClose }: { onAccept: () => void; onClose:
         </div>
 
         {/* Scroll Progress Bar */}
-        <div style={{ width: "100%", height: 3, background: "#0A0E1A" }}>
+        <div style={{ width: "100%", height: 3, background: "rgba(255,240,220,0.08)" }}>
           <div style={{
             height: "100%",
             width: `${scrollProgress}%`,
-            background: `linear-gradient(90deg, ${C.cyan}, ${C.violet})`,
+            background: C.heroGradient,
             transition: "width 0.1s linear",
           }} />
         </div>
 
-        {/* Scrollable Container with Custom Cyan Scrollbar */}
+        {/* Scrollable Container with Custom Amber-Gold Scrollbar */}
         <div style={{ position: "relative", flex: "1 1 auto", minHeight: 0, overflow: "hidden", display: "flex", flexDirection: "column" }}>
           <div
             ref={bodyRef}
@@ -448,16 +538,16 @@ export function TncModal({ onAccept, onClose }: { onAccept: () => void; onClose:
               display: "flex",
               flexDirection: "column",
               gap: 14,
-              background: C.bgCard,
+              background: "transparent",
             }}
           >
             <div style={{
               fontSize: 11,
-              color: hasScrolledToBottom ? C.emerald : C.cyan,
+              color: hasScrolledToBottom ? C.emerald : C.gold,
               fontWeight: 700,
-              background: hasScrolledToBottom ? "rgba(16,185,129,0.1)" : "rgba(6,182,212,0.1)",
-              border: `1px solid ${hasScrolledToBottom ? "rgba(16,185,129,0.3)" : "rgba(6,182,212,0.3)"}`,
-              borderRadius: 10, padding: "8px 12px", display: "flex", alignItems: "center", gap: 6,
+              background: hasScrolledToBottom ? "rgba(52,211,153,0.12)" : "rgba(249,115,22,0.12)",
+              border: `1px solid ${hasScrolledToBottom ? "rgba(52,211,153,0.32)" : "rgba(249,115,22,0.34)"}`,
+              borderRadius: 12, padding: "8px 12px", display: "flex", alignItems: "center", gap: 6,
               flexShrink: 0,
             }}>
               <span>{hasScrolledToBottom ? "✓" : "📜"}</span>
@@ -470,10 +560,11 @@ export function TncModal({ onAccept, onClose }: { onAccept: () => void; onClose:
 
             {sections.map((s, i) => (
               <div key={i} style={{
-                background: "#0A0E1A", border: `1px solid ${C.border}`,
-                borderRadius: 14, padding: "12px 14px", flexShrink: 0,
+                background: C.glassCard, border: `1px solid ${C.border}`,
+                borderRadius: 16, padding: "12px 14px", flexShrink: 0,
+                boxShadow: `inset 0 1px 0 rgba(255,240,220,0.12)`,
               }}>
-                <div style={{ fontSize: 12, fontWeight: 800, color: C.cyan, marginBottom: 4 }}>
+                <div style={{ fontSize: 12, fontWeight: 800, color: C.gold, marginBottom: 4 }}>
                   {s.title}
                 </div>
                 <div style={{ fontSize: 11.5, color: C.gray1, lineHeight: 1.6 }}>
@@ -491,13 +582,13 @@ export function TncModal({ onAccept, onClose }: { onAccept: () => void; onClose:
               bottom: 12,
               left: "50%",
               transform: "translateX(-50%)",
-              background: "linear-gradient(135deg, #06B6D4, #8B5CF6)",
+              background: C.heroGradient,
               color: "#FFFFFF",
               padding: "6px 14px",
               borderRadius: 20,
               fontSize: 10,
               fontWeight: 800,
-              boxShadow: "0 4px 16px rgba(6, 182, 212, 0.5)",
+              boxShadow: `0 4px 16px ${C.amberGlow}`,
               display: "flex",
               alignItems: "center",
               gap: 6,
@@ -513,7 +604,7 @@ export function TncModal({ onAccept, onClose }: { onAccept: () => void; onClose:
         <div style={{
           padding: "14px 20px 16px",
           borderTop: `1px solid ${C.border}`,
-          background: "#0A0E1A",
+          background: "rgba(18, 16, 14, 0.72)",
           display: "flex", flexDirection: "column", gap: 8,
           flexShrink: 0,
         }}>
@@ -589,7 +680,7 @@ export function DraggableChipBar({ children }: { children: React.ReactNode }) {
       </div>
       <div style={{
         position: "absolute", top: 0, right: 0, bottom: 6, width: 28,
-        background: "linear-gradient(to right, transparent, rgba(6,8,18,0.95))",
+        background: "linear-gradient(to right, transparent, rgba(14,13,12,0.92))",
         pointerEvents: "none", borderRadius: "0 12px 12px 0"
       }} />
     </div>

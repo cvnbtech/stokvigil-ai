@@ -16,23 +16,48 @@ export const supabase: SupabaseClient | null = isSupabaseConfigured
   ? createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
   : null;
 
-// Vibrant Cyan-Violet Theme
+// Smoked Amber & Gold Liquid Glass Theme (Single Unified Design System)
 export const C = {
-  bg:          "#070913",
-  bgCard:      "#0D111E",
-  bgCard2:     "#12172A",
-  border:      "rgba(255,255,255,0.08)",
-  borderCyan:  "rgba(6,182,212,0.35)",
-  borderViolet:"rgba(139,92,246,0.35)",
-  cyan:        "#06B6D4",
-  violet:      "#8B5CF6",
-  emerald:     "#10B981",
-  rose:        "#EF4444",
-  amber:       "#F59E0B",
-  white:       "#F8FAFC",
-  gray1:       "#94A3B8",
-  gray2:       "#64748B",
-  gray3:       "#1E293B",
+  bg:           "#0E0D0C",
+  bgCard:       "rgba(24, 21, 19, 0.62)",
+  bgCard2:      "rgba(255, 255, 255, 0.055)",
+  glassShell:   "rgba(24, 21, 19, 0.56)",
+  glassCard:    "rgba(255, 255, 255, 0.055)",
+  glassCardHi:  "rgba(255, 255, 255, 0.095)",
+  border:       "rgba(255, 240, 220, 0.14)",
+  rimSpec:      "rgba(255, 240, 220, 0.30)",
+  borderCyan:   "rgba(249, 115, 22, 0.42)",
+  borderViolet: "rgba(250, 204, 21, 0.36)",
+  borderAmber:  "rgba(249, 115, 22, 0.42)",
+  borderGold:   "rgba(250, 204, 21, 0.36)",
+  cyan:         "#F97316",
+  violet:       "#FACC15",
+  gold:         "#FACC15",
+  amberGlow:    "rgba(249, 115, 22, 0.42)",
+  heroGradient: "linear-gradient(135deg, #FACC15 0%, #F97316 48%, #DC2626 100%)",
+  emerald:      "#34D399",
+  rose:         "#FB7185",
+  amber:        "#F59E0B",
+  white:        "#FAF7F2",
+  gray1:        "#B8B0A6",
+  gray2:        "#837B72",
+  gray3:        "#27221E",
+};
+
+export const GLASS_CARD_STYLE: React.CSSProperties = {
+  background: C.glassCard,
+  backdropFilter: "blur(24px) saturate(165%)",
+  WebkitBackdropFilter: "blur(24px) saturate(165%)",
+  border: `1px solid ${C.border}`,
+  boxShadow: `inset 0 1px 0 ${C.rimSpec}, 0 16px 38px -14px rgba(0,0,0,0.55)`,
+};
+
+export const GLASS_SHELL_STYLE: React.CSSProperties = {
+  background: C.glassShell,
+  backdropFilter: "blur(34px) saturate(185%)",
+  WebkitBackdropFilter: "blur(34px) saturate(185%)",
+  border: `1.5px solid ${C.border}`,
+  boxShadow: `inset 1px 1.5px 0 ${C.rimSpec}, inset -1px -1px 0 rgba(255,255,255,0.05), 0 32px 72px -18px rgba(0,0,0,0.68)`,
 };
 
 export interface HoldingItem {

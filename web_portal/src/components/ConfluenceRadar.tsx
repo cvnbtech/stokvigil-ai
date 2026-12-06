@@ -67,11 +67,11 @@ export default function ConfluenceRadar({
         {/* Shaded Confluence Area */}
         <polygon
           points={polygonPoints}
-          fill="rgba(6, 182, 212, 0.25)"
-          stroke="#06b6d4"
+          fill="rgba(249, 115, 22, 0.24)"
+          stroke="#F97316"
           strokeWidth="2"
           strokeLinejoin="round"
-          style={{ filter: "drop-shadow(0 0 6px rgba(6, 182, 212, 0.4))" }}
+          style={{ filter: "drop-shadow(0 0 8px rgba(249, 115, 22, 0.45))" }}
         />
 
         {/* Vertex Dots */}
@@ -81,14 +81,14 @@ export default function ConfluenceRadar({
             cx={pt.x}
             cy={pt.y}
             r="3.5"
-            fill="#06b6d4"
-            stroke="#080B16"
+            fill="#FACC15"
+            stroke="#161412"
             strokeWidth="1.5"
           />
         ))}
 
         {/* Center Point */}
-        <circle cx={center} cy={center} r="2" fill="rgba(255, 255, 255, 0.3)" />
+        <circle cx={center} cy={center} r="2" fill="rgba(255, 240, 220, 0.35)" />
       </svg>
 
       {/* Outer Labels */}
@@ -103,25 +103,25 @@ export default function ConfluenceRadar({
           fontSize: 10,
           fontWeight: 700
         }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 4, color: "#94a3b8" }}>
-            <span style={{ width: 6, height: 6, borderRadius: "50%", background: "#06b6d4" }}></span>
+          <div style={{ display: "flex", alignItems: "center", gap: 4, color: "#B8B0A6" }}>
+            <span style={{ width: 6, height: 6, borderRadius: "50%", background: "#F97316" }}></span>
             <span>Technicals:</span>
-            <span style={{ color: "#fff", marginLeft: "auto" }}>{factors.technicals != null ? `${t}/100` : "-"}</span>
+            <span style={{ color: "#FAF7F2", marginLeft: "auto" }}>{factors.technicals != null ? `${t}/100` : "-"}</span>
           </div>
-          <div style={{ display: "flex", alignItems: "center", gap: 4, color: "#94a3b8" }}>
-            <span style={{ width: 6, height: 6, borderRadius: "50%", background: "#10b981" }}></span>
+          <div style={{ display: "flex", alignItems: "center", gap: 4, color: "#B8B0A6" }}>
+            <span style={{ width: 6, height: 6, borderRadius: "50%", background: "#34D399" }}></span>
             <span>Flow:</span>
-            <span style={{ color: "#fff", marginLeft: "auto" }}>{factors.flow != null ? `${fl}/100` : "-"}</span>
+            <span style={{ color: "#FAF7F2", marginLeft: "auto" }}>{factors.flow != null ? `${fl}/100` : "-"}</span>
           </div>
-          <div style={{ display: "flex", alignItems: "center", gap: 4, color: "#94a3b8" }}>
-            <span style={{ width: 6, height: 6, borderRadius: "50%", background: "#3b82f6" }}></span>
+          <div style={{ display: "flex", alignItems: "center", gap: 4, color: "#B8B0A6" }}>
+            <span style={{ width: 6, height: 6, borderRadius: "50%", background: "#FACC15" }}></span>
             <span>Forensics:</span>
-            <span style={{ color: "#fff", marginLeft: "auto" }}>{factors.forensics != null ? `${fo}/100` : "-"}</span>
+            <span style={{ color: "#FAF7F2", marginLeft: "auto" }}>{factors.forensics != null ? `${fo}/100` : "-"}</span>
           </div>
-          <div style={{ display: "flex", alignItems: "center", gap: 4, color: "#94a3b8" }}>
-            <span style={{ width: 6, height: 6, borderRadius: "50%", background: "#f59e0b" }}></span>
+          <div style={{ display: "flex", alignItems: "center", gap: 4, color: "#B8B0A6" }}>
+            <span style={{ width: 6, height: 6, borderRadius: "50%", background: "#FB7185" }}></span>
             <span>Catalyst:</span>
-            <span style={{ color: "#fff", marginLeft: "auto" }}>{factors.catalysts != null ? `${c}/100` : "-"}</span>
+            <span style={{ color: "#FAF7F2", marginLeft: "auto" }}>{factors.catalysts != null ? `${c}/100` : "-"}</span>
           </div>
         </div>
       )}

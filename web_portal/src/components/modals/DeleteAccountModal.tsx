@@ -20,7 +20,7 @@ export default function DeleteAccountModal({
   return (
     <div style={{
       position: "fixed", inset: 0,
-      background: "rgba(6,8,18,0.92)", backdropFilter: "blur(16px)",
+      background: "rgba(10,9,8,0.84)", backdropFilter: "blur(16px)",
       display: "flex", alignItems: "center", justifyContent: "center",
       padding: 20, zIndex: 60,
     }}>
@@ -60,7 +60,7 @@ export default function DeleteAccountModal({
               onChange={e => setDeleteConfirmText(e.target.value)}
               placeholder="Type DELETE to confirm"
               style={{
-                width: "100%", background: "#080B16", border: `1px solid ${C.border}`,
+                width: "100%", background: "rgba(255,255,255,0.045)", border: `1px solid ${C.border}`,
                 borderRadius: 10, padding: "10px 12px", color: C.white, fontSize: 13, fontWeight: 700,
                 outline: "none"
               }}

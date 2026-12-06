@@ -294,7 +294,7 @@ class _BacktestScreenState extends State<BacktestScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 36),
       decoration: BoxDecoration(
-        color: const Color(0xFF080B16),
+        color: const Color(0xFF161311),
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: AppTheme.cardBorder),
       ),
@@ -323,7 +323,7 @@ class _BacktestScreenState extends State<BacktestScreen> {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: const Color(0xFF080B16),
+        color: const Color(0xFF161311),
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: AppTheme.cardBorder),
       ),
@@ -342,7 +342,7 @@ class _BacktestScreenState extends State<BacktestScreen> {
                   child: Container(
                     padding: const EdgeInsets.symmetric(vertical: 8),
                     decoration: BoxDecoration(
-                      color: _mode == 'single' ? AppTheme.cyan.withOpacity(0.16) : const Color(0xFF04060E),
+                      color: _mode == 'single' ? AppTheme.cyan.withOpacity(0.16) : const Color(0xFF141210),
                       borderRadius: BorderRadius.circular(8),
                       border: Border.all(color: _mode == 'single' ? AppTheme.cyan : AppTheme.cardBorder),
                     ),
@@ -369,15 +369,15 @@ class _BacktestScreenState extends State<BacktestScreen> {
                   child: Container(
                     padding: const EdgeInsets.symmetric(vertical: 8),
                     decoration: BoxDecoration(
-                      color: _mode == 'portfolio' ? const Color(0xFF8B5CF6).withOpacity(0.22) : const Color(0xFF04060E),
+                      color: _mode == 'portfolio' ? const Color(0xFFFACC15).withOpacity(0.22) : const Color(0xFF141210),
                       borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: _mode == 'portfolio' ? const Color(0xFF8B5CF6) : AppTheme.cardBorder),
+                      border: Border.all(color: _mode == 'portfolio' ? const Color(0xFFFACC15) : AppTheme.cardBorder),
                     ),
                     alignment: Alignment.center,
                     child: Text(
                       "🧭 Portfolio",
                       style: TextStyle(
-                        color: _mode == 'portfolio' ? const Color(0xFFC4B5FD) : AppTheme.textSecondary,
+                        color: _mode == 'portfolio' ? const Color(0xFFFDE68A) : AppTheme.textSecondary,
                         fontSize: 11,
                         fontWeight: FontWeight.w800,
                       ),
@@ -399,7 +399,7 @@ class _BacktestScreenState extends State<BacktestScreen> {
                   child: Container(
                     padding: const EdgeInsets.symmetric(vertical: 8),
                     decoration: BoxDecoration(
-                      color: _mode == 'custom' ? AppTheme.primaryEmerald.withOpacity(0.18) : const Color(0xFF04060E),
+                      color: _mode == 'custom' ? AppTheme.primaryEmerald.withOpacity(0.18) : const Color(0xFF141210),
                       borderRadius: BorderRadius.circular(8),
                       border: Border.all(color: _mode == 'custom' ? AppTheme.primaryEmerald : AppTheme.cardBorder),
                     ),
@@ -426,7 +426,7 @@ class _BacktestScreenState extends State<BacktestScreen> {
                 labelText: 'RULE NAME',
                 labelStyle: const TextStyle(color: AppTheme.textMuted, fontSize: 10),
                 filled: true,
-                fillColor: const Color(0xFF04060E),
+                fillColor: const Color(0xFF141210),
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: AppTheme.cardBorder)),
               ),
             ),
@@ -435,7 +435,7 @@ class _BacktestScreenState extends State<BacktestScreen> {
               children: [
                 DropdownButton<String>(
                   value: _ruleLeft,
-                  dropdownColor: const Color(0xFF080B16),
+                  dropdownColor: const Color(0xFF161311),
                   style: const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w800),
                   items: const ['CLOSE', 'RSI_14', 'SMA_20', 'SMA_50', 'VWAP', 'CAM_H4', 'CAM_L4']
                       .map((e) => DropdownMenuItem(value: e, child: Text(e)))
@@ -445,7 +445,7 @@ class _BacktestScreenState extends State<BacktestScreen> {
                 const SizedBox(width: 8),
                 DropdownButton<String>(
                   value: _ruleOp,
-                  dropdownColor: const Color(0xFF080B16),
+                  dropdownColor: const Color(0xFF161311),
                   style: const TextStyle(color: AppTheme.cyan, fontSize: 11.5, fontWeight: FontWeight.w900),
                   items: const ['>', '<', '>=', '<=', 'CROSSES_ABOVE', 'CROSSES_BELOW']
                       .map((e) => DropdownMenuItem(value: e, child: Text(e)))
@@ -513,7 +513,7 @@ class _BacktestScreenState extends State<BacktestScreen> {
                   margin: const EdgeInsets.only(bottom: 6),
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF04060E),
+                    color: const Color(0xFF141210),
                     borderRadius: BorderRadius.circular(8),
                     border: Border.all(color: AppTheme.cardBorder),
                   ),
@@ -581,7 +581,7 @@ class _BacktestScreenState extends State<BacktestScreen> {
                 child: Container(
                   height: 44,
                   decoration: BoxDecoration(
-                    color: const Color(0xFF04060E),
+                    color: const Color(0xFF141210),
                     borderRadius: BorderRadius.circular(10),
                     border: Border.all(color: AppTheme.borderCyan),
                   ),
@@ -677,7 +677,7 @@ class _BacktestScreenState extends State<BacktestScreen> {
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 8),
           decoration: BoxDecoration(
-            color: isSelected ? AppTheme.cyan.withOpacity(0.15) : const Color(0xFF04060E),
+            color: isSelected ? AppTheme.cyan.withOpacity(0.15) : const Color(0xFF141210),
             borderRadius: BorderRadius.circular(8),
             border: Border.all(color: isSelected ? AppTheme.cyan : AppTheme.cardBorder),
           ),
@@ -705,7 +705,7 @@ class _BacktestScreenState extends State<BacktestScreen> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         decoration: BoxDecoration(
-          color: isSelected ? AppTheme.cyan.withOpacity(0.18) : const Color(0xFF04060E),
+          color: isSelected ? AppTheme.cyan.withOpacity(0.18) : const Color(0xFF141210),
           borderRadius: BorderRadius.circular(8),
           border: Border.all(color: isSelected ? AppTheme.cyan : AppTheme.cardBorder),
         ),
@@ -775,9 +775,9 @@ class _BacktestScreenState extends State<BacktestScreen> {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
           decoration: BoxDecoration(
-            color: const Color(0xFF8B5CF6).withOpacity(0.1),
+            color: const Color(0xFFFACC15).withOpacity(0.1),
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: const Color(0xFF8B5CF6).withOpacity(0.4)),
+            border: Border.all(color: const Color(0xFFFACC15).withOpacity(0.4)),
           ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -831,7 +831,7 @@ class _BacktestScreenState extends State<BacktestScreen> {
               margin: const EdgeInsets.only(bottom: 6),
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
               decoration: BoxDecoration(
-                color: const Color(0xFF080B16),
+                color: const Color(0xFF161311),
                 borderRadius: BorderRadius.circular(10),
                 border: Border.all(color: AppTheme.cardBorder),
               ),
@@ -862,7 +862,7 @@ class _BacktestScreenState extends State<BacktestScreen> {
     return Container(
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: const Color(0xFF080B16),
+        color: const Color(0xFF161311),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: AppTheme.cardBorder),
       ),
@@ -978,7 +978,7 @@ class _BacktestScreenState extends State<BacktestScreen> {
               title: "SHARPE RATIO",
               value: "$sharpe",
               subtext: "Risk-Adjusted Alpha",
-              valueColor: const Color(0xFF8B5CF6),
+              valueColor: const Color(0xFFFACC15),
             ),
             _buildMetricCard(
               title: "TOTAL TRADES",
@@ -995,7 +995,7 @@ class _BacktestScreenState extends State<BacktestScreen> {
           Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: const Color(0xFF080B16),
+              color: const Color(0xFF161311),
               borderRadius: BorderRadius.circular(14),
               border: Border.all(color: AppTheme.cardBorder),
             ),
@@ -1051,7 +1051,7 @@ class _BacktestScreenState extends State<BacktestScreen> {
           Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: const Color(0xFF080B16),
+              color: const Color(0xFF161311),
               borderRadius: BorderRadius.circular(14),
               border: Border.all(color: AppTheme.cardBorder),
             ),
@@ -1071,7 +1071,7 @@ class _BacktestScreenState extends State<BacktestScreen> {
                     margin: const EdgeInsets.only(bottom: 8),
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF04060E),
+                      color: const Color(0xFF141210),
                       borderRadius: BorderRadius.circular(10),
                       border: Border.all(color: Colors.white.withOpacity(0.04)),
                     ),
@@ -1164,7 +1164,7 @@ class _BacktestScreenState extends State<BacktestScreen> {
     return Container(
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: const Color(0xFF080B16),
+        color: const Color(0xFF161311),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: AppTheme.cardBorder),
       ),

@@ -224,8 +224,8 @@ class _OptionsPayoffScreenState extends State<OptionsPayoffScreen> {
               ElevatedButton(
                 onPressed: _chainLoading ? null : () => _loadOptionChain(),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF8B5CF6).withOpacity(0.25),
-                  foregroundColor: const Color(0xFFC4B5FD),
+                  backgroundColor: const Color(0xFFFACC15).withOpacity(0.25),
+                  foregroundColor: const Color(0xFFFDE68A),
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                 ),
@@ -238,7 +238,7 @@ class _OptionsPayoffScreenState extends State<OptionsPayoffScreen> {
             Container(
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: const Color(0xFF080B16),
+                color: const Color(0xFF161311),
                 borderRadius: BorderRadius.circular(10),
                 border: Border.all(color: AppTheme.cardBorder),
               ),
@@ -284,17 +284,17 @@ class _OptionsPayoffScreenState extends State<OptionsPayoffScreen> {
             children: [
               ActionChip(
                 label: const Text("Long Call", style: TextStyle(color: AppTheme.cyan, fontSize: 11, fontWeight: FontWeight.w800)),
-                backgroundColor: const Color(0xFF080B16),
+                backgroundColor: const Color(0xFF161311),
                 onPressed: () => _applyPreset('long_call'),
               ),
               ActionChip(
                 label: const Text("Bull Call Spread", style: TextStyle(color: AppTheme.cyan, fontSize: 11, fontWeight: FontWeight.w800)),
-                backgroundColor: const Color(0xFF080B16),
+                backgroundColor: const Color(0xFF161311),
                 onPressed: () => _applyPreset('bull_call'),
               ),
               ActionChip(
-                label: const Text("Iron Condor", style: TextStyle(color: Color(0xFFC4B5FD), fontSize: 11, fontWeight: FontWeight.w800)),
-                backgroundColor: const Color(0xFF080B16),
+                label: const Text("Iron Condor", style: TextStyle(color: Color(0xFFFDE68A), fontSize: 11, fontWeight: FontWeight.w800)),
+                backgroundColor: const Color(0xFF161311),
                 onPressed: () => _applyPreset('iron_condor'),
               ),
             ],
@@ -317,7 +317,7 @@ class _OptionsPayoffScreenState extends State<OptionsPayoffScreen> {
               margin: const EdgeInsets.only(bottom: 6),
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               decoration: BoxDecoration(
-                color: const Color(0xFF080B16),
+                color: const Color(0xFF161311),
                 borderRadius: BorderRadius.circular(10),
                 border: Border.all(color: AppTheme.cardBorder),
               ),
@@ -371,7 +371,7 @@ class _OptionsPayoffScreenState extends State<OptionsPayoffScreen> {
                 child: Text(
                   _basketIsPaper ? "🧪 Paper" : "⚡ Live",
                   style: TextStyle(
-                    color: _basketIsPaper ? const Color(0xFFC4B5FD) : AppTheme.primaryEmerald,
+                    color: _basketIsPaper ? const Color(0xFFFDE68A) : AppTheme.primaryEmerald,
                     fontWeight: FontWeight.w800,
                     fontSize: 11,
                   ),
@@ -402,7 +402,7 @@ class _OptionsPayoffScreenState extends State<OptionsPayoffScreen> {
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: const Color(0xFF080B16),
+                color: const Color(0xFF161311),
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(
                   color: _marginPreview!['sufficient_funds'] == false
@@ -453,7 +453,7 @@ class _OptionsPayoffScreenState extends State<OptionsPayoffScreen> {
             Container(
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: const Color(0xFF080B16),
+                color: const Color(0xFF161311),
                 borderRadius: BorderRadius.circular(14),
                 border: Border.all(color: AppTheme.borderCyan),
               ),
@@ -502,7 +502,7 @@ class _OptionsPayoffScreenState extends State<OptionsPayoffScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
-        color: const Color(0xFF080B16),
+        color: const Color(0xFF161311),
         borderRadius: BorderRadius.circular(10),
         border: Border.all(color: AppTheme.cardBorder),
       ),

@@ -87,17 +87,17 @@ export interface PortfolioBacktestResult {
 }
 
 const C = {
-  bg: "#04060E",
-  card: "#080B16",
-  cardHover: "#0C1022",
-  cyan: "#06B6D4",
-  borderCyan: "rgba(6,182,212,0.3)",
+  bg: "#141210",
+  card: "rgba(255,255,255,0.045)",
+  cardHover: "rgba(255,255,255,0.08)",
+  cyan: "#F97316",
+  borderCyan: "rgba(249,115,22,0.3)",
   emerald: "#10B981",
   borderEmerald: "rgba(16,185,129,0.3)",
   rose: "#EF4444",
   borderRose: "rgba(239,68,68,0.3)",
   amber: "#F59E0B",
-  violet: "#8B5CF6",
+  violet: "#FACC15",
   white: "#FFFFFF",
   gray1: "#94A3B8",
   gray2: "#64748B",
@@ -510,7 +510,7 @@ export default function BacktestView({
               <span
                 style={{
                   fontSize: 9,
-                  background: "rgba(6,182,212,0.15)",
+                  background: "rgba(249,115,22,0.15)",
                   color: C.cyan,
                   padding: "2px 6px",
                   borderRadius: 6,
@@ -541,7 +541,7 @@ export default function BacktestView({
         }}
       >
         {/* Mode Switcher */}
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 6, background: "#04060E", padding: 4, borderRadius: 10, border: `1px solid ${C.border}` }}>
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 6, background: "#141210", padding: 4, borderRadius: 10, border: `1px solid ${C.border}` }}>
           <button
             type="button"
             onClick={() => { setMode("single"); setPortfolioResult(null); setError(null); }}
@@ -552,7 +552,7 @@ export default function BacktestView({
               cursor: "pointer",
               fontSize: 10.5,
               fontWeight: 800,
-              background: mode === "single" ? "rgba(6,182,212,0.18)" : "transparent",
+              background: mode === "single" ? "rgba(249,115,22,0.18)" : "transparent",
               color: mode === "single" ? C.cyan : C.gray2,
             }}
           >
@@ -568,8 +568,8 @@ export default function BacktestView({
               cursor: "pointer",
               fontSize: 10.5,
               fontWeight: 800,
-              background: mode === "portfolio" ? "rgba(139,92,246,0.22)" : "transparent",
-              color: mode === "portfolio" ? "#C4B5FD" : C.gray2,
+              background: mode === "portfolio" ? "rgba(250,204,21,0.22)" : "transparent",
+              color: mode === "portfolio" ? "#FDE68A" : C.gray2,
             }}
           >
             🧭 Walk-Forward
@@ -601,14 +601,14 @@ export default function BacktestView({
                 value={ruleName}
                 onChange={(e) => setRuleName(e.target.value)}
                 placeholder="Rule Name..."
-                style={{ background: "#04060E", border: `1px solid ${C.border}`, borderRadius: 8, padding: "7px 10px", color: C.white, fontSize: 12, fontWeight: 700 }}
+                style={{ background: "#141210", border: `1px solid ${C.border}`, borderRadius: 8, padding: "7px 10px", color: C.white, fontSize: 12, fontWeight: 700 }}
               />
               <input
                 type="text"
                 value={symbol}
                 onChange={(e) => setSymbol(e.target.value.toUpperCase())}
                 placeholder="RELIANCE / TCS"
-                style={{ background: "#04060E", border: `1px solid ${C.borderCyan}`, borderRadius: 8, padding: "7px 10px", color: C.white, fontSize: 12, fontWeight: 800 }}
+                style={{ background: "#141210", border: `1px solid ${C.borderCyan}`, borderRadius: 8, padding: "7px 10px", color: C.white, fontSize: 12, fontWeight: 800 }}
               />
             </div>
 
@@ -622,7 +622,7 @@ export default function BacktestView({
                     onClick={() => setRuleLogic(lg)}
                     style={{
                       padding: "4px 10px", borderRadius: 6, border: `1px solid ${ruleLogic === lg ? C.emerald : C.border}`,
-                      background: ruleLogic === lg ? "rgba(16,185,129,0.16)" : "#04060E",
+                      background: ruleLogic === lg ? "rgba(16,185,129,0.16)" : "#141210",
                       color: ruleLogic === lg ? C.emerald : C.gray2, fontSize: 10, fontWeight: 800, cursor: "pointer",
                     }}
                   >
@@ -634,7 +634,7 @@ export default function BacktestView({
                   onClick={() => setRuleExecMode(ruleExecMode === "CONFIRM" ? "INSTANT" : "CONFIRM")}
                   style={{
                     padding: "4px 10px", borderRadius: 6, border: `1px solid ${C.border}`,
-                    background: "#04060E", color: ruleExecMode === "CONFIRM" ? C.cyan : C.amber, fontSize: 10, fontWeight: 800, cursor: "pointer",
+                    background: "#141210", color: ruleExecMode === "CONFIRM" ? C.cyan : C.amber, fontSize: 10, fontWeight: 800, cursor: "pointer",
                   }}
                 >
                   Webhook: {ruleExecMode}
@@ -647,7 +647,7 @@ export default function BacktestView({
                 <select
                   value={cl.left}
                   onChange={(e) => setRuleClauses(ruleClauses.map((r, i) => i === idx ? { ...r, left: e.target.value } : r))}
-                  style={{ background: "#04060E", border: `1px solid ${C.border}`, color: C.white, borderRadius: 7, padding: "6px", fontSize: 11, fontWeight: 700 }}
+                  style={{ background: "#141210", border: `1px solid ${C.border}`, color: C.white, borderRadius: 7, padding: "6px", fontSize: 11, fontWeight: 700 }}
                 >
                   {["CLOSE", "RSI_14", "SMA_20", "SMA_50", "EMA_20", "VWAP", "CAM_H4", "CAM_H3", "CAM_L3", "CAM_L4"].map((ind) => (
                     <option key={ind} value={ind}>{ind}</option>
@@ -656,7 +656,7 @@ export default function BacktestView({
                 <select
                   value={cl.op}
                   onChange={(e) => setRuleClauses(ruleClauses.map((r, i) => i === idx ? { ...r, op: e.target.value } : r))}
-                  style={{ background: "#04060E", border: `1px solid ${C.border}`, color: C.cyan, borderRadius: 7, padding: "6px", fontSize: 11, fontWeight: 800 }}
+                  style={{ background: "#141210", border: `1px solid ${C.border}`, color: C.cyan, borderRadius: 7, padding: "6px", fontSize: 11, fontWeight: 800 }}
                 >
                   {[">", "<", ">=", "<=", "CROSSES_ABOVE", "CROSSES_BELOW"].map((op) => (
                     <option key={op} value={op}>{op}</option>
@@ -666,7 +666,7 @@ export default function BacktestView({
                   value={cl.right}
                   onChange={(e) => setRuleClauses(ruleClauses.map((r, i) => i === idx ? { ...r, right: e.target.value.toUpperCase() } : r))}
                   placeholder="Value or Indicator (e.g. 40, VWAP)"
-                  style={{ background: "#04060E", border: `1px solid ${C.border}`, color: C.white, borderRadius: 7, padding: "6px 8px", fontSize: 11, fontWeight: 700 }}
+                  style={{ background: "#141210", border: `1px solid ${C.border}`, color: C.white, borderRadius: 7, padding: "6px 8px", fontSize: 11, fontWeight: 700 }}
                 />
                 {ruleClauses.length > 1 && (
                   <button type="button" onClick={() => setRuleClauses(ruleClauses.filter((_, i) => i !== idx))} style={{ background: "transparent", border: "none", color: C.rose, fontWeight: 900, cursor: "pointer" }}>✕</button>
@@ -678,7 +678,7 @@ export default function BacktestView({
               <button
                 type="button"
                 onClick={() => setRuleClauses([...ruleClauses.slice(0, 9), { left: "CLOSE", op: ">", right: "SMA_20" }])}
-                style={{ background: "#04060E", border: `1px solid ${C.border}`, color: C.gray1, borderRadius: 8, padding: "7px 10px", fontSize: 10.5, fontWeight: 800, cursor: "pointer" }}
+                style={{ background: "#141210", border: `1px solid ${C.border}`, color: C.gray1, borderRadius: 8, padding: "7px 10px", fontSize: 10.5, fontWeight: 800, cursor: "pointer" }}
               >
                 + Clause
               </button>
@@ -701,7 +701,7 @@ export default function BacktestView({
             </div>
 
             {savedWebhookInfo && (
-              <div style={{ background: "rgba(6,182,212,0.1)", border: `1px solid ${C.borderCyan}`, borderRadius: 10, padding: 10, fontSize: 10.5, color: C.white }}>
+              <div style={{ background: "rgba(249,115,22,0.1)", border: `1px solid ${C.borderCyan}`, borderRadius: 10, padding: 10, fontSize: 10.5, color: C.white }}>
                 <div style={{ fontWeight: 900, color: C.cyan }}>TradingView Webhook Ready (Copy Secret Once)</div>
                 <div style={{ marginTop: 4, wordBreak: "break-all" }}><b>Endpoint:</b> {savedWebhookInfo.path}</div>
                 <div style={{ marginTop: 2, wordBreak: "break-all" }}><b>Header X-Webhook-Secret:</b> {savedWebhookInfo.secret}</div>
@@ -709,7 +709,7 @@ export default function BacktestView({
             )}
 
             {savedRules.length > 0 && (
-              <div style={{ background: "#04060E", border: `1px solid ${C.border}`, borderRadius: 10, padding: 10, display: "flex", flexDirection: "column", gap: 6 }}>
+              <div style={{ background: "#141210", border: `1px solid ${C.border}`, borderRadius: 10, padding: 10, display: "flex", flexDirection: "column", gap: 6 }}>
                 <div style={{ fontSize: 10, fontWeight: 900, color: C.gray1 }}>SAVED RULES ({savedRules.length})</div>
                 {savedRules.map((r: any) => (
                   <div key={r.id} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, padding: "6px 8px", borderRadius: 8, background: C.card, border: `1px solid ${C.border}` }}>
@@ -761,7 +761,7 @@ export default function BacktestView({
                 placeholder="Enter symbol or security code..."
                 style={{
                   flex: 1,
-                  background: "#04060E",
+                  background: "#141210",
                   border: `1px solid ${C.borderCyan}`,
                   borderRadius: 10,
                   padding: "9px 12px",
@@ -778,7 +778,7 @@ export default function BacktestView({
                 onClick={() => runBacktest(symbol, strategy, period)}
                 disabled={loading || !symbol.trim()}
                 style={{
-                  background: loading || !symbol.trim() ? "rgba(6,182,212,0.2)" : "rgba(6,182,212,0.9)",
+                  background: loading || !symbol.trim() ? "rgba(249,115,22,0.2)" : "rgba(249,115,22,0.9)",
                   border: "none",
                   borderRadius: 10,
                   padding: "0 18px",
@@ -808,8 +808,8 @@ export default function BacktestView({
                 placeholder="RELIANCE, TCS, HDFCBANK, INFY..."
                 style={{
                   flex: 1,
-                  background: "#04060E",
-                  border: `1px solid rgba(139,92,246,0.4)`,
+                  background: "#141210",
+                  border: `1px solid rgba(250,204,21,0.4)`,
                   borderRadius: 10,
                   padding: "9px 12px",
                   color: C.white,
@@ -822,7 +822,7 @@ export default function BacktestView({
                 onClick={() => runPortfolioBacktest(portfolioSymbols, strategy, period)}
                 disabled={loading || !portfolioSymbols.trim()}
                 style={{
-                  background: loading || !portfolioSymbols.trim() ? "rgba(139,92,246,0.25)" : "#8B5CF6",
+                  background: loading || !portfolioSymbols.trim() ? "rgba(250,204,21,0.25)" : "#FACC15",
                   border: "none",
                   borderRadius: 10,
                   padding: "0 16px",
@@ -846,7 +846,7 @@ export default function BacktestView({
                   max={8}
                   value={maxPositions}
                   onChange={(e) => setMaxPositions(Number(e.target.value))}
-                  style={{ width: "100%", accentColor: "#8B5CF6" }}
+                  style={{ width: "100%", accentColor: "#FACC15" }}
                 />
               </div>
               <div>
@@ -859,7 +859,7 @@ export default function BacktestView({
                   max={6}
                   value={walkForwardSplits}
                   onChange={(e) => setWalkForwardSplits(Number(e.target.value))}
-                  style={{ width: "100%", accentColor: "#8B5CF6" }}
+                  style={{ width: "100%", accentColor: "#FACC15" }}
                 />
               </div>
             </div>
@@ -880,7 +880,7 @@ export default function BacktestView({
               }}
               style={{
                 width: "100%",
-                background: "#04060E",
+                background: "#141210",
                 border: `1px solid ${C.border}`,
                 borderRadius: 8,
                 padding: "8px 10px",
@@ -908,7 +908,7 @@ export default function BacktestView({
               }}
               style={{
                 width: "100%",
-                background: "#04060E",
+                background: "#141210",
                 border: `1px solid ${C.border}`,
                 borderRadius: 8,
                 padding: "8px 10px",
@@ -982,8 +982,8 @@ export default function BacktestView({
               display: "flex",
               alignItems: "center",
               justifyContent: "space-between",
-              background: "rgba(139,92,246,0.08)",
-              border: "1px solid rgba(139,92,246,0.35)",
+              background: "rgba(250,204,21,0.08)",
+              border: "1px solid rgba(250,204,21,0.35)",
               borderRadius: 12,
               padding: "10px 14px",
               flexWrap: "wrap",
@@ -1056,7 +1056,7 @@ export default function BacktestView({
               </div>
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 8 }}>
                 {portfolioResult.walk_forward_folds.map((fold) => (
-                  <div key={fold.fold} style={{ background: "#04060E", border: `1px solid ${C.border}`, borderRadius: 10, padding: "8px 10px" }}>
+                  <div key={fold.fold} style={{ background: "#141210", border: `1px solid ${C.border}`, borderRadius: 10, padding: "8px 10px" }}>
                     <div style={{ fontSize: 10, fontWeight: 800, color: C.gray2 }}>{fold.label}</div>
                     <div style={{ fontSize: 14, fontWeight: 900, color: fold.net_pnl >= 0 ? C.emerald : C.rose }}>
                       {fold.net_pnl >= 0 ? "+" : ""}₹{fold.net_pnl.toLocaleString("en-IN")}
@@ -1085,7 +1085,7 @@ export default function BacktestView({
               display: "flex",
               alignItems: "center",
               justifyContent: "space-between",
-              background: "rgba(6,182,212,0.06)",
+              background: "rgba(249,115,22,0.06)",
               border: `1px solid ${C.borderCyan}`,
               borderRadius: 12,
               padding: "10px 14px",

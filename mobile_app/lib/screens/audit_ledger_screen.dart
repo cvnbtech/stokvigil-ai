@@ -131,7 +131,7 @@ class _AuditLedgerScreenState extends State<AuditLedgerScreen> {
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
                 gradient: const LinearGradient(
-                  colors: [Color(0xFF0D1629), Color(0xFF080B16)],
+                  colors: [Color(0xCC1E1A16), Color(0xFF161311)],
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                 ),
@@ -209,7 +209,7 @@ class _AuditLedgerScreenState extends State<AuditLedgerScreen> {
                         ? "${_summary!['avg_risk_reward']}"
                         : (_isLoading ? "..." : "--"),
                     sub: "Asymmetric Volatility Ratio",
-                    accentColor: const Color(0xFF38BDF8),
+                    accentColor: const Color(0xFFFACC15),
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -220,7 +220,7 @@ class _AuditLedgerScreenState extends State<AuditLedgerScreen> {
                         ? "${_summary!['profit_factor']}"
                         : (_isLoading ? "..." : "--"),
                     sub: "Gross profit vs gross loss",
-                    accentColor: const Color(0xFFA855F7),
+                    accentColor: const Color(0xFFFACC15),
                   ),
                 ),
               ],
@@ -262,7 +262,7 @@ class _AuditLedgerScreenState extends State<AuditLedgerScreen> {
             // Search Bar
             Container(
               decoration: BoxDecoration(
-                color: const Color(0xFF080B16),
+                color: const Color(0xFF161311),
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(color: AppTheme.cardBorder),
               ),
@@ -505,7 +505,7 @@ class _AuditLedgerScreenState extends State<AuditLedgerScreen> {
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF080B16),
+                          color: const Color(0xFF161311),
                           borderRadius: BorderRadius.circular(10),
                           border: Border.all(color: AppTheme.cardBorder),
                         ),
@@ -542,7 +542,7 @@ class _AuditLedgerScreenState extends State<AuditLedgerScreen> {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: const Color(0xFF080B16),
+        color: const Color(0xFF161311),
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: AppTheme.cardBorder),
       ),
@@ -576,7 +576,7 @@ class _AuditLedgerScreenState extends State<AuditLedgerScreen> {
         margin: const EdgeInsets.only(right: 8),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         decoration: BoxDecoration(
-          color: isSelected ? AppTheme.cyan.withOpacity(0.18) : const Color(0xFF080B16),
+          color: isSelected ? AppTheme.cyan.withOpacity(0.18) : const Color(0xFF161311),
           borderRadius: BorderRadius.circular(8),
           border: Border.all(
             color: isSelected ? AppTheme.cyan.withOpacity(0.5) : AppTheme.cardBorder,

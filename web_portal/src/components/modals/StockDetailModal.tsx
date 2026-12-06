@@ -68,7 +68,7 @@ export default function StockDetailModal({
   return (
     <div style={{
       position: "fixed", inset: 0,
-      background: "rgba(6,8,18,0.92)", backdropFilter: "blur(16px)",
+      background: "rgba(10,9,8,0.84)", backdropFilter: "blur(16px)",
       display: "flex", alignItems: "center", justifyContent: "center",
       padding: 16, zIndex: 50,
     }}>
@@ -95,8 +95,8 @@ export default function StockDetailModal({
               <span style={{
                 fontSize: 9, fontWeight: 800,
                 color: (selectedStock.exchange === "BSE" || selectedStock.symbol.endsWith(".BO")) ? C.amber : C.cyan,
-                background: (selectedStock.exchange === "BSE" || selectedStock.symbol.endsWith(".BO")) ? "rgba(245,158,11,0.12)" : "rgba(6,182,212,0.12)",
-                border: `1px solid ${(selectedStock.exchange === "BSE" || selectedStock.symbol.endsWith(".BO")) ? "rgba(245,158,11,0.3)" : "rgba(6,182,212,0.3)"}`,
+                background: (selectedStock.exchange === "BSE" || selectedStock.symbol.endsWith(".BO")) ? "rgba(245,158,11,0.12)" : "rgba(249,115,22,0.12)",
+                border: `1px solid ${(selectedStock.exchange === "BSE" || selectedStock.symbol.endsWith(".BO")) ? "rgba(245,158,11,0.3)" : "rgba(249,115,22,0.3)"}`,
                 borderRadius: 4, padding: "1px 5px"
               }}>
                 {selectedStock.exchange || (selectedStock.symbol.endsWith(".BO") ? "BSE" : "NSE")}
@@ -140,7 +140,7 @@ export default function StockDetailModal({
 
         {/* Pricing & PnL 4-Card Grid */}
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginBottom: 14 }}>
-          <div style={{ background: "#080B16", border: `1px solid ${C.border}`, borderRadius: 12, padding: 10 }}>
+          <div style={{ background: "rgba(255,255,255,0.045)", border: `1px solid ${C.border}`, borderRadius: 12, padding: 10 }}>
             <div style={{ fontSize: 9.5, color: C.gray2, textTransform: "uppercase", fontWeight: 700 }}>Current Price</div>
             <div style={{ fontSize: 15, fontWeight: 900, color: C.white, marginTop: 2 }}>
               {selectedStock.price && selectedStock.price > 0 ? `₹${selectedStock.price.toFixed(2)}` : "--"}
@@ -158,7 +158,7 @@ export default function StockDetailModal({
             </div>
           </div>
 
-          <div style={{ background: "#080B16", border: `1px solid ${C.border}`, borderRadius: 12, padding: 10 }}>
+          <div style={{ background: "rgba(255,255,255,0.045)", border: `1px solid ${C.border}`, borderRadius: 12, padding: 10 }}>
             <div style={{ fontSize: 9.5, color: C.gray2, textTransform: "uppercase", fontWeight: 700 }}>Total P&L</div>
             <div style={{
               fontSize: 15, fontWeight: 900,
@@ -174,7 +174,7 @@ export default function StockDetailModal({
             <div style={{ fontSize: 10, color: C.gray1, marginTop: 1 }}>Qty {selectedStock.qty}</div>
           </div>
 
-          <div style={{ background: "#080B16", border: `1px solid ${C.border}`, borderRadius: 12, padding: 10 }}>
+          <div style={{ background: "rgba(255,255,255,0.045)", border: `1px solid ${C.border}`, borderRadius: 12, padding: 10 }}>
             <div style={{ fontSize: 9.5, color: C.gray2, textTransform: "uppercase", fontWeight: 700 }}>Day Range</div>
             <div style={{ fontSize: 11, fontWeight: 800, color: C.white, marginTop: 3 }}>
               {selectedStock.dayLow != null && selectedStock.dayHigh != null
@@ -183,7 +183,7 @@ export default function StockDetailModal({
             </div>
           </div>
 
-          <div style={{ background: "#080B16", border: `1px solid ${C.border}`, borderRadius: 12, padding: 10 }}>
+          <div style={{ background: "rgba(255,255,255,0.045)", border: `1px solid ${C.border}`, borderRadius: 12, padding: 10 }}>
             <div style={{ fontSize: 9.5, color: C.gray2, textTransform: "uppercase", fontWeight: 700 }}>52-Wk High</div>
             <div style={{ fontSize: 11, fontWeight: 800, color: C.cyan, marginTop: 3 }}>
               {selectedStock.high52 != null ? `₹${selectedStock.high52}` : "--"}
@@ -194,7 +194,7 @@ export default function StockDetailModal({
         {/* Institutional Microstructure: Camarilla Equation Levels (H5 -> L5) */}
         {camarilla && (camarilla.h4 != null || camarilla.l4 != null) && (
           <div style={{
-            background: "#080B16", border: `1px solid ${C.border}`,
+            background: "rgba(255,255,255,0.045)", border: `1px solid ${C.border}`,
             borderRadius: 14, padding: "12px 14px", marginBottom: 14
           }}>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>
@@ -235,7 +235,7 @@ export default function StockDetailModal({
                 </div>
               </div>
 
-              <div style={{ background: "rgba(6,182,212,0.08)", border: "1px solid rgba(6,182,212,0.25)", borderRadius: 8, padding: "5px 4px" }}>
+              <div style={{ background: "rgba(249,115,22,0.08)", border: "1px solid rgba(249,115,22,0.25)", borderRadius: 8, padding: "5px 4px" }}>
                 <div style={{ fontSize: 9, color: C.cyan, fontWeight: 800 }}>L3 Floor</div>
                 <div style={{ fontSize: 11, fontWeight: 900, color: C.white, marginTop: 1 }}>
                   {camarilla.l3 != null ? `₹${camarilla.l3}` : "--"}
@@ -272,7 +272,7 @@ export default function StockDetailModal({
         {/* Candlestick Morphology & Wick Rejection */}
         {candlePattern && candlePattern.primary_pattern && candlePattern.primary_pattern !== "NONE" && (
           <div style={{
-            background: "#080B16", border: `1px solid ${C.border}`,
+            background: "rgba(255,255,255,0.045)", border: `1px solid ${C.border}`,
             borderRadius: 14, padding: "10px 14px", marginBottom: 14
           }}>
             <div style={{ fontSize: 10.5, fontWeight: 800, color: C.white, textTransform: "uppercase", letterSpacing: "0.04em", marginBottom: 6 }}>
@@ -291,7 +291,7 @@ export default function StockDetailModal({
               {candlePattern.anchored_level && (
                 <span style={{
                   fontSize: 10, fontWeight: 700, color: C.cyan,
-                  background: "rgba(6,182,212,0.1)", border: "1px solid rgba(6,182,212,0.25)",
+                  background: "rgba(249,115,22,0.1)", border: "1px solid rgba(249,115,22,0.25)",
                   borderRadius: 6, padding: "2px 8px"
                 }}>
                   Anchored @ {candlePattern.anchored_level}
@@ -324,7 +324,7 @@ export default function StockDetailModal({
         {/* Derivatives F&O & Sector Alignment Row */}
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginBottom: 14 }}>
           {/* F&O Microstructure */}
-          <div style={{ background: "#080B16", border: `1px solid ${C.border}`, borderRadius: 12, padding: 10 }}>
+          <div style={{ background: "rgba(255,255,255,0.045)", border: `1px solid ${C.border}`, borderRadius: 12, padding: 10 }}>
             <div style={{ fontSize: 9.5, color: C.gray2, textTransform: "uppercase", fontWeight: 700 }}>Derivatives OI Status</div>
             <div style={{
               fontSize: 12, fontWeight: 900, marginTop: 3,
@@ -345,7 +345,7 @@ export default function StockDetailModal({
           </div>
 
           {/* Sector Alignment */}
-          <div style={{ background: "#080B16", border: `1px solid ${C.border}`, borderRadius: 12, padding: 10 }}>
+          <div style={{ background: "rgba(255,255,255,0.045)", border: `1px solid ${C.border}`, borderRadius: 12, padding: 10 }}>
             <div style={{ fontSize: 9.5, color: C.gray2, textTransform: "uppercase", fontWeight: 700 }}>Sector Relative Strength</div>
             <div style={{
               fontSize: 12, fontWeight: 900, marginTop: 3,
@@ -388,7 +388,7 @@ export default function StockDetailModal({
                 onOpenBacktest(selectedStock.symbol);
               }}
               style={{
-                background: "rgba(6,182,212,0.1)",
+                background: "rgba(249,115,22,0.1)",
                 border: `1px solid ${C.borderCyan}`,
                 borderRadius: 12,
                 padding: "9px 0",

@@ -289,7 +289,7 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
                       gradient: AppTheme.logoGradient,
                       borderRadius: BorderRadius.circular(12),
                       boxShadow: const [
-                        BoxShadow(color: Color(0x4D06B6D4), blurRadius: 10, offset: Offset(0, 4)),
+                        BoxShadow(color: Color(0x4DF97316), blurRadius: 10, offset: Offset(0, 4)),
                       ],
                     ),
                     child: ElevatedButton(
@@ -310,7 +310,7 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
                   const SizedBox(height: 14),
                   Container(
                     decoration: BoxDecoration(
-                      color: const Color(0xFF080B16),
+                      color: const Color(0xFF161311),
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(color: AppTheme.cardBorder),
                     ),
@@ -404,7 +404,7 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
       barrierDismissible: false,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setModalState) => Dialog(
-          backgroundColor: const Color(0xFF0D111E),
+          backgroundColor: const Color(0xCC181513),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(20),
             side: const BorderSide(color: AppTheme.dangerRose, width: 1.5),
@@ -474,7 +474,7 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
                 const SizedBox(height: 8),
                 Container(
                   decoration: BoxDecoration(
-                    color: const Color(0xFF080B16),
+                    color: const Color(0xFF161311),
                     borderRadius: BorderRadius.circular(10),
                     border: Border.all(color: AppTheme.cardBorder),
                   ),
@@ -615,14 +615,14 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppTheme.darkBackground,
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
-        backgroundColor: AppTheme.darkBackground,
+        backgroundColor: Colors.transparent,
         elevation: 0,
         title: const StokVigilBrandHeader(),
       ),
       body: ListView(
-        padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0),
+        padding: const EdgeInsets.fromLTRB(16.0, 12.0, 16.0, 100.0),
         children: [
           // ─────────────────────────────────────────────
           // USER PROFILE HEADER CARD
@@ -647,7 +647,7 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
                             height: 46,
                             decoration: BoxDecoration(
                               gradient: const LinearGradient(
-                                colors: [Color(0xFF38BDF8), Color(0xFF8B5CF6)],
+                                colors: [Color(0xFFFACC15), Color(0xFFFACC15)],
                                 begin: Alignment.topLeft,
                                 end: Alignment.bottomRight,
                               ),
@@ -765,9 +765,9 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
                       decoration: BoxDecoration(
                         gradient: const LinearGradient(
                           colors: [
-                            Color(0xFF00B4D8),
-                            Color(0xFF6366F1),
-                            Color(0xFF8B5CF6),
+                            Color(0xFFF97316),
+                            Color(0xFFFACC15),
+                            Color(0xFFFACC15),
                           ],
                           begin: Alignment.centerLeft,
                           end: Alignment.centerRight,
@@ -775,7 +775,7 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
                         borderRadius: BorderRadius.circular(10),
                         boxShadow: const [
                           BoxShadow(
-                            color: Color(0x4406B6D4),
+                            color: Color(0x44F97316),
                             blurRadius: 8,
                             offset: Offset(0, 2),
                           ),
@@ -1030,7 +1030,7 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
                           hintText: "Telegram Chat ID (e.g. 123456789)",
                           hintStyle: TextStyle(color: Colors.white.withOpacity(0.35), fontSize: 11.5),
                           filled: true,
-                          fillColor: const Color(0xFF080B16),
+                          fillColor: const Color(0xFF161311),
                           isDense: true,
                           contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                           border: OutlineInputBorder(
@@ -1112,9 +1112,9 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
                         width: 38,
                         height: 38,
                         decoration: BoxDecoration(
-                          color: const Color(0xFF8B5CF6).withOpacity(0.14),
+                          color: const Color(0xFFFACC15).withOpacity(0.14),
                           borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: const Color(0xFF8B5CF6).withOpacity(0.4)),
+                          border: Border.all(color: const Color(0xFFFACC15).withOpacity(0.4)),
                         ),
                         child: const Center(
                           child: Text("📒", style: TextStyle(fontSize: 18)),
@@ -1141,7 +1141,7 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
                   ),
                 ),
                 const SizedBox(width: 8),
-                const Icon(Icons.arrow_forward_ios_rounded, color: Color(0xFFC4B5FD), size: 14),
+                const Icon(Icons.arrow_forward_ios_rounded, color: Color(0xFFFDE68A), size: 14),
               ],
             ),
           ),
@@ -1429,10 +1429,10 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
             decoration: BoxDecoration(
               gradient: const LinearGradient(
                 colors: [
-                  Color(0xFF00B4D8), // Vibrant Cyan
-                  Color(0xFF0284C7), // Sky Blue
-                  Color(0xFF6366F1), // Indigo
-                  Color(0xFF8B5CF6), // Violet Purple
+                  Color(0xFFF97316), // Vibrant Cyan
+                  Color(0xFFF97316), // Sky Blue
+                  Color(0xFFFACC15), // Indigo
+                  Color(0xFFFACC15), // Violet Purple
                 ],
                 begin: Alignment.centerLeft,
                 end: Alignment.centerRight,
@@ -1440,7 +1440,7 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
               borderRadius: BorderRadius.circular(16),
               boxShadow: const [
                 BoxShadow(
-                  color: Color(0x6606B6D4),
+                  color: Color(0x66F97316),
                   blurRadius: 16,
                   offset: Offset(0, 4),
                 ),

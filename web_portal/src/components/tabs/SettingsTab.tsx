@@ -96,9 +96,9 @@ export default function SettingsTab({
 
       {/* User Profile Card */}
       <div style={{
-        background: "linear-gradient(135deg, rgba(13,17,30,0.95) 0%, rgba(18,23,42,0.95) 100%)",
+        background: "linear-gradient(135deg, rgba(24,21,19,0.78) 0%, rgba(18,23,42,0.95) 100%)",
         border: `1.5px solid ${C.borderCyan}`, borderRadius: 20, padding: 18,
-        boxShadow: "0 10px 30px rgba(6,182,212,0.08)", position: "relative", overflow: "hidden"
+        boxShadow: "0 10px 30px rgba(249,115,22,0.08)", position: "relative", overflow: "hidden"
       }}>
         <div style={{
           position: "absolute", top: -20, right: -20, width: 90, height: 90,
@@ -112,7 +112,7 @@ export default function SettingsTab({
             border: `2px solid rgba(255,255,255,0.2)`,
             display: "flex", alignItems: "center", justifyContent: "center",
             fontSize: 20, fontWeight: 900, color: "#fff",
-            boxShadow: "0 6px 18px rgba(6,182,212,0.4)"
+            boxShadow: "0 6px 18px rgba(249,115,22,0.4)"
           }}>
             {(user?.name?.[0] || "I").toUpperCase()}
           </div>
@@ -121,7 +121,7 @@ export default function SettingsTab({
             <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
               <span style={{ fontWeight: 900, fontSize: 16, color: C.white }}>{user?.name || "Investor Account"}</span>
               <span style={{
-                background: "linear-gradient(90deg, #06B6D4, #8B5CF6)",
+                background: "linear-gradient(135deg, #FACC15, #F97316)",
                 color: "#fff", borderRadius: 6, padding: "1px 6px", fontSize: 9, fontWeight: 900
               }}>PRO TIER</span>
             </div>
@@ -163,7 +163,7 @@ export default function SettingsTab({
             <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
               <div style={{
                 width: 36, height: 36, borderRadius: 10,
-                background: "rgba(6,182,212,0.1)", border: `1px solid ${C.borderCyan}`,
+                background: "rgba(249,115,22,0.1)", border: `1px solid ${C.borderCyan}`,
                 display: "flex", alignItems: "center", justifyContent: "center", fontSize: 16
               }}>🔑</div>
               <div>
@@ -173,7 +173,7 @@ export default function SettingsTab({
             </div>
 
             <button onClick={openKeyModal} style={{
-              background: `rgba(6,182,212,0.12)`, border: `1px solid ${C.borderCyan}`,
+              background: `rgba(249,115,22,0.12)`, border: `1px solid ${C.borderCyan}`,
               borderRadius: 10, padding: "7px 12px", color: C.cyan, fontSize: 11, fontWeight: 800, cursor: "pointer",
             }}>
               Connect Broker →
@@ -194,7 +194,7 @@ export default function SettingsTab({
                   updatePreference("execution_mode", "INSTANT");
                 }}
                 style={{
-                  background: executionMode === "INSTANT" ? "rgba(6,182,212,0.12)" : C.bgCard2,
+                  background: executionMode === "INSTANT" ? "rgba(249,115,22,0.12)" : C.bgCard2,
                   border: `1.5px solid ${executionMode === "INSTANT" ? C.cyan : C.border}`,
                   borderRadius: 10, padding: "8px 10px", textAlign: "left", cursor: "pointer"
                 }}
@@ -209,7 +209,7 @@ export default function SettingsTab({
                   updatePreference("execution_mode", "CONFIRM");
                 }}
                 style={{
-                  background: executionMode === "CONFIRM" ? "rgba(139,92,246,0.12)" : C.bgCard2,
+                  background: executionMode === "CONFIRM" ? "rgba(250,204,21,0.12)" : C.bgCard2,
                   border: `1.5px solid ${executionMode === "CONFIRM" ? C.violet : C.border}`,
                   borderRadius: 10, padding: "8px 10px", textAlign: "left", cursor: "pointer"
                 }}
@@ -321,7 +321,7 @@ export default function SettingsTab({
                 window.open(`https://t.me/StokVigilAi_bot?start=${startParam}`, "_blank");
               }}
               style={{
-                background: "rgba(6,182,212,0.12)", border: `1px solid ${C.borderCyan}`,
+                background: "rgba(249,115,22,0.12)", border: `1px solid ${C.borderCyan}`,
                 borderRadius: 10, padding: "7px 12px", color: C.cyan, fontSize: 11, fontWeight: 800, cursor: "pointer"
               }}
             >
@@ -359,7 +359,7 @@ export default function SettingsTab({
                   setTimeout(() => setTelegramSaved(false), 3000);
                 }}
                 style={{
-                  background: telegramSaved ? "rgba(16,185,129,0.15)" : "rgba(6,182,212,0.15)",
+                  background: telegramSaved ? "rgba(16,185,129,0.15)" : "rgba(249,115,22,0.15)",
                   border: `1px solid ${telegramSaved ? C.emerald : C.cyan}`,
                   borderRadius: 8, padding: "6px 12px", color: telegramSaved ? C.emerald : C.cyan,
                   fontSize: 11, fontWeight: 800, cursor: "pointer"
@@ -386,7 +386,7 @@ export default function SettingsTab({
                     updatePreference("alert_sensitivity", mode);
                   }}
                   style={{
-                    background: alertSensitivity === mode ? "rgba(6,182,212,0.12)" : C.bgCard2,
+                    background: alertSensitivity === mode ? "rgba(249,115,22,0.12)" : C.bgCard2,
                     border: `1px solid ${alertSensitivity === mode ? C.cyan : C.border}`,
                     borderRadius: 8, padding: "6px 8px", fontSize: 10.5, fontWeight: 800,
                     color: alertSensitivity === mode ? C.cyan : C.gray1, cursor: "pointer",
@@ -421,7 +421,7 @@ export default function SettingsTab({
                   background: fcmEnabled ? `linear-gradient(135deg, ${C.cyan}, ${C.violet})` : "rgba(255,255,255,0.12)",
                   borderRadius: 24, transition: "0.25s all ease",
                   border: `1px solid ${fcmEnabled ? C.borderCyan : C.border}`,
-                  boxShadow: fcmEnabled ? "0 0 10px rgba(6,182,212,0.4)" : "none"
+                  boxShadow: fcmEnabled ? "0 0 10px rgba(249,115,22,0.4)" : "none"
                 }}>
                   <span style={{
                     position: "absolute", content: '""', height: 18, width: 18, left: fcmEnabled ? 22 : 2, bottom: 2,
@@ -484,7 +484,7 @@ export default function SettingsTab({
           <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
             <div style={{
               width: 38, height: 38, borderRadius: 10,
-              background: "rgba(6,182,212,0.12)", border: `1px solid ${C.borderCyan}`,
+              background: "rgba(249,115,22,0.12)", border: `1px solid ${C.borderCyan}`,
               display: "flex", alignItems: "center", justifyContent: "center", fontSize: 16
             }}>🧪</div>
             <div>
@@ -528,7 +528,7 @@ export default function SettingsTab({
           <div
             onClick={onOpenOptionsPayoff}
             style={{
-              background: C.bgCard, border: `1px solid rgba(139,92,246,0.35)`,
+              background: C.bgCard, border: `1px solid rgba(250,204,21,0.35)`,
               borderRadius: 16, padding: "14px 16px", cursor: "pointer",
               display: "flex", alignItems: "center", justifyContent: "space-between",
               transition: "all 0.2s ease"
@@ -537,7 +537,7 @@ export default function SettingsTab({
             <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
               <div style={{
                 width: 38, height: 38, borderRadius: 10,
-                background: "rgba(139,92,246,0.12)", border: `1px solid rgba(139,92,246,0.35)`,
+                background: "rgba(250,204,21,0.12)", border: `1px solid rgba(250,204,21,0.35)`,
                 display: "flex", alignItems: "center", justifyContent: "center", fontSize: 16
               }}>📐</div>
               <div>
@@ -573,7 +573,7 @@ export default function SettingsTab({
           <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
             <div style={{
               width: 38, height: 38, borderRadius: 10,
-              background: "rgba(139,92,246,0.12)", border: `1px solid rgba(139,92,246,0.35)`,
+              background: "rgba(250,204,21,0.12)", border: `1px solid rgba(250,204,21,0.35)`,
               display: "flex", alignItems: "center", justifyContent: "center", fontSize: 16
             }}>🔑</div>
             <div>
@@ -628,7 +628,7 @@ export default function SettingsTab({
           height: 50,
           borderRadius: 16,
           border: "none",
-          background: "linear-gradient(90deg, #00B4D8 0%, #0284C7 35%, #6366F1 70%, #8B5CF6 100%)",
+          background: "linear-gradient(135deg, #FACC15 0%, #F97316 50%, #DC2626 100%)",
           color: "#FFFFFF",
           fontSize: 14.5,
           fontWeight: 900,
@@ -637,7 +637,7 @@ export default function SettingsTab({
           alignItems: "center",
           justifyContent: "center",
           gap: 8,
-          boxShadow: "0 6px 20px rgba(6,182,212,0.35)",
+          boxShadow: "0 6px 20px rgba(249,115,22,0.35)",
           transition: "all 0.2s ease"
         }}
       >

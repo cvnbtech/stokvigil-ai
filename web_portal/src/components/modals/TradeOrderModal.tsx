@@ -72,7 +72,7 @@ export default function TradeOrderModal({
   return (
     <div style={{
       position: "fixed", inset: 0,
-      background: "rgba(6,8,18,0.92)", backdropFilter: "blur(16px)",
+      background: "rgba(10,9,8,0.84)", backdropFilter: "blur(16px)",
       display: "flex", alignItems: "center", justifyContent: "center",
       padding: 20, zIndex: 60,
     }}>
@@ -121,13 +121,13 @@ export default function TradeOrderModal({
           <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
             {/* Execution Mode Toggle: Live Demat vs Paper Sandbox */}
             {setIsPaperMode && (
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6, background: "#080B16", padding: 4, borderRadius: 12, border: `1px solid ${C.border}` }}>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6, background: "rgba(255,255,255,0.045)", padding: 4, borderRadius: 12, border: `1px solid ${C.border}` }}>
                 <button
                   type="button"
                   onClick={() => setIsPaperMode(false)}
                   style={{
                     padding: "7px 8px", borderRadius: 8, border: "none", cursor: "pointer",
-                    background: !isPaperMode ? "rgba(6,182,212,0.18)" : "transparent",
+                    background: !isPaperMode ? "rgba(249,115,22,0.18)" : "transparent",
                     color: !isPaperMode ? C.cyan : C.gray2,
                     fontSize: 11, fontWeight: 800,
                   }}
@@ -139,7 +139,7 @@ export default function TradeOrderModal({
                   onClick={() => setIsPaperMode(true)}
                   style={{
                     padding: "7px 8px", borderRadius: 8, border: "none", cursor: "pointer",
-                    background: isPaperMode ? "rgba(139,92,246,0.22)" : "transparent",
+                    background: isPaperMode ? "rgba(250,204,21,0.22)" : "transparent",
                     color: isPaperMode ? "#c4b5fd" : C.gray2,
                     fontSize: 11, fontWeight: 800,
                   }}
@@ -194,7 +194,7 @@ export default function TradeOrderModal({
                   style={{
                     flex: 1, padding: "9px 0", borderRadius: 10,
                     fontSize: 11, fontWeight: 800, cursor: "pointer",
-                    background: orderType === t ? (t === "SL-L" ? "rgba(245,158,11,0.16)" : "rgba(6,182,212,0.16)") : "#080B16",
+                    background: orderType === t ? (t === "SL-L" ? "rgba(245,158,11,0.16)" : "rgba(249,115,22,0.16)") : "rgba(255,255,255,0.045)",
                     color: orderType === t ? (t === "SL-L" ? "#FBBF24" : C.cyan) : C.gray1,
                     border: `1.5px solid ${orderType === t ? (t === "SL-L" ? "#FBBF24" : C.cyan) : C.border}`,
                     transition: "all 0.2s ease",
@@ -207,7 +207,7 @@ export default function TradeOrderModal({
 
             {/* Order Type Explanation Cards & Custom Limit Input */}
             {orderType === "SL-L" ? (
-              <div style={{ background: "#080B16", border: "1px solid rgba(245,158,11,0.4)", borderRadius: 14, padding: 14, display: "flex", flexDirection: "column", gap: 8 }}>
+              <div style={{ background: "rgba(255,255,255,0.045)", border: "1px solid rgba(245,158,11,0.4)", borderRadius: 14, padding: 14, display: "flex", flexDirection: "column", gap: 8 }}>
                 <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
                   <span style={{ fontSize: 10, color: "#FBBF24", textTransform: "uppercase", fontWeight: 800 }}>🛡️ Trigger Price (Stop-Loss ₹)</span>
                   <span style={{ fontSize: 10, color: C.gray2, fontWeight: 700 }}>Benchmark: {tradeData.sl || "--"}</span>
@@ -219,7 +219,7 @@ export default function TradeOrderModal({
                   onChange={e => setStopLossPriceInput(e.target.value)}
                   placeholder={tradeData.sl ? tradeData.sl.replace(/[^0-9.]/g, "") : "Enter trigger price"}
                   style={{
-                    background: "#04060E", border: "1px solid rgba(245,158,11,0.4)", borderRadius: 10,
+                    background: "#141210", border: "1px solid rgba(245,158,11,0.4)", borderRadius: 10,
                     padding: "10px 14px", fontSize: 15, fontWeight: 800, color: "#FBBF24", outline: "none",
                     width: "100%", fontFamily: "Inter, sans-serif"
                   }}
@@ -235,7 +235,7 @@ export default function TradeOrderModal({
                   onChange={e => setLimitPrice(e.target.value)}
                   placeholder={tradeData.price > 0 ? tradeData.price.toFixed(2) : "Enter limit price"}
                   style={{
-                    background: "#04060E", border: `1px solid ${C.borderCyan}`, borderRadius: 10,
+                    background: "#141210", border: `1px solid ${C.borderCyan}`, borderRadius: 10,
                     padding: "10px 14px", fontSize: 15, fontWeight: 800, color: C.cyan, outline: "none",
                     width: "100%", fontFamily: "Inter, sans-serif"
                   }}
@@ -244,7 +244,7 @@ export default function TradeOrderModal({
                   ⚖️ <b>SEBI Mandatory SL-Limit:</b> When market crosses Trigger Price, order activates strictly with Limit Price barrier to eliminate freak-trade execution slippage.
                 </div>
                 {setAutoTrailSl && (
-                  <label style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 4, cursor: "pointer", background: "rgba(6,182,212,0.08)", borderRadius: 8, padding: "7px 10px", border: `1px solid ${autoTrailSl ? C.borderCyan : C.border}` }}>
+                  <label style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 4, cursor: "pointer", background: "rgba(249,115,22,0.08)", borderRadius: 8, padding: "7px 10px", border: `1px solid ${autoTrailSl ? C.borderCyan : C.border}` }}>
                     <span style={{ fontSize: 10.5, fontWeight: 800, color: autoTrailSl ? C.cyan : C.gray1 }}>
                       🛡️ Server Auto-Trail SL-L (Chandelier ATR)
                     </span>
@@ -257,7 +257,7 @@ export default function TradeOrderModal({
                 )}
               </div>
             ) : orderType === "LIMIT" ? (
-              <div style={{ background: "#080B16", border: `1px solid ${C.borderCyan}`, borderRadius: 14, padding: 14, display: "flex", flexDirection: "column", gap: 8 }}>
+              <div style={{ background: "rgba(255,255,255,0.045)", border: `1px solid ${C.borderCyan}`, borderRadius: 14, padding: 14, display: "flex", flexDirection: "column", gap: 8 }}>
                 <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
                   <span style={{ fontSize: 10, color: C.cyan, textTransform: "uppercase", fontWeight: 800 }}>Custom Limit Price (₹)</span>
                   <span style={{ fontSize: 10, color: C.gray2, fontWeight: 700 }}>LTP: {tradeData.price > 0 ? `₹${tradeData.price.toFixed(2)}` : "--"}</span>
@@ -269,17 +269,17 @@ export default function TradeOrderModal({
                   onChange={e => setLimitPrice(e.target.value)}
                   placeholder={tradeData.price > 0 ? tradeData.price.toFixed(2) : "Enter limit price"}
                   style={{
-                    background: "#04060E", border: `1px solid ${C.borderCyan}`, borderRadius: 10,
+                    background: "#141210", border: `1px solid ${C.borderCyan}`, borderRadius: 10,
                     padding: "10px 14px", fontSize: 16, fontWeight: 800, color: C.cyan, outline: "none",
                     width: "100%", fontFamily: "Inter, sans-serif"
                   }}
                 />
-                <div style={{ fontSize: 10.5, color: C.gray1, lineHeight: 1.45, background: "rgba(6,182,212,0.06)", borderRadius: 8, padding: 8, marginTop: 2 }}>
+                <div style={{ fontSize: 10.5, color: C.gray1, lineHeight: 1.45, background: "rgba(249,115,22,0.06)", borderRadius: 8, padding: 8, marginTop: 2 }}>
                   💡 <b>What is a Limit Order?</b> Sets the maximum price ({limitPrice ? `₹${limitPrice}` : (tradeData.price > 0 ? `₹${tradeData.price.toFixed(2)}` : "--")}) you are willing to pay. Triggers <b>only if market price reaches or drops below</b> your limit.
                 </div>
               </div>
             ) : (
-              <div style={{ background: "rgba(6,182,212,0.06)", border: `1px dashed ${C.borderCyan}`, borderRadius: 12, padding: "10px 12px" }}>
+              <div style={{ background: "rgba(249,115,22,0.06)", border: `1px dashed ${C.borderCyan}`, borderRadius: 12, padding: "10px 12px" }}>
                 <div style={{ fontSize: 11, fontWeight: 800, color: C.cyan, marginBottom: 2 }}>⚡ What is a Market Order?</div>
                 <div style={{ fontSize: 10.5, color: C.gray1, lineHeight: 1.45 }}>
                   Executes immediately at the best available current market price (LTP: <b>{tradeData.price > 0 ? `₹${tradeData.price.toFixed(2)}` : "--"}</b>). Guarantees instant execution.
@@ -342,7 +342,7 @@ export default function TradeOrderModal({
             })()}
 
             {/* Quantity Stepper & Manual Input Control */}
-            <div style={{ background: "#080B16", border: `1px solid ${C.border}`, borderRadius: 14, padding: 14 }}>
+            <div style={{ background: "rgba(255,255,255,0.045)", border: `1px solid ${C.border}`, borderRadius: 14, padding: 14 }}>
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
                 <span style={{ fontSize: 10, color: C.gray2, textTransform: "uppercase", fontWeight: 700, letterSpacing: "0.05em" }}>Quantity (Shares)</span>
               </div>
@@ -356,7 +356,7 @@ export default function TradeOrderModal({
                   }}
                   style={{
                     width: 40, height: 40, flexShrink: 0, borderRadius: 10,
-                    background: "rgba(6,182,212,0.1)", border: `1.5px solid ${C.borderCyan}`,
+                    background: "rgba(249,115,22,0.1)", border: `1.5px solid ${C.borderCyan}`,
                     color: C.cyan, fontSize: 22, fontWeight: 900, cursor: "pointer",
                     display: "flex", alignItems: "center", justifyContent: "center",
                     lineHeight: 1, padding: 0
@@ -372,7 +372,7 @@ export default function TradeOrderModal({
                     setOrderQty(isNaN(val) ? 1 : Math.max(1, val));
                   }}
                   style={{
-                    flex: 1, minWidth: 0, textAlign: "center", background: "#04060E",
+                    flex: 1, minWidth: 0, textAlign: "center", background: "#141210",
                     border: `1.5px solid ${C.borderCyan}`, borderRadius: 10,
                     padding: "8px 0", color: C.white, fontSize: 22, fontWeight: 900, outline: "none",
                     fontFamily: "Inter, sans-serif"
@@ -387,7 +387,7 @@ export default function TradeOrderModal({
                   }}
                   style={{
                     width: 40, height: 40, flexShrink: 0, borderRadius: 10,
-                    background: "rgba(6,182,212,0.1)", border: `1.5px solid ${C.borderCyan}`,
+                    background: "rgba(249,115,22,0.1)", border: `1.5px solid ${C.borderCyan}`,
                     color: C.cyan, fontSize: 22, fontWeight: 900, cursor: "pointer",
                     display: "flex", alignItems: "center", justifyContent: "center",
                     lineHeight: 1, padding: 0
@@ -397,7 +397,7 @@ export default function TradeOrderModal({
             </div>
 
             {/* Financial Breakdown & Bracket Order Parameters */}
-            <div style={{ background: "#080B16", border: `1px solid ${C.border}`, borderRadius: 14, padding: 14, display: "flex", flexDirection: "column", gap: 10 }}>
+            <div style={{ background: "rgba(255,255,255,0.045)", border: `1px solid ${C.border}`, borderRadius: 14, padding: 14, display: "flex", flexDirection: "column", gap: 10 }}>
               <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11.5 }}>
                 <span style={{ color: C.gray1 }}>Execution Price:</span>
                 <span style={{ fontWeight: 800, color: C.white }}>₹{orderType === "LIMIT" && limitPrice ? parseFloat(limitPrice).toFixed(2) : tradeData.price.toFixed(2)}</span>
@@ -425,7 +425,7 @@ export default function TradeOrderModal({
                       onChange={e => setTargetPriceInput(e.target.value)}
                       placeholder="Optional"
                       style={{
-                        background: "#04060E", border: "1px solid rgba(16,185,129,0.4)", borderRadius: 6,
+                        background: "#141210", border: "1px solid rgba(16,185,129,0.4)", borderRadius: 6,
                         padding: "4px 8px", fontSize: 13, fontWeight: 800, color: C.emerald, outline: "none",
                         width: "100%", fontFamily: "Inter, sans-serif"
                       }}
@@ -441,7 +441,7 @@ export default function TradeOrderModal({
                       onChange={e => setStopLossPriceInput(e.target.value)}
                       placeholder="Optional"
                       style={{
-                        background: "#04060E", border: "1px solid rgba(239,68,68,0.4)", borderRadius: 6,
+                        background: "#141210", border: "1px solid rgba(239,68,68,0.4)", borderRadius: 6,
                         padding: "4px 8px", fontSize: 13, fontWeight: 800, color: C.rose, outline: "none",
                         width: "100%", fontFamily: "Inter, sans-serif"
                       }}

@@ -75,7 +75,7 @@ function createCamarillaPriceLines(
   lines.push(
     series.createPriceLine({
       price: cam.h4,
-      color: "#ec4899",
+      color: "#FB923C",
       lineWidth: 1,
       lineStyle: LineStyle.Dashed,
       axisLabelVisible: true,
@@ -87,7 +87,7 @@ function createCamarillaPriceLines(
   lines.push(
     series.createPriceLine({
       price: cam.h3,
-      color: "#10b981",
+      color: "#34D399",
       lineWidth: 1,
       lineStyle: LineStyle.Dotted,
       axisLabelVisible: true,
@@ -99,7 +99,7 @@ function createCamarillaPriceLines(
   lines.push(
     series.createPriceLine({
       price: cam.l3,
-      color: "#06b6d4",
+      color: "#FACC15",
       lineWidth: 1,
       lineStyle: LineStyle.Dotted,
       axisLabelVisible: true,
@@ -111,7 +111,7 @@ function createCamarillaPriceLines(
   lines.push(
     series.createPriceLine({
       price: cam.l4,
-      color: "#f43f5e",
+      color: "#FB7185",
       lineWidth: 1,
       lineStyle: LineStyle.Dashed,
       axisLabelVisible: true,
@@ -267,14 +267,14 @@ export default function LightweightCandleChart({
               },
             },
             layout: {
-              background: { color: "#080B16" },
-              textColor: "#94a3b8",
+              background: { color: "#141210" },
+              textColor: "#B8B0A6",
               fontSize: 11,
               attributionLogo: false,
             },
             grid: {
-              vertLines: { color: "rgba(255, 255, 255, 0.04)" },
-              horzLines: { color: "rgba(255, 255, 255, 0.04)" },
+              vertLines: { color: "rgba(255, 240, 220, 0.04)" },
+              horzLines: { color: "rgba(255, 240, 220, 0.04)" },
             },
             timeScale: {
               borderColor: "rgba(255, 255, 255, 0.1)",
@@ -293,8 +293,8 @@ export default function LightweightCandleChart({
               },
             },
             crosshair: {
-              vertLine: { color: "#06b6d4", width: 1, style: LineStyle.Dashed },
-              horzLine: { color: "#06b6d4", width: 1, style: LineStyle.Dashed },
+              vertLine: { color: "#F97316", width: 1, style: LineStyle.Dashed },
+              horzLine: { color: "#F97316", width: 1, style: LineStyle.Dashed },
             },
             rightPriceScale: {
               borderColor: "rgba(255, 255, 255, 0.1)",
@@ -330,7 +330,7 @@ export default function LightweightCandleChart({
 
           // 2. Volume Series
           const volumeSeries = chart.addSeries(HistogramSeries, {
-            color: "rgba(6, 182, 212, 0.25)",
+            color: "rgba(249, 115, 22, 0.25)",
             priceFormat: { type: "volume" },
             priceScaleId: "",
           });
@@ -342,7 +342,7 @@ export default function LightweightCandleChart({
             candles.map((c) => ({
               time: c.time as any,
               value: c.volume || 0,
-              color: c.close >= c.open ? "rgba(16, 185, 129, 0.3)" : "rgba(244, 63, 94, 0.3)",
+              color: c.close >= c.open ? "rgba(52, 211, 153, 0.28)" : "rgba(251, 113, 133, 0.28)",
             }))
           );
           volumeSeries.applyOptions({ visible: showVolume });
@@ -353,7 +353,7 @@ export default function LightweightCandleChart({
             .map((c) => ({ time: c.time as any, value: c.vwap as number }));
           if (vwapData.length > 0) {
             const vwapSeries = chart.addSeries(LineSeries, {
-              color: "#06b6d4",
+              color: "#F97316",
               lineWidth: 2,
               title: "VWAP",
             });
@@ -454,12 +454,13 @@ export default function LightweightCandleChart({
 
   return (
     <div
+      className="glass-shell"
       style={{
-        background: "#080B16",
-        border: "1.5px solid rgba(6, 182, 212, 0.3)",
-        borderRadius: 20,
+        background: "rgba(24, 21, 19, 0.82)",
+        border: "1.5px solid rgba(255, 240, 220, 0.18)",
+        borderRadius: 24,
         padding: 18,
-        boxShadow: "0 16px 48px rgba(0, 0, 0, 0.6)",
+        boxShadow: "inset 0 1px 0 rgba(255, 240, 220, 0.28), 0 24px 60px rgba(0, 0, 0, 0.72)",
         display: "flex",
         flexDirection: "column",
         gap: 10,
@@ -476,26 +477,26 @@ export default function LightweightCandleChart({
               display: "inline-flex",
               alignItems: "center",
               gap: 5,
-              background: "linear-gradient(135deg, rgba(6, 182, 212, 0.2) 0%, rgba(99, 102, 241, 0.2) 100%)",
-              border: "1px solid rgba(6, 182, 212, 0.4)",
-              borderRadius: 8,
-              padding: "2px 7px",
-              boxShadow: "0 0 12px rgba(6, 182, 212, 0.15)",
+              background: "linear-gradient(135deg, rgba(250, 204, 21, 0.18) 0%, rgba(249, 115, 22, 0.22) 100%)",
+              border: "1px solid rgba(249, 115, 22, 0.42)",
+              borderRadius: 999,
+              padding: "3px 9px",
+              boxShadow: "0 0 12px rgba(249, 115, 22, 0.2)",
             }}
           >
-            <span style={{ fontSize: 11, fontWeight: 900, color: "#06b6d4", letterSpacing: 0.5 }}>SV</span>
-            <span style={{ fontSize: 9, fontWeight: 700, color: "#94a3b8", letterSpacing: 0.8 }}>STOKVIGIL</span>
+            <span style={{ fontSize: 11, fontWeight: 900, color: "#FACC15", letterSpacing: 0.5 }}>SV</span>
+            <span style={{ fontSize: 9, fontWeight: 700, color: "#FAF7F2", letterSpacing: 0.8 }}>STOKVIGIL</span>
           </div>
-          <span style={{ fontSize: 20, fontWeight: 900, color: "#ffffff" }}>{symbol}</span>
+          <span style={{ fontSize: 20, fontWeight: 900, color: "#FAF7F2" }}>{symbol}</span>
           {lastPrice !== null && lastPrice > 0 ? (
-            <span style={{ fontSize: 16, fontWeight: 800, color: priceChange >= 0 ? "#10b981" : "#f43f5e" }}>
+            <span className="tabular-nums" style={{ fontSize: 16, fontWeight: 800, color: priceChange >= 0 ? "#34D399" : "#FB7185" }}>
               ₹{lastPrice.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
               <span style={{ fontSize: 11, marginLeft: 6, fontWeight: 600 }}>
                 ({priceChange >= 0 ? "+" : ""}{priceChange.toFixed(2)})
               </span>
             </span>
           ) : (
-            <span style={{ fontSize: 14, fontWeight: 600, color: "#64748b" }}>--</span>
+            <span style={{ fontSize: 14, fontWeight: 600, color: "#837B72" }}>--</span>
           )}
         </div>
 
@@ -506,11 +507,11 @@ export default function LightweightCandleChart({
               key={tf}
               onClick={() => setInterval(tf)}
               style={{
-                background: interval === tf ? "rgba(6, 182, 212, 0.2)" : "rgba(255, 255, 255, 0.04)",
-                color: interval === tf ? "#06b6d4" : "#94a3b8",
-                border: `1px solid ${interval === tf ? "rgba(6, 182, 212, 0.4)" : "rgba(255, 255, 255, 0.08)"}`,
-                borderRadius: 8,
-                padding: "4px 8px",
+                background: interval === tf ? "rgba(249, 115, 22, 0.24)" : "rgba(255, 255, 255, 0.04)",
+                color: interval === tf ? "#FACC15" : "#B8B0A6",
+                border: `1px solid ${interval === tf ? "rgba(249, 115, 22, 0.48)" : "rgba(255, 240, 220, 0.12)"}`,
+                borderRadius: 999,
+                padding: "4px 9px",
                 fontSize: 10.5,
                 fontWeight: 700,
                 cursor: "pointer",
@@ -525,12 +526,12 @@ export default function LightweightCandleChart({
               onClick={onToggleMaximize}
               title={isMaximized ? "Restore Window" : "Maximize Full Screen"}
               style={{
-                background: isMaximized ? "rgba(6, 182, 212, 0.25)" : "rgba(255, 255, 255, 0.05)",
-                border: `1px solid ${isMaximized ? "#06b6d4" : "rgba(255, 255, 255, 0.1)"}`,
-                borderRadius: 8,
+                background: isMaximized ? "rgba(249, 115, 22, 0.25)" : "rgba(255, 255, 255, 0.05)",
+                border: `1px solid ${isMaximized ? "#F97316" : "rgba(255, 240, 220, 0.14)"}`,
+                borderRadius: 999,
                 width: 28,
                 height: 28,
-                color: isMaximized ? "#06b6d4" : "#94a3b8",
+                color: isMaximized ? "#FACC15" : "#B8B0A6",
                 cursor: "pointer",
                 display: "flex",
                 alignItems: "center",
@@ -549,11 +550,11 @@ export default function LightweightCandleChart({
               title="Close Chart"
               style={{
                 background: "rgba(255, 255, 255, 0.05)",
-                border: "1px solid rgba(255, 255, 255, 0.1)",
-                borderRadius: 8,
+                border: "1px solid rgba(255, 240, 220, 0.14)",
+                borderRadius: 999,
                 width: 28,
                 height: 28,
-                color: "#94a3b8",
+                color: "#B8B0A6",
                 cursor: "pointer",
                 display: "flex",
                 alignItems: "center",
@@ -575,19 +576,19 @@ export default function LightweightCandleChart({
           alignItems: "center",
           gap: 12,
           fontSize: 11,
-          color: "#94a3b8",
-          background: "rgba(13, 20, 36, 0.7)",
-          padding: "5px 10px",
-          borderRadius: 8,
-          border: "1px solid rgba(255, 255, 255, 0.05)",
+          color: "#B8B0A6",
+          background: "rgba(255, 255, 255, 0.04)",
+          padding: "6px 12px",
+          borderRadius: 12,
+          border: "1px solid rgba(255, 240, 220, 0.1)",
           flexWrap: "wrap",
         }}
       >
-        <span style={{ color: "#64748b", fontWeight: 700 }}>
+        <span style={{ color: "#837B72", fontWeight: 700 }}>
           {crosshair ? "CROSSHAIR:" : "LATEST:"}
         </span>
         {crosshair?.time && (
-          <span style={{ color: "#38bdf8", fontWeight: 800 }}>
+          <span style={{ color: "#FACC15", fontWeight: 800 }}>
             {(() => {
               const ts = typeof crosshair.time === "number" ? crosshair.time : (crosshair.time as any)?.timestamp;
               if (!ts) return "";
@@ -600,21 +601,21 @@ export default function LightweightCandleChart({
           </span>
         )}
         <span>
-          O: <strong style={{ color: "#f8fafc" }}>₹{crosshair?.open?.toFixed(2) ?? "--"}</strong>
+          O: <strong style={{ color: "#FAF7F2" }}>₹{crosshair?.open?.toFixed(2) ?? "--"}</strong>
         </span>
         <span>
-          H: <strong style={{ color: "#10b981" }}>₹{crosshair?.high?.toFixed(2) ?? "--"}</strong>
+          H: <strong style={{ color: "#34D399" }}>₹{crosshair?.high?.toFixed(2) ?? "--"}</strong>
         </span>
         <span>
-          L: <strong style={{ color: "#f43f5e" }}>₹{crosshair?.low?.toFixed(2) ?? "--"}</strong>
+          L: <strong style={{ color: "#FB7185" }}>₹{crosshair?.low?.toFixed(2) ?? "--"}</strong>
         </span>
         <span>
-          C: <strong style={{ color: "#38bdf8" }}>₹{crosshair?.close?.toFixed(2) ?? lastPrice?.toFixed(2) ?? "--"}</strong>
+          C: <strong style={{ color: "#FACC15" }}>₹{crosshair?.close?.toFixed(2) ?? lastPrice?.toFixed(2) ?? "--"}</strong>
         </span>
         {crosshair?.volume !== undefined && (
           <span>
             Vol:{" "}
-            <strong style={{ color: "#06b6d4" }}>
+            <strong style={{ color: "#FB923C" }}>
               {crosshair.volume >= 1000000
                 ? `${(crosshair.volume / 1000000).toFixed(2)}M`
                 : crosshair.volume >= 1000
@@ -632,25 +633,25 @@ export default function LightweightCandleChart({
           alignItems: "center",
           gap: 8,
           fontSize: 10,
-          color: "#94a3b8",
+          color: "#B8B0A6",
           flexWrap: "wrap",
         }}
       >
         {[
-          { label: "Camarilla Pivots", active: showCamarilla, toggle: () => setShowCamarilla(!showCamarilla), color: "#ec4899" },
-          { label: "VWAP", active: showVwap, toggle: () => setShowVwap(!showVwap), color: "#06b6d4" },
-          { label: "Chandelier SL", active: showChandelier, toggle: () => setShowChandelier(!showChandelier), color: "#f59e0b" },
-          { label: "Volume", active: showVolume, toggle: () => setShowVolume(!showVolume), color: "#10b981" },
+          { label: "Camarilla Pivots", active: showCamarilla, toggle: () => setShowCamarilla(!showCamarilla), color: "#FB923C" },
+          { label: "VWAP", active: showVwap, toggle: () => setShowVwap(!showVwap), color: "#F97316" },
+          { label: "Chandelier SL", active: showChandelier, toggle: () => setShowChandelier(!showChandelier), color: "#FACC15" },
+          { label: "Volume", active: showVolume, toggle: () => setShowVolume(!showVolume), color: "#34D399" },
         ].map((ind) => (
           <button
             key={ind.label}
             onClick={ind.toggle}
             style={{
-              background: ind.active ? `${ind.color}15` : "rgba(255, 255, 255, 0.03)",
-              border: `1px solid ${ind.active ? ind.color : "rgba(255, 255, 255, 0.08)"}`,
-              color: ind.active ? "#ffffff" : "#64748b",
-              borderRadius: 6,
-              padding: "3px 8px",
+              background: ind.active ? `${ind.color}20` : "rgba(255, 255, 255, 0.03)",
+              border: `1px solid ${ind.active ? ind.color : "rgba(255, 240, 220, 0.1)"}`,
+              color: ind.active ? "#FAF7F2" : "#837B72",
+              borderRadius: 999,
+              padding: "3px 9px",
               fontSize: 10,
               fontWeight: 700,
               cursor: "pointer",
@@ -664,7 +665,7 @@ export default function LightweightCandleChart({
                 width: 6,
                 height: 6,
                 borderRadius: "50%",
-                background: ind.active ? ind.color : "#64748b",
+                background: ind.active ? ind.color : "#837B72",
               }}
             />
             {ind.label}
@@ -672,23 +673,23 @@ export default function LightweightCandleChart({
         ))}
 
         {camarilla && camarilla.h4 > 0 && showCamarilla && (
-          <span style={{ fontSize: 9.5, color: "#64748b", marginLeft: "auto", display: "flex", gap: "6px", alignItems: "center" }}>
+          <span className="tabular-nums" style={{ fontSize: 9.5, color: "#837B72", marginLeft: "auto", display: "flex", gap: "6px", alignItems: "center" }}>
             {camarilla.h5 != null && camarilla.h5 > 0 && (
-              <span style={{ color: "#a855f7" }}>H5: ₹{camarilla.h5}</span>
+              <span style={{ color: "#FACC15" }}>H5: ₹{camarilla.h5}</span>
             )}
-            <span style={{ color: "#ec4899" }}>H4: ₹{camarilla.h4}</span>
-            <span style={{ color: "#10b981" }}>H3: ₹{camarilla.h3}</span>
-            <span style={{ color: "#06b6d4" }}>L3: ₹{camarilla.l3}</span>
-            <span style={{ color: "#f43f5e" }}>L4: ₹{camarilla.l4}</span>
+            <span style={{ color: "#FB923C" }}>H4: ₹{camarilla.h4}</span>
+            <span style={{ color: "#34D399" }}>H3: ₹{camarilla.h3}</span>
+            <span style={{ color: "#FACC15" }}>L3: ₹{camarilla.l3}</span>
+            <span style={{ color: "#FB7185" }}>L4: ₹{camarilla.l4}</span>
             {camarilla.l5 != null && camarilla.l5 > 0 && (
-              <span style={{ color: "#dc2626" }}>L5: ₹{camarilla.l5}</span>
+              <span style={{ color: "#EF4444" }}>L5: ₹{camarilla.l5}</span>
             )}
           </span>
         )}
       </div>
 
       {/* Chart Canvas Area */}
-      <div style={{ position: "relative", width: "100%", height: targetCanvasHeight, minHeight: 360, overflow: "hidden", borderRadius: 12 }}>
+      <div style={{ position: "relative", width: "100%", height: targetCanvasHeight, minHeight: 360, overflow: "hidden", borderRadius: 14, border: "1px solid rgba(255, 240, 220, 0.1)" }}>
         {/* StokVigil SV Background Watermark */}
         <div
           style={{
@@ -704,8 +705,8 @@ export default function LightweightCandleChart({
             opacity: 0.05,
           }}
         >
-          <div style={{ fontSize: 80, fontWeight: 900, letterSpacing: 6, color: "#38bdf8", lineHeight: 1 }}>SV</div>
-          <div style={{ fontSize: 13, fontWeight: 800, letterSpacing: 8, color: "#ffffff", marginTop: 4 }}>STOKVIGIL AI</div>
+          <div style={{ fontSize: 80, fontWeight: 900, letterSpacing: 6, color: "#FACC15", lineHeight: 1 }}>SV</div>
+          <div style={{ fontSize: 13, fontWeight: 800, letterSpacing: 8, color: "#FAF7F2", marginTop: 4 }}>STOKVIGIL AI</div>
         </div>
 
 
@@ -720,7 +721,7 @@ export default function LightweightCandleChart({
               alignItems: "center",
               justifyContent: "center",
               gap: 10,
-              background: "rgba(8, 11, 22, 0.8)",
+              background: "rgba(20, 18, 16, 0.85)",
               zIndex: 10,
             }}
           >
@@ -729,12 +730,12 @@ export default function LightweightCandleChart({
                 width: 28,
                 height: 28,
                 borderRadius: "50%",
-                border: "2px solid #06b6d4",
+                border: "2px solid #F97316",
                 borderTopColor: "transparent",
                 animation: "spin 1s linear infinite",
               }}
             />
-            <div style={{ fontSize: 11, color: "#94a3b8" }}>Loading Institutional Candles & Pivots...</div>
+            <div style={{ fontSize: 11, color: "#B8B0A6" }}>Loading Institutional Candles & Pivots...</div>
           </div>
         )}
 

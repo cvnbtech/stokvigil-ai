@@ -69,7 +69,7 @@ function renderCallbackHtml(rawToken: string) {
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
       min-height: 100vh;
-      background: #070913;
+      background: #0E0D0C;
       color: #F8FAFC;
       font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
       display: flex;
@@ -84,7 +84,7 @@ function renderCallbackHtml(rawToken: string) {
       transform: translateX(-50%);
       width: 450px;
       height: 350px;
-      background: radial-gradient(circle, rgba(6,182,212,0.18) 0%, rgba(139,92,246,0.12) 50%, transparent 70%);
+      background: radial-gradient(circle, rgba(249,115,22,0.18) 0%, rgba(250,204,21,0.12) 50%, transparent 70%);
       pointer-events: none;
       z-index: 0;
     }
@@ -93,11 +93,11 @@ function renderCallbackHtml(rawToken: string) {
       z-index: 1;
       width: 100%;
       max-width: 460px;
-      background: #0D111E;
-      border: 1px solid rgba(6,182,212,0.35);
+      background: rgba(24,21,19,0.78);
+      border: 1px solid rgba(249,115,22,0.35);
       border-radius: 24px;
       padding: 28px;
-      box-shadow: 0 25px 60px rgba(0,0,0,0.8), 0 0 30px rgba(6,182,212,0.15);
+      box-shadow: 0 25px 60px rgba(0,0,0,0.8), 0 0 30px rgba(249,115,22,0.15);
       text-align: center;
     }
     .badge {
@@ -126,8 +126,8 @@ function renderCallbackHtml(rawToken: string) {
       margin-bottom: 20px;
     }
     .token-box {
-      background: #060812;
-      border: 1px solid rgba(6,182,212,0.25);
+      background: #0E0D0C;
+      border: 1px solid rgba(249,115,22,0.25);
       border-radius: 14px;
       padding: 14px;
       margin-bottom: 18px;
@@ -136,7 +136,7 @@ function renderCallbackHtml(rawToken: string) {
     .token-label {
       font-size: 10px;
       font-weight: 900;
-      color: #06B6D4;
+      color: #F97316;
       text-transform: uppercase;
       letter-spacing: 0.8px;
       margin-bottom: 6px;
@@ -158,11 +158,11 @@ function renderCallbackHtml(rawToken: string) {
       font-family: monospace;
       font-size: 16px;
       font-weight: 800;
-      color: #00B4D8;
-      background: rgba(6,182,212,0.08);
+      color: #FACC15;
+      background: rgba(249,115,22,0.08);
       padding: 12px 14px;
       border-radius: 10px;
-      border: 1px solid rgba(6,182,212,0.4);
+      border: 1px solid rgba(249,115,22,0.4);
       outline: none;
       user-select: all;
       -webkit-user-select: all;
@@ -173,21 +173,21 @@ function renderCallbackHtml(rawToken: string) {
       transition: all 0.2s ease;
     }
     .token-input:focus {
-      border-color: #00B4D8;
+      border-color: #F97316;
       box-shadow: 0 0 16px rgba(0,180,216,0.4);
-      background: rgba(6,182,212,0.12);
+      background: rgba(249,115,22,0.12);
     }
     .btn-copy {
       width: 100%;
       padding: 14px 20px;
       border-radius: 14px;
       border: none;
-      background: linear-gradient(90deg, #00B4D8 0%, #0284C7 35%, #6366F1 70%, #8B5CF6 100%);
+      background: linear-gradient(135deg, #FACC15 0%, #F97316 50%, #DC2626 100%);
       color: #FFFFFF;
       font-size: 14px;
       font-weight: 900;
       cursor: pointer;
-      box-shadow: 0 6px 20px rgba(6,182,212,0.3);
+      box-shadow: 0 6px 20px rgba(249,115,22,0.3);
       display: flex;
       align-items: center;
       justify-content: center;
@@ -202,8 +202,8 @@ function renderCallbackHtml(rawToken: string) {
       width: 100%;
       padding: 13px 18px;
       border-radius: 14px;
-      border: 1.5px dashed rgba(139,92,246,0.35);
-      background: rgba(139,92,246,0.05);
+      border: 1.5px dashed rgba(250,204,21,0.35);
+      background: rgba(250,204,21,0.05);
       color: #64748B;
       font-size: 13.5px;
       font-weight: 900;
@@ -225,10 +225,10 @@ function renderCallbackHtml(rawToken: string) {
       opacity: 1;
       pointer-events: auto;
       cursor: pointer;
-      border: 1.5px solid rgba(139,92,246,0.85);
-      background: linear-gradient(135deg, rgba(139,92,246,0.25) 0%, rgba(99,102,241,0.2) 100%);
+      border: 1.5px solid rgba(250,204,21,0.85);
+      background: linear-gradient(135deg, rgba(250,204,21,0.25) 0%, rgba(99,102,241,0.2) 100%);
       color: #EDE9FE;
-      box-shadow: 0 0 24px rgba(139,92,246,0.4), 0 4px 12px rgba(0,0,0,0.5);
+      box-shadow: 0 0 24px rgba(250,204,21,0.4), 0 4px 12px rgba(0,0,0,0.5);
       animation: pulseGlow 2s infinite ease-in-out;
     }
     .btn-app.enabled:active {
@@ -236,19 +236,19 @@ function renderCallbackHtml(rawToken: string) {
     }
     @keyframes pulseGlow {
       0%, 100% {
-        box-shadow: 0 0 16px rgba(139,92,246,0.35), 0 4px 12px rgba(0,0,0,0.5);
+        box-shadow: 0 0 16px rgba(250,204,21,0.35), 0 4px 12px rgba(0,0,0,0.5);
       }
       50% {
-        box-shadow: 0 0 28px rgba(139,92,246,0.65), 0 4px 16px rgba(139,92,246,0.3);
+        box-shadow: 0 0 28px rgba(250,204,21,0.65), 0 4px 16px rgba(250,204,21,0.3);
       }
     }
     .btn-portal {
       width: 100%;
       padding: 12px 18px;
       border-radius: 14px;
-      border: 1px solid rgba(6,182,212,0.35);
-      background: rgba(6,182,212,0.08);
-      color: #06B6D4;
+      border: 1px solid rgba(249,115,22,0.35);
+      background: rgba(249,115,22,0.08);
+      color: #F97316;
       font-size: 13px;
       font-weight: 800;
       cursor: pointer;
@@ -513,7 +513,7 @@ function renderCallbackHtml(rawToken: string) {
         btn.style.background = '#10B981';
         setTimeout(function() {
           btn.innerHTML = '📋 Copy Session Token Again';
-          btn.style.background = 'linear-gradient(90deg, #00B4D8 0%, #0284C7 35%, #6366F1 70%, #8B5CF6 100%)';
+          btn.style.background = 'linear-gradient(135deg, #FACC15 0%, #F97316 50%, #DC2626 100%)';
         }, 3000);
       }
       if (appBtn) {

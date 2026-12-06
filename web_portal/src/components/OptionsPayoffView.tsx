@@ -285,7 +285,7 @@ export default function OptionsPayoffView({
             value={underlying}
             onChange={(e) => setUnderlying(e.target.value.toUpperCase())}
             placeholder="NIFTY / BANKNIFTY / RELIANCE"
-            style={{ flex: 1, minWidth: 120, background: "#04060E", border: `1px solid ${C.border}`, borderRadius: 8, padding: "7px 10px", color: C.white, fontSize: 12, fontWeight: 800 }}
+            style={{ flex: 1, minWidth: 120, background: "#141210", border: `1px solid ${C.border}`, borderRadius: 8, padding: "7px 10px", color: C.white, fontSize: 12, fontWeight: 800 }}
           />
           {Array.isArray(chainData?.expiries) && chainData.expiries.length > 0 && (
             <select
@@ -302,7 +302,7 @@ export default function OptionsPayoffView({
             type="button"
             onClick={() => loadOptionChain(selectedExpiry || undefined)}
             disabled={chainLoading}
-            style={{ background: "rgba(139,92,246,0.22)", border: `1px solid ${C.borderViolet}`, color: "#C4B5FD", borderRadius: 8, padding: "7px 12px", fontSize: 11, fontWeight: 800, cursor: "pointer" }}
+            style={{ background: "rgba(250,204,21,0.22)", border: `1px solid ${C.borderViolet}`, color: "#FDE68A", borderRadius: 8, padding: "7px 12px", fontSize: 11, fontWeight: 800, cursor: "pointer" }}
           >
             {chainLoading ? "Loading Chain..." : "📊 Load Live Chain"}
           </button>
@@ -316,7 +316,7 @@ export default function OptionsPayoffView({
             <div style={{ maxHeight: 190, overflowY: "auto", border: `1px solid ${C.border}`, borderRadius: 8 }}>
               <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 10.5 }}>
                 <thead>
-                  <tr style={{ background: "#04060E", color: C.gray2 }}>
+                  <tr style={{ background: "#141210", color: C.gray2 }}>
                     <th style={{ padding: 5, textAlign: "left" }}>CE LTP (OI)</th>
                     <th style={{ padding: 5, textAlign: "center" }}>STRIKE</th>
                     <th style={{ padding: 5, textAlign: "right" }}>PE LTP (OI)</th>
@@ -353,7 +353,7 @@ export default function OptionsPayoffView({
           <button type="button" onClick={() => applyPreset("bull_call")} style={{ background: C.bgCard2, border: `1px solid ${C.border}`, color: C.cyan, borderRadius: 8, padding: "5px 10px", fontSize: 10.5, fontWeight: 800, cursor: "pointer" }}>
             Bull Call Spread
           </button>
-          <button type="button" onClick={() => applyPreset("iron_condor")} style={{ background: C.bgCard2, border: `1px solid ${C.border}`, color: "#C4B5FD", borderRadius: 8, padding: "5px 10px", fontSize: 10.5, fontWeight: 800, cursor: "pointer" }}>
+          <button type="button" onClick={() => applyPreset("iron_condor")} style={{ background: C.bgCard2, border: `1px solid ${C.border}`, color: "#FDE68A", borderRadius: 8, padding: "5px 10px", fontSize: 10.5, fontWeight: 800, cursor: "pointer" }}>
             Iron Condor
           </button>
         </div>
@@ -361,16 +361,16 @@ export default function OptionsPayoffView({
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
           <div>
             <label style={{ fontSize: 9.5, color: C.gray2, fontWeight: 800 }}>SPOT PRICE</label>
-            <input type="number" value={spot} onChange={(e) => setSpot(Number(e.target.value) || 24500)} style={{ width: "100%", background: "#04060E", border: `1px solid ${C.border}`, borderRadius: 8, padding: "7px 10px", color: C.white, fontSize: 12, fontWeight: 800 }} />
+            <input type="number" value={spot} onChange={(e) => setSpot(Number(e.target.value) || 24500)} style={{ width: "100%", background: "#141210", border: `1px solid ${C.border}`, borderRadius: 8, padding: "7px 10px", color: C.white, fontSize: 12, fontWeight: 800 }} />
           </div>
           <div>
             <label style={{ fontSize: 9.5, color: C.gray2, fontWeight: 800 }}>DTE (DAYS TO EXPIRY)</label>
-            <input type="number" value={daysToExpiry} onChange={(e) => setDaysToExpiry(Number(e.target.value) || 7)} style={{ width: "100%", background: "#04060E", border: `1px solid ${C.border}`, borderRadius: 8, padding: "7px 10px", color: C.white, fontSize: 12, fontWeight: 800 }} />
+            <input type="number" value={daysToExpiry} onChange={(e) => setDaysToExpiry(Number(e.target.value) || 7)} style={{ width: "100%", background: "#141210", border: `1px solid ${C.border}`, borderRadius: 8, padding: "7px 10px", color: C.white, fontSize: 12, fontWeight: 800 }} />
           </div>
         </div>
 
         {legs.map((leg, idx) => (
-          <div key={idx} style={{ display: "grid", gridTemplateColumns: "0.9fr 0.8fr 1.1fr 0.8fr auto", gap: 6, background: "#04060E", padding: 8, borderRadius: 10, border: `1px solid ${C.border}`, alignItems: "center" }}>
+          <div key={idx} style={{ display: "grid", gridTemplateColumns: "0.9fr 0.8fr 1.1fr 0.8fr auto", gap: 6, background: "#141210", padding: 8, borderRadius: 10, border: `1px solid ${C.border}`, alignItems: "center" }}>
             <select value={leg.action} onChange={(e) => setLegs(legs.map((l, i) => i === idx ? { ...l, action: e.target.value as "BUY" | "SELL" } : l))} style={{ background: C.bgCard2, color: C.white, border: "none", borderRadius: 6, fontSize: 11, fontWeight: 800, padding: "5px" }}>
               <option value="BUY">BUY</option>
               <option value="SELL">SELL</option>
@@ -394,7 +394,7 @@ export default function OptionsPayoffView({
           <button type="button" onClick={() => previewMargin(legs)} disabled={marginLoading || legs.length === 0} style={{ background: "rgba(245,158,11,0.14)", border: `1px solid rgba(245,158,11,0.45)`, color: C.amber, borderRadius: 10, padding: "9px 10px", fontSize: 11, fontWeight: 800, cursor: "pointer" }}>
             {marginLoading ? "Checking..." : "💰 Margin Preview"}
           </button>
-          <button type="button" onClick={() => { const next = !basketIsPaper; setBasketIsPaper(next); previewMargin(legs, next); }} style={{ background: C.bgCard2, border: `1px solid ${C.border}`, color: basketIsPaper ? "#C4B5FD" : C.emerald, borderRadius: 10, padding: "9px 10px", fontSize: 11, fontWeight: 800, cursor: "pointer" }}>
+          <button type="button" onClick={() => { const next = !basketIsPaper; setBasketIsPaper(next); previewMargin(legs, next); }} style={{ background: C.bgCard2, border: `1px solid ${C.border}`, color: basketIsPaper ? "#FDE68A" : C.emerald, borderRadius: 10, padding: "9px 10px", fontSize: 11, fontWeight: 800, cursor: "pointer" }}>
             {basketIsPaper ? "🧪 Paper" : "⚡ Live"}
           </button>
           <button type="button" onClick={executeStrategyBasket} disabled={basketBusy || legs.length === 0} style={{ flex: 1, minWidth: 140, background: "rgba(16,185,129,0.18)", border: `1px solid ${C.emerald}`, color: C.emerald, borderRadius: 10, padding: "9px 0", fontSize: 12, fontWeight: 900, cursor: "pointer" }}>

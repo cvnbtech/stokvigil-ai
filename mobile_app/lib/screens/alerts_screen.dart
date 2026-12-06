@@ -44,7 +44,7 @@ Automated surveillance via StokVigil AI 🛡️''';
 
     showModalBottomSheet(
       context: context,
-      backgroundColor: const Color(0xFF080B16),
+      backgroundColor: const Color(0xFF161311),
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       builder: (ctx) => Padding(
         padding: const EdgeInsets.all(20),
@@ -191,9 +191,9 @@ Automated surveillance via StokVigil AI 🛡️''';
     final filteredList = alertsProvider.filteredAlerts;
 
     return Scaffold(
-      backgroundColor: AppTheme.darkBackground,
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
-        backgroundColor: AppTheme.darkBackground,
+        backgroundColor: Colors.transparent,
         elevation: 0,
         title: const StokVigilBrandHeader(),
         actions: [
@@ -610,7 +610,7 @@ Automated surveillance via StokVigil AI 🛡️''';
                                         width: double.infinity,
                                         padding: const EdgeInsets.all(12),
                                         decoration: BoxDecoration(
-                                          color: const Color(0xFF080B16),
+                                          color: const Color(0xFF161311),
                                           borderRadius: BorderRadius.circular(14),
                                           border: Border.all(color: AppTheme.cardBorder),
                                         ),

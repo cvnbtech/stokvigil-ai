@@ -1,3 +1,4 @@
+import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:local_auth/local_auth.dart';
 import '../config/theme.dart';
@@ -269,7 +270,7 @@ class TradingAILogo extends StatelessWidget {
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(size * 0.28),
         boxShadow: const [
-          BoxShadow(color: Color(0x4D06B6D4), blurRadius: 12, offset: Offset(0, 4)),
+          BoxShadow(color: Color(0x55F97316), blurRadius: 14, offset: Offset(0, 4)),
         ],
       ),
       child: CustomPaint(
@@ -285,12 +286,12 @@ class CandlestickBreakoutLogoPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final s = size.width / 52.0;
 
-    // 1. Background Squircle (#0D111E -> #080B16)
+    // 1. Background Squircle (#1E1A16 -> #0E0D0C)
     final bgPaint = Paint()
       ..shader = const LinearGradient(
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
-        colors: [Color(0xFF0D111E), Color(0xFF080B16)],
+        colors: [Color(0xFF1E1A16), Color(0xFF0E0D0C)],
       ).createShader(Rect.fromLTWH(0, 0, size.width, size.height));
 
     final rrect = RRect.fromRectAndRadius(
@@ -299,9 +300,9 @@ class CandlestickBreakoutLogoPainter extends CustomPainter {
     );
     canvas.drawRRect(rrect, bgPaint);
 
-    // Cyan Border
+    // Warm Specular Rim Border
     final borderPaint = Paint()
-      ..color = const Color(0x4006B6D4)
+      ..color = const Color(0x4DFFF0DC)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.5 * s;
     canvas.drawRRect(rrect, borderPaint);
@@ -309,11 +310,11 @@ class CandlestickBreakoutLogoPainter extends CustomPainter {
     // 2. Candlesticks Underneath
     // Green Candlestick
     final greenLine = Paint()
-      ..color = const Color(0x9910B981)
+      ..color = const Color(0x9934D399)
       ..strokeWidth = 1.2 * s;
     canvas.drawLine(Offset(14 * s, 18 * s), Offset(14 * s, 38 * s), greenLine);
 
-    final greenBody = Paint()..color = const Color(0xD910B981);
+    final greenBody = Paint()..color = const Color(0xD934D399);
     canvas.drawRRect(
       RRect.fromRectAndRadius(Rect.fromLTWH(12 * s, 22 * s, 4 * s, 12 * s), Radius.circular(1 * s)),
       greenBody,
@@ -321,33 +322,33 @@ class CandlestickBreakoutLogoPainter extends CustomPainter {
 
     // Red Candlestick
     final redLine = Paint()
-      ..color = const Color(0x99EF4444)
+      ..color = const Color(0x99FB7185)
       ..strokeWidth = 1.2 * s;
     canvas.drawLine(Offset(24 * s, 24 * s), Offset(24 * s, 40 * s), redLine);
 
-    final redBody = Paint()..color = const Color(0xD9EF4444);
+    final redBody = Paint()..color = const Color(0xD9FB7185);
     canvas.drawRRect(
       RRect.fromRectAndRadius(Rect.fromLTWH(22 * s, 27 * s, 4 * s, 8 * s), Radius.circular(1 * s)),
       redBody,
     );
 
-    // Cyan Candlestick
-    final cyanLine = Paint()
-      ..color = const Color(0x9906B6D4)
+    // Gold Candlestick
+    final goldLine = Paint()
+      ..color = const Color(0x99FACC15)
       ..strokeWidth = 1.2 * s;
-    canvas.drawLine(Offset(34 * s, 10 * s), Offset(34 * s, 36 * s), cyanLine);
+    canvas.drawLine(Offset(34 * s, 10 * s), Offset(34 * s, 36 * s), goldLine);
 
-    final cyanBody = Paint()..color = const Color(0xE606B6D4);
+    final goldBody = Paint()..color = const Color(0xE6FACC15);
     canvas.drawRRect(
       RRect.fromRectAndRadius(Rect.fromLTWH(32 * s, 14 * s, 4 * s, 18 * s), Radius.circular(1 * s)),
-      cyanBody,
+      goldBody,
     );
 
     // 3. Overlaid Up-Down-Up Breakout Arrow Path
     final arrowShader = const LinearGradient(
       begin: Alignment.bottomLeft,
       end: Alignment.topRight,
-      colors: [Color(0xFF06B6D4), Color(0xFF38BDF8), Color(0xFF8B5CF6)],
+      colors: [Color(0xFFFACC15), Color(0xFFF97316), Color(0xFFFB7185)],
     ).createShader(Rect.fromLTWH(4 * s, 6 * s, 44 * s, 38 * s));
 
     final arrowPath = Path()
@@ -393,7 +394,295 @@ class CandlestickBreakoutLogoPainter extends CustomPainter {
 }
 
 // ─────────────────────────────────────────────
-// REUSABLE GLASS CARD WIDGET
+// AMBIENT SMOKED ARCHITECTURAL GLASS BACKDROP
+// ─────────────────────────────────────────────
+class AmbientGlassBackground extends StatelessWidget {
+  const AmbientGlassBackground({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF161412), Color(0xFF0E0D0C), Color(0xFF131110)],
+        ),
+      ),
+      child: Stack(
+        children: [
+          Positioned(
+            top: -80,
+            left: -40,
+            child: Container(
+              width: 280,
+              height: 280,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: RadialGradient(
+                  colors: [
+                    const Color(0xFFFFC876).withOpacity(0.20),
+                    Colors.transparent,
+                  ],
+                ),
+              ),
+            ),
+          ),
+          Positioned(
+            top: 160,
+            right: -90,
+            child: Container(
+              width: 260,
+              height: 260,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: RadialGradient(
+                  colors: [
+                    const Color(0xFFF97316).withOpacity(0.15),
+                    Colors.transparent,
+                  ],
+                ),
+              ),
+            ),
+          ),
+          Positioned(
+            bottom: -90,
+            left: -40,
+            child: Container(
+              width: 300,
+              height: 300,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: RadialGradient(
+                  colors: [
+                    const Color(0xFF14535F).withOpacity(0.24),
+                    Colors.transparent,
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ─────────────────────────────────────────────
+// FLOATING LIQUID GLASS SURFACE (BACKDROP BLUR)
+// ─────────────────────────────────────────────
+class LiquidGlassSurface extends StatelessWidget {
+  final Widget child;
+  final EdgeInsetsGeometry? padding;
+  final EdgeInsetsGeometry? margin;
+  final double borderRadius;
+  final double blurSigma;
+  final Color? tintColor;
+  final Color? borderColor;
+
+  const LiquidGlassSurface({
+    super.key,
+    required this.child,
+    this.padding,
+    this.margin,
+    this.borderRadius = 24,
+    this.blurSigma = 22,
+    this.tintColor,
+    this.borderColor,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: margin,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(borderRadius),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x73000000),
+            blurRadius: 28,
+            offset: Offset(0, 12),
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(borderRadius),
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: blurSigma, sigmaY: blurSigma),
+          child: Container(
+            padding: padding ?? const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  tintColor ?? const Color(0xB31E1A16),
+                  const Color(0x8C12100E),
+                ],
+              ),
+              borderRadius: BorderRadius.circular(borderRadius),
+              border: Border.all(
+                color: borderColor ?? AppTheme.rimSpecular.withOpacity(0.28),
+                width: 1.1,
+              ),
+            ),
+            child: child,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ─────────────────────────────────────────────
+// CIRCULAR GLASS ORB QUICK-ACTION BUTTON
+// ─────────────────────────────────────────────
+class CircularOrbButton extends StatelessWidget {
+  final String label;
+  final IconData icon;
+  final Color? accentColor;
+  final bool active;
+  final VoidCallback onTap;
+
+  const CircularOrbButton({
+    super.key,
+    required this.label,
+    required this.icon,
+    this.accentColor,
+    this.active = false,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: active ? AppTheme.primaryAmber : const Color(0x14FFFFFF),
+              border: Border.all(
+                color: active
+                    ? Colors.white.withOpacity(0.45)
+                    : AppTheme.rimSpecular.withOpacity(0.28),
+                width: 1,
+              ),
+              boxShadow: active
+                  ? [
+                      BoxShadow(
+                        color: AppTheme.primaryAmber.withOpacity(0.45),
+                        blurRadius: 16,
+                      ),
+                    ]
+                  : const [
+                      BoxShadow(
+                        color: Color(0x40000000),
+                        blurRadius: 10,
+                        offset: Offset(0, 4),
+                      ),
+                    ],
+            ),
+            child: Icon(
+              icon,
+              size: 19,
+              color: active ? const Color(0xFF0E0D0C) : (accentColor ?? AppTheme.textPrimary),
+            ),
+          ),
+          const SizedBox(height: 5),
+          Text(
+            label,
+            style: TextStyle(
+              color: active ? AppTheme.textPrimary : AppTheme.textSecondary,
+              fontSize: 10.5,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ─────────────────────────────────────────────
+// PORTFOLIO SAFETY DONUT RING
+// ─────────────────────────────────────────────
+class PortfolioSafetyRing extends StatelessWidget {
+  final int percent;
+  final double size;
+
+  const PortfolioSafetyRing({super.key, required this.percent, this.size = 64});
+
+  @override
+  Widget build(BuildContext context) {
+    final clamped = percent.clamp(0, 100);
+    return SizedBox(
+      width: size,
+      height: size,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          CustomPaint(
+            size: Size(size, size),
+            painter: _SafetyRingPainter(percent: clamped),
+          ),
+          Text(
+            "$clamped%",
+            style: const TextStyle(
+              color: AppTheme.textPrimary,
+              fontSize: 12.5,
+              fontWeight: FontWeight.w900,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SafetyRingPainter extends CustomPainter {
+  final int percent;
+  const _SafetyRingPainter({required this.percent});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height / 2);
+    final radius = (size.width / 2) - 5;
+    final trackPaint = Paint()
+      ..color = const Color(0x20FFF0DC)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 6.5;
+    canvas.drawCircle(center, radius, trackPaint);
+
+    final sweep = (percent / 100.0) * 2 * 3.14159265;
+    final arcColor = percent >= 70
+        ? AppTheme.gold
+        : (percent >= 45 ? AppTheme.primaryAmber : AppTheme.dangerRose);
+    final arcPaint = Paint()
+      ..color = arcColor
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 6.5
+      ..strokeCap = StrokeCap.round;
+    canvas.drawArc(
+      Rect.fromCircle(center: center, radius: radius),
+      -3.14159265 / 2,
+      sweep,
+      false,
+      arcPaint,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _SafetyRingPainter oldDelegate) => oldDelegate.percent != percent;
+}
+
+// ─────────────────────────────────────────────
+// REUSABLE GLASS CARD WIDGET (FAST SHADER FOR 120HZ LISTS)
 // ─────────────────────────────────────────────
 class GlassCard extends StatelessWidget {
   final Widget child;
@@ -419,8 +708,15 @@ class GlassCard extends StatelessWidget {
       margin: margin,
       padding: padding ?? const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: backgroundColor ?? AppTheme.cardBackground,
-        borderRadius: BorderRadius.circular(20),
+        gradient: backgroundColor == null
+            ? const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [Color(0x9E201C18), Color(0x88141210)],
+              )
+            : null,
+        color: backgroundColor,
+        borderRadius: BorderRadius.circular(22),
         border: Border.all(
           color: borderColor ?? AppTheme.cardBorder,
           width: 1,
@@ -603,7 +899,7 @@ class MetricChipStrip extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: const Color(0xFF080B16),
+        color: const Color(0xFF161311),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: AppTheme.cardBorder),
       ),
@@ -1062,7 +1358,7 @@ class _TradeOrderModalState extends State<TradeOrderModal> {
                     gradient: AppTheme.logoGradient,
                     borderRadius: BorderRadius.circular(14),
                     boxShadow: const [
-                      BoxShadow(color: Color(0x4D06B6D4), blurRadius: 12, offset: Offset(0, 4)),
+                      BoxShadow(color: Color(0x4DF97316), blurRadius: 12, offset: Offset(0, 4)),
                     ],
                   ),
                   child: ElevatedButton(
@@ -1105,7 +1401,7 @@ class _TradeOrderModalState extends State<TradeOrderModal> {
                 Container(
                   margin: const EdgeInsets.only(bottom: 10),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF080B16),
+                    color: const Color(0xFF161311),
                     borderRadius: BorderRadius.circular(10),
                     border: Border.all(color: AppTheme.cardBorder),
                   ),
@@ -1139,14 +1435,14 @@ class _TradeOrderModalState extends State<TradeOrderModal> {
                           child: Container(
                             padding: const EdgeInsets.symmetric(vertical: 7),
                             decoration: BoxDecoration(
-                              color: _isPaper ? const Color(0xFF8B5CF6).withOpacity(0.24) : Colors.transparent,
+                              color: _isPaper ? const Color(0xFFFACC15).withOpacity(0.24) : Colors.transparent,
                               borderRadius: BorderRadius.circular(8),
                             ),
                             alignment: Alignment.center,
                             child: Text(
                               "🧪 Paper Sandbox",
                               style: TextStyle(
-                                color: _isPaper ? const Color(0xFFC4B5FD) : AppTheme.textSecondary,
+                                color: _isPaper ? const Color(0xFFFDE68A) : AppTheme.textSecondary,
                                 fontWeight: FontWeight.w800,
                                 fontSize: 11.5,
                               ),
@@ -1161,7 +1457,7 @@ class _TradeOrderModalState extends State<TradeOrderModal> {
                 // BUY / SELL Segmented Switcher
                 Container(
                   decoration: BoxDecoration(
-                    color: const Color(0xFF080B16),
+                    color: const Color(0xFF161311),
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(color: AppTheme.cardBorder),
                   ),
@@ -1256,7 +1552,7 @@ class _TradeOrderModalState extends State<TradeOrderModal> {
                             margin: EdgeInsets.only(right: type == 'MARKET' ? 0 : 6),
                             padding: const EdgeInsets.symmetric(vertical: 9),
                             decoration: BoxDecoration(
-                              color: _orderType == type ? AppTheme.cyan.withOpacity(0.16) : const Color(0xFF080B16),
+                              color: _orderType == type ? AppTheme.cyan.withOpacity(0.16) : const Color(0xFF161311),
                               borderRadius: BorderRadius.circular(10),
                               border: Border.all(
                                 color: _orderType == type ? AppTheme.cyan : AppTheme.cardBorder,
@@ -1285,7 +1581,7 @@ class _TradeOrderModalState extends State<TradeOrderModal> {
                   Container(
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF080B16),
+                      color: const Color(0xFF161311),
                       borderRadius: BorderRadius.circular(14),
                       border: Border.all(color: AppTheme.borderCyan),
                     ),
@@ -1309,7 +1605,7 @@ class _TradeOrderModalState extends State<TradeOrderModal> {
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 12),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF04060E),
+                            color: const Color(0xFF141210),
                             borderRadius: BorderRadius.circular(10),
                             border: Border.all(color: AppTheme.borderCyan),
                           ),
@@ -1331,7 +1627,7 @@ class _TradeOrderModalState extends State<TradeOrderModal> {
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 12),
                             decoration: BoxDecoration(
-                              color: const Color(0xFF04060E),
+                              color: const Color(0xFF141210),
                               borderRadius: BorderRadius.circular(10),
                               border: Border.all(color: const Color(0xFFF59E0B).withOpacity(0.5)),
                             ),
@@ -1470,7 +1766,7 @@ class _TradeOrderModalState extends State<TradeOrderModal> {
                 Container(
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF080B16),
+                    color: const Color(0xFF161311),
                     borderRadius: BorderRadius.circular(14),
                     border: Border.all(color: AppTheme.cardBorder),
                   ),
@@ -1508,7 +1804,7 @@ class _TradeOrderModalState extends State<TradeOrderModal> {
                             child: Container(
                               height: 40,
                               decoration: BoxDecoration(
-                                color: const Color(0xFF04060E),
+                                color: const Color(0xFF141210),
                                 borderRadius: BorderRadius.circular(10),
                                 border: Border.all(color: AppTheme.borderCyan),
                               ),
@@ -1558,7 +1854,7 @@ class _TradeOrderModalState extends State<TradeOrderModal> {
                 Container(
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF080B16),
+                    color: const Color(0xFF161311),
                     borderRadius: BorderRadius.circular(14),
                     border: Border.all(color: AppTheme.cardBorder),
                   ),
@@ -1609,7 +1905,7 @@ class _TradeOrderModalState extends State<TradeOrderModal> {
                                   Container(
                                     padding: const EdgeInsets.symmetric(horizontal: 6),
                                     decoration: BoxDecoration(
-                                      color: const Color(0xFF04060E),
+                                      color: const Color(0xFF141210),
                                       borderRadius: BorderRadius.circular(6),
                                       border: Border.all(color: AppTheme.primaryEmerald.withOpacity(0.4)),
                                     ),
@@ -1649,7 +1945,7 @@ class _TradeOrderModalState extends State<TradeOrderModal> {
                                   Container(
                                     padding: const EdgeInsets.symmetric(horizontal: 6),
                                     decoration: BoxDecoration(
-                                      color: const Color(0xFF04060E),
+                                      color: const Color(0xFF141210),
                                       borderRadius: BorderRadius.circular(6),
                                       border: Border.all(color: AppTheme.dangerRose.withOpacity(0.4)),
                                     ),
@@ -1708,10 +2004,10 @@ class _TradeOrderModalState extends State<TradeOrderModal> {
                   decoration: BoxDecoration(
                     gradient: const LinearGradient(
                       colors: [
-                        Color(0xFF00B4D8), // Vibrant Cyan
-                        Color(0xFF0284C7), // Sky Blue
-                        Color(0xFF6366F1), // Indigo
-                        Color(0xFF8B5CF6), // Violet Purple
+                        Color(0xFFF97316), // Vibrant Cyan
+                        Color(0xFFF97316), // Sky Blue
+                        Color(0xFFFACC15), // Indigo
+                        Color(0xFFFACC15), // Violet Purple
                       ],
                       begin: Alignment.centerLeft,
                       end: Alignment.centerRight,
@@ -1719,7 +2015,7 @@ class _TradeOrderModalState extends State<TradeOrderModal> {
                     borderRadius: BorderRadius.circular(16),
                     boxShadow: const [
                       BoxShadow(
-                        color: Color(0x6606B6D4),
+                        color: Color(0x66F97316),
                         blurRadius: 16,
                         offset: Offset(0, 4),
                       ),

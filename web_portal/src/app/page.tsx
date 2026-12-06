@@ -1,7 +1,7 @@
 "use client";
 import React, { useState, useRef, useEffect } from "react";
 import { C, HoldingItem, BACKEND_URL } from "../components/ui/DesignTokens";
-import { TradingAILogo, DraggableVerticalCanvas } from "../components/ui/UiAtoms";
+import { TradingAILogo, DraggableVerticalCanvas, GlassOrbButton } from "../components/ui/UiAtoms";
 import AuthScreen from "../components/auth/AuthScreen";
 import HomeTab from "../components/tabs/HomeTab";
 import dynamic from "next/dynamic";
@@ -361,54 +361,50 @@ export default function App() {
   // ─────────────────────────────────────────────
   const rootStyle: React.CSSProperties = {
     minHeight: "100vh",
-    background: "#060812",
+    background:
+      "radial-gradient(circle at 48% 4%, rgba(255, 200, 118, 0.24) 0%, transparent 28%), radial-gradient(circle at 12% 34%, rgba(249, 115, 22, 0.18) 0%, transparent 32%), radial-gradient(circle at 88% 24%, rgba(250, 204, 21, 0.14) 0%, transparent 28%), radial-gradient(circle at 30% 88%, rgba(20, 83, 95, 0.28) 0%, transparent 45%), linear-gradient(155deg, #161412 0%, #0E0D0C 52%, #131110 100%)",
     display: "flex",
+    flexDirection: "column",
     alignItems: "center",
     justifyContent: "center",
-    padding: "0",
+    padding: isDesktop ? "14px 18px" : "0",
+    gap: isDesktop ? 12 : 0,
   };
 
   const phoneStyle: React.CSSProperties = {
     width: "100%",
-    maxWidth: isDesktop ? 1440 : 430,
-    height: "100vh",
-    maxHeight: "100vh",
-    background: C.bg,
+    maxWidth: isDesktop ? 1420 : 440,
+    height: isDesktop ? "calc(100vh - 96px)" : "100vh",
+    maxHeight: isDesktop ? "calc(100vh - 96px)" : "100vh",
+    borderRadius: isDesktop ? 30 : 0,
     display: "flex",
     flexDirection: "column",
     position: "relative",
     overflow: "hidden",
   };
 
-  const headerH = 60;
-  const navH = 64;
+  const navH = 66;
   const activeInspector: HoldingItem | null = inspectorStock || selectedStock || portfolio.holdings[0] || null;
 
   const NavItem = ({ id, label, icon }: { id: typeof tab; label: string; icon: (active: boolean, color: string) => React.ReactNode }) => {
     const isActive = tab === id;
-    const color = isActive ? C.cyan : C.gray2;
+    const color = isActive ? "#0E0D0C" : C.gray1;
     return (
       <button onClick={() => setTab(id)} style={{
-        flex: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 4,
-        background: "none", border: "none", cursor: "pointer", padding: "8px 0",
-        color: color, transition: "all 0.2s cubic-bezier(0.16,1,0.3,1)",
-        position: "relative",
+        flex: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 3,
+        background: "none", border: "none", cursor: "pointer", padding: "4px 0",
+        transition: "all 0.2s cubic-bezier(0.16,1,0.3,1)",
       }}>
         <div style={{
-          transform: isActive ? "scale(1.1)" : "scale(1)",
-          transition: "transform 0.2s cubic-bezier(0.16,1,0.3,1)",
+          width: 36, height: 32, borderRadius: 999,
+          background: isActive ? C.cyan : "transparent",
+          boxShadow: isActive ? `0 0 18px ${C.amberGlow}` : "none",
           display: "flex", alignItems: "center", justifyContent: "center",
+          transition: "all 0.2s cubic-bezier(0.16,1,0.3,1)",
         }}>
           {icon(isActive, color)}
         </div>
-        <span style={{ fontSize: 10.5, fontWeight: isActive ? 800 : 600, letterSpacing: "0.03em" }}>{label}</span>
-        {isActive && (
-          <div style={{
-            position: "absolute", bottom: 0, width: 24, height: 3, borderRadius: 99,
-            background: `linear-gradient(90deg, ${C.cyan}, ${C.violet})`,
-            boxShadow: `0 0 10px ${C.cyan}`,
-          }} />
-        )}
+        <span style={{ fontSize: 9.5, fontWeight: isActive ? 800 : 600, color: isActive ? C.white : C.gray2, letterSpacing: "0.02em" }}>{label}</span>
       </button>
     );
   };
@@ -563,86 +559,81 @@ export default function App() {
     </DraggableVerticalCanvas>
   );
 
+  const desktopDockTabs: Array<{ id: typeof tab; label: string; short: string }> = [
+    { id: "home", label: "Desk", short: "Desk" },
+    { id: "alerts", label: "Alerts", short: "Alrt" },
+    { id: "watchlist", label: "Watchlist", short: "List" },
+    { id: "orders", label: "Orders & Paper", short: "OMS" },
+    { id: "backtest", label: "Backtest", short: "Test" },
+    { id: "options", label: "F&O Payoff", short: "F&O" },
+    { id: "ledger", label: "Audit Ledger", short: "Aud" },
+    { id: "settings", label: "Settings", short: "Set" },
+  ];
+
   return (
     <div style={rootStyle}>
-      <div style={phoneStyle}>
-        <div style={{
-          position: "absolute", inset: 0, pointerEvents: "none",
-          background: "radial-gradient(ellipse 90% 40% at 50% 100%, rgba(139,92,246,0.14) 0%, transparent 70%)",
-        }} />
-
-        {/* Main Sticky Header */}
-        <div style={{
-          position: "sticky", top: 0, zIndex: 40, height: headerH,
-          background: "rgba(6,8,18,0.95)", backdropFilter: "blur(20px)",
-          borderBottom: `1px solid ${C.border}`,
-          display: "flex", alignItems: "center", justifyContent: "space-between",
-          padding: "0 18px",
+      {/* Detached Floating Top Command Bar (Desktop Web App) */}
+      {isDesktop && (
+        <div className="glass-pill" style={{
+          width: "100%",
+          maxWidth: 1420,
+          borderRadius: 999,
+          padding: "8px 16px",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: 14,
+          zIndex: 40,
         }}>
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-            <TradingAILogo size={36} />
-            <div>
-              <div style={{ fontWeight: 900, fontSize: 15, color: C.white, letterSpacing: "-0.3px" }}>
-                StokVigil <span style={{ background: `linear-gradient(135deg, ${C.cyan}, ${C.violet})`, WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent" }}>AI</span>
-              </div>
-              <div className="pulse-live" style={{ display: "flex", alignItems: "center", gap: 5, marginTop: 1 }}>
-                <div style={{ width: 6, height: 6, borderRadius: "50%", background: C.emerald, boxShadow: `0 0 8px ${C.emerald}` }} />
-                <span style={{ fontSize: 10, color: C.emerald, fontWeight: 800, letterSpacing: "0.2px" }}>NSE/BSE LIVE 09:15–15:30</span>
-              </div>
+            <TradingAILogo size={32} />
+            <div style={{ fontWeight: 900, fontSize: 14.5, color: C.white, letterSpacing: "-0.3px" }}>
+              StokVigil <span style={{ background: `linear-gradient(135deg, ${C.gold}, ${C.cyan})`, WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent" }}>Desk</span>
+            </div>
+            <div className="pulse-live" style={{ display: "flex", alignItems: "center", gap: 5, marginLeft: 6, background: "rgba(52,211,153,0.12)", border: "1px solid rgba(52,211,153,0.3)", borderRadius: 999, padding: "3px 10px" }}>
+              <div style={{ width: 6, height: 6, borderRadius: "50%", background: C.emerald, boxShadow: `0 0 8px ${C.emerald}` }} />
+              <span style={{ fontSize: 10, color: C.emerald, fontWeight: 800 }}>NSE/BSE LIVE 09:15–15:30</span>
             </div>
           </div>
 
-          {isDesktop && (
-            <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-              {(["home", "alerts", "watchlist", "orders", "backtest", "options", "ledger", "settings"] as const).map((t) => (
-                <button
-                  key={t}
-                  onClick={() => {
-                    if (t === "orders" && auth.user?.id) {
-                      portfolio.loadTradeOrders(auth.user.id);
-                      portfolio.loadPaperPortfolio(auth.user.id);
-                    }
-                    setTab(t);
-                  }}
-                  style={{
-                    background: tab === t ? "rgba(6,182,212,0.16)" : "transparent",
-                    border: `1px solid ${tab === t ? "rgba(6,182,212,0.4)" : "transparent"}`,
-                    color: tab === t ? C.cyan : C.gray1,
-                    borderRadius: 9,
-                    padding: "6px 11px",
-                    fontSize: 11.5,
-                    fontWeight: 800,
-                    textTransform: "capitalize",
-                    cursor: "pointer",
-                  }}
-                >
-                  {t === "orders" ? "Orders & Paper" : t === "options" ? "F&O Payoff" : t}
-                </button>
-              ))}
-            </div>
-          )}
+          <button
+            onClick={() => setTab("watchlist")}
+            style={{
+              flex: 1, maxWidth: 360,
+              background: "rgba(255,255,255,0.05)", border: `1px solid ${C.border}`,
+              borderRadius: 999, padding: "7px 14px",
+              display: "flex", alignItems: "center", justifyContent: "space-between",
+              color: C.gray1, fontSize: 11.5, fontWeight: 600, cursor: "pointer",
+            }}
+          >
+            <span>app.stokvigil.ai · Search NSE / BSE / Rules</span>
+            <span style={{ fontSize: 10, fontWeight: 800, color: C.gold, background: "rgba(250,204,21,0.12)", borderRadius: 999, padding: "2px 8px" }}>
+              {isPaperMode ? "₹2L PAPER" : "LIVE DESK"}
+            </span>
+          </button>
 
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
             <button onClick={() => portfolio.openKeyModal()} title={portfolio.hasCredentials ? "Real-time broker feed connected" : "Running on fallback feed. Click to connect broker."} style={{
-              background: portfolio.hasCredentials ? "rgba(16,185,129,0.12)" : "rgba(234,179,8,0.12)", 
-              border: `1px solid ${portfolio.hasCredentials ? "rgba(16,185,129,0.3)" : "rgba(234,179,8,0.3)"}`,
-              borderRadius: 10, padding: "6px 10px", 
-              color: portfolio.hasCredentials ? C.emerald : C.amber, 
+              background: portfolio.hasCredentials ? "rgba(52,211,153,0.14)" : "rgba(249,115,22,0.14)",
+              border: `1px solid ${portfolio.hasCredentials ? "rgba(52,211,153,0.35)" : C.borderCyan}`,
+              borderRadius: 999, padding: "6px 12px",
+              color: portfolio.hasCredentials ? C.emerald : C.gold,
               fontSize: 11, fontWeight: 800, cursor: "pointer",
-              display: "flex", alignItems: "center", gap: 5,
+              display: "flex", alignItems: "center", gap: 6,
             }}>
-              {portfolio.hasCredentials ? `⚡ ${portfolio.connectedBroker?.toUpperCase() || "LIVE"}` : "⏱️ Connect Broker"}
+              <span style={{ width: 6, height: 6, borderRadius: "50%", background: portfolio.hasCredentials ? C.emerald : C.cyan }} />
+              {portfolio.hasCredentials ? `${portfolio.connectedBroker?.toUpperCase() || "LIVE"} Connected` : "Connect Broker"}
             </button>
             <button
               onClick={() => { auth.setScreen("auth"); auth.setUser(null); auth.setTncAccepted(false); }}
               title="Sign Out"
               style={{
-                background: "rgba(239,68,68,0.1)", border: `1px solid rgba(239,68,68,0.25)`,
-                borderRadius: 10, padding: "7px 9px", color: C.rose, cursor: "pointer",
+                background: "rgba(251,113,133,0.12)", border: "1px solid rgba(251,113,133,0.3)",
+                borderRadius: 999, width: 32, height: 32, color: C.rose, cursor: "pointer",
                 display: "flex", alignItems: "center", justifyContent: "center",
               }}
             >
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
                 <path d="M9 21H5C4.46957 21 3.96086 20.7893 3.58579 20.4142C3.21071 20.0391 3 19.5304 3 19V5C3 4.46957 3.21071 3.96086 3.58579 3.58579C3.96086 3.21071 4.46957 3 5 3H9" stroke={C.rose} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"/>
                 <path d="M16 17L21 12L16 7" stroke={C.rose} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"/>
                 <path d="M21 12H9" stroke={C.rose} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"/>
@@ -650,12 +641,99 @@ export default function App() {
             </button>
           </div>
         </div>
+      )}
+
+      <div style={{ width: "100%", maxWidth: isDesktop ? 1480 : 440, display: "flex", alignItems: "center", gap: isDesktop ? 14 : 0 }}>
+        {/* Detached Floating Vertical Pill Dock (Desktop Left Sidebar) */}
+        {isDesktop && (
+          <aside className="glass-pill" style={{
+            borderRadius: 999,
+            padding: "12px 8px",
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            gap: 10,
+            flexShrink: 0,
+            zIndex: 35,
+          }}>
+            {desktopDockTabs.map((item) => {
+              const active = tab === item.id;
+              return (
+                <GlassOrbButton
+                  key={item.id}
+                  title={item.label}
+                  active={active}
+                  size={40}
+                  onClick={() => {
+                    if (item.id === "orders" && auth.user?.id) {
+                      portfolio.loadTradeOrders(auth.user.id);
+                      portfolio.loadPaperPortfolio(auth.user.id);
+                    }
+                    setTab(item.id);
+                  }}
+                  icon={<span style={{ fontSize: 10, fontWeight: 900, letterSpacing: "-0.2px" }}>{item.short}</span>}
+                />
+              );
+            })}
+          </aside>
+        )}
+
+      <div className={isDesktop ? "glass-shell" : ""} style={{ ...phoneStyle, background: isDesktop ? C.glassShell : "transparent" }}>
+        {/* Mobile Sticky Frosted Header */}
+        {!isDesktop && (
+          <div className="glass-pill" style={{
+            position: "sticky", top: 0, zIndex: 40, height: 60,
+            borderRadius: "0 0 22px 22px", borderTop: "none",
+            display: "flex", alignItems: "center", justifyContent: "space-between",
+            padding: "0 16px",
+          }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+              <TradingAILogo size={34} />
+              <div>
+                <div style={{ fontWeight: 900, fontSize: 15, color: C.white, letterSpacing: "-0.3px" }}>
+                  StokVigil <span style={{ background: `linear-gradient(135deg, ${C.gold}, ${C.cyan})`, WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent" }}>AI</span>
+                </div>
+                <div className="pulse-live" style={{ display: "flex", alignItems: "center", gap: 5, marginTop: 1 }}>
+                  <div style={{ width: 6, height: 6, borderRadius: "50%", background: C.emerald, boxShadow: `0 0 8px ${C.emerald}` }} />
+                  <span style={{ fontSize: 9.5, color: C.emerald, fontWeight: 800 }}>NSE/BSE LIVE</span>
+                </div>
+              </div>
+            </div>
+
+            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <button onClick={() => portfolio.openKeyModal()} style={{
+                background: portfolio.hasCredentials ? "rgba(52,211,153,0.14)" : "rgba(249,115,22,0.14)",
+                border: `1px solid ${portfolio.hasCredentials ? "rgba(52,211,153,0.35)" : C.borderCyan}`,
+                borderRadius: 999, padding: "5px 10px",
+                color: portfolio.hasCredentials ? C.emerald : C.gold,
+                fontSize: 10.5, fontWeight: 800, cursor: "pointer",
+              }}>
+                {portfolio.hasCredentials ? (portfolio.connectedBroker?.toUpperCase() || "LIVE") : "Connect"}
+              </button>
+              <button
+                onClick={() => { auth.setScreen("auth"); auth.setUser(null); auth.setTncAccepted(false); }}
+                title="Sign Out"
+                style={{
+                  background: "rgba(251,113,133,0.12)", border: "1px solid rgba(251,113,133,0.3)",
+                  borderRadius: 999, width: 30, height: 30, color: C.rose, cursor: "pointer",
+                  display: "flex", alignItems: "center", justifyContent: "center",
+                }}
+              >
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none">
+                  <path d="M9 21H5C4.46957 21 3.96086 20.7893 3.58579 20.4142C3.21071 20.0391 3 19.5304 3 19V5C3 4.46957 3.21071 3.96086 3.58579 3.58579C3.96086 3.21071 4.46957 3 5 3H9" stroke={C.rose} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"/>
+                  <path d="M16 17L21 12L16 7" stroke={C.rose} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"/>
+                  <path d="M21 12H9" stroke={C.rose} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"/>
+                </svg>
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Broker OAuth Auto-Capture Confirmation Toast */}
         {brokerAuthToast && (
           <div style={{
-            background: "rgba(16,185,129,0.16)",
-            borderBottom: "1px solid rgba(16,185,129,0.4)",
+            background: "rgba(52,211,153,0.16)",
+            borderBottom: "1px solid rgba(52,211,153,0.4)",
             color: C.emerald,
             fontSize: 11.5,
             fontWeight: 800,
@@ -666,12 +744,12 @@ export default function App() {
           </div>
         )}
 
-        {/* Responsive Workspace: 3-Pane Desktop Terminal (>= 1024px) OR Centered Mobile App */}
+        {/* Responsive Workspace: 3-Pane Desktop Terminal (>= 1024px) OR Mobile View */}
         {isDesktop ? (
-          <div style={{ flex: 1, display: "grid", gridTemplateColumns: "290px minmax(0, 1fr) 330px", gap: 14, padding: "14px 18px", overflow: "hidden" }}>
+          <div style={{ flex: 1, display: "grid", gridTemplateColumns: "270px minmax(0, 1fr) 335px", gap: 14, padding: "16px 18px", overflow: "hidden" }}>
             {/* Left Rail: Live Market & Holdings Quick Switcher */}
-            <div className="no-scrollbar" style={{ background: C.bgCard, border: `1px solid ${C.border}`, borderRadius: 16, padding: 12, overflowY: "auto", display: "flex", flexDirection: "column", gap: 10 }}>
-              <div style={{ fontSize: 10.5, fontWeight: 900, color: C.gray2, letterSpacing: "0.06em" }}>
+            <div className="no-scrollbar glass-card" style={{ borderRadius: 24, padding: 12, overflowY: "auto", display: "flex", flexDirection: "column", gap: 9 }}>
+              <div style={{ fontSize: 10.5, fontWeight: 900, color: C.gray2, letterSpacing: "0.06em", padding: "2px 4px" }}>
                 LIVE WATCHLIST & HOLDINGS
               </div>
               {portfolio.holdings.map((h) => (
@@ -679,18 +757,19 @@ export default function App() {
                   key={`rail-h-${h.symbol}`}
                   onClick={() => setInspectorStock(h)}
                   style={{
-                    background: activeInspector?.symbol === h.symbol ? "rgba(6,182,212,0.12)" : "rgba(255,255,255,0.02)",
-                    border: `1px solid ${activeInspector?.symbol === h.symbol ? "rgba(6,182,212,0.45)" : C.border}`,
-                    borderRadius: 11,
-                    padding: "9px 10px",
+                    background: activeInspector?.symbol === h.symbol ? "rgba(249,115,22,0.16)" : "rgba(255,255,255,0.03)",
+                    border: `1px solid ${activeInspector?.symbol === h.symbol ? C.borderCyan : C.border}`,
+                    borderRadius: 14,
+                    padding: "9px 11px",
                     cursor: "pointer",
+                    boxShadow: activeInspector?.symbol === h.symbol ? `0 0 18px rgba(249,115,22,0.18)` : "none",
                   }}
                 >
-                  <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, fontWeight: 800, color: C.white }}>
+                  <div className="tabular-nums" style={{ display: "flex", justifyContent: "space-between", fontSize: 12, fontWeight: 800, color: C.white }}>
                     <span>{h.clean_symbol || h.symbol}</span>
                     <span>₹{Number(h.price || 0).toLocaleString("en-IN")}</span>
                   </div>
-                  <div style={{ display: "flex", justifyContent: "space-between", fontSize: 10, color: (h.changePct ?? h.pnlPct ?? 0) >= 0 ? C.emerald : C.rose, marginTop: 2 }}>
+                  <div className="tabular-nums" style={{ display: "flex", justifyContent: "space-between", fontSize: 10, color: (h.changePct ?? h.pnlPct ?? 0) >= 0 ? C.emerald : C.rose, marginTop: 2 }}>
                     <span>Qty {h.qty}</span>
                     <span>{(h.changePct ?? h.pnlPct ?? 0) >= 0 ? "+" : ""}{(h.changePct ?? h.pnlPct ?? 0).toFixed(2)}%</span>
                   </div>
@@ -722,10 +801,10 @@ export default function App() {
                     });
                   }}
                   style={{
-                    background: "rgba(255,255,255,0.015)",
+                    background: "rgba(255,255,255,0.025)",
                     border: `1px solid ${C.border}`,
-                    borderRadius: 10,
-                    padding: "8px 10px",
+                    borderRadius: 14,
+                    padding: "8px 11px",
                     cursor: "pointer",
                     display: "flex",
                     justifyContent: "space-between",
@@ -736,7 +815,7 @@ export default function App() {
                     <div style={{ fontSize: 11.5, fontWeight: 800, color: C.white }}>{(w.symbol || "").replace(/\.(NS|BO)$/i, "")}</div>
                     <div style={{ fontSize: 9.5, color: C.gray2 }}>{w.signal || "MONITOR"}</div>
                   </div>
-                  <div style={{ textAlign: "right" }}>
+                  <div className="tabular-nums" style={{ textAlign: "right" }}>
                     <div style={{ fontSize: 11.5, fontWeight: 800, color: C.white }}>₹{Number(w.price || 0).toLocaleString("en-IN")}</div>
                     <div style={{ fontSize: 9.5, color: (w.change || 0) >= 0 ? C.emerald : C.rose }}>
                       {(w.change || 0) >= 0 ? "+" : ""}{Number(w.change || 0).toFixed(2)}%
@@ -751,10 +830,10 @@ export default function App() {
               {centerTabContent}
             </div>
 
-            {/* Right Rail: Live Stock Inspector */}
-            <div className="no-scrollbar" style={{ background: C.bgCard, border: `1px solid ${C.border}`, borderRadius: 16, padding: 14, overflowY: "auto", display: "flex", flexDirection: "column", gap: 12 }}>
+            {/* Right Rail: Live Stock Inspector + 4 Circular Action Orbs */}
+            <div className="no-scrollbar glass-card" style={{ borderRadius: 24, padding: 14, overflowY: "auto", display: "flex", flexDirection: "column", gap: 12 }}>
               <div style={{ fontSize: 10.5, fontWeight: 900, color: C.gray2, letterSpacing: "0.06em" }}>
-                STOCK INSPECTOR & RISK RAIL
+                STOCK INSPECTOR & EXECUTION
               </div>
               {activeInspector ? (
                 <>
@@ -763,21 +842,78 @@ export default function App() {
                       <div style={{ fontSize: 17, fontWeight: 900, color: C.white }}>{activeInspector.clean_symbol || activeInspector.symbol}</div>
                       <div style={{ fontSize: 10.5, color: C.gray1 }}>{activeInspector.name}</div>
                     </div>
-                    <div style={{ textAlign: "right" }}>
+                    <div className="tabular-nums" style={{ textAlign: "right" }}>
                       <div style={{ fontSize: 17, fontWeight: 900, color: C.white }}>₹{Number(activeInspector.price || 0).toLocaleString("en-IN")}</div>
                       <div style={{ fontSize: 10.5, fontWeight: 800, color: (activeInspector.changePct ?? activeInspector.pnlPct ?? 0) >= 0 ? C.emerald : C.rose }}>
                         {(activeInspector.changePct ?? activeInspector.pnlPct ?? 0) >= 0 ? "+" : ""}{(activeInspector.changePct ?? activeInspector.pnlPct ?? 0).toFixed(2)}%
                       </div>
                     </div>
                   </div>
+
+                  {/* 4 Circular Glass Quick-Action Orbs (Buy / Sell / SL-L / Paper) */}
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 6, padding: "4px 0" }}>
+                    <GlassOrbButton
+                      label="Buy"
+                      accentColor={C.emerald}
+                      icon={<span style={{ fontSize: 13, fontWeight: 900 }}>B</span>}
+                      onClick={() => {
+                        setOrderType("LIMIT");
+                        setIsPaperMode(false);
+                        handleOpenTradeModalFromWatchlist({
+                          symbol: activeInspector.symbol,
+                          price: activeInspector.price,
+                          type: "BUY",
+                          target: activeInspector.target || "--",
+                          sl: activeInspector.sl || "--",
+                          qty: activeInspector.qty || 10,
+                        });
+                      }}
+                    />
+                    <GlassOrbButton
+                      label="Sell"
+                      accentColor={C.rose}
+                      icon={<span style={{ fontSize: 13, fontWeight: 900 }}>S</span>}
+                      onClick={() => {
+                        setOrderType("LIMIT");
+                        setIsPaperMode(false);
+                        handleOpenTradeModalFromWatchlist({
+                          symbol: activeInspector.symbol,
+                          price: activeInspector.price,
+                          type: "SELL",
+                          target: activeInspector.target || "--",
+                          sl: activeInspector.sl || "--",
+                          qty: activeInspector.qty || 10,
+                        });
+                      }}
+                    />
+                    <GlassOrbButton
+                      label="SL-L"
+                      accentColor={C.gold}
+                      icon={<span style={{ fontSize: 11, fontWeight: 900 }}>SL</span>}
+                      onClick={() => {
+                        setOrderType("SL-L");
+                        handlePlaceOrderFromStock(activeInspector);
+                      }}
+                    />
+                    <GlassOrbButton
+                      label="Paper"
+                      accentColor={C.white}
+                      icon={<span style={{ fontSize: 11, fontWeight: 900 }}>₹2L</span>}
+                      onClick={() => {
+                        setIsPaperMode(true);
+                        handlePlaceOrderFromStock(activeInspector);
+                      }}
+                    />
+                  </div>
+
                   <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
-                    <div style={{ background: C.bgCard2, border: `1px solid ${C.border}`, borderRadius: 10, padding: 9 }}>
+                    <div className="glass-card" style={{ borderRadius: 14, padding: 10 }}>
                       <div style={{ fontSize: 9.5, color: C.gray2, fontWeight: 800 }}>TARGET</div>
-                      <div style={{ fontSize: 13, fontWeight: 900, color: C.emerald }}>{activeInspector.target || "--"}</div>
+                      <div className="tabular-nums" style={{ fontSize: 13, fontWeight: 900, color: C.emerald }}>{activeInspector.target || "--"}</div>
                     </div>
-                    <div style={{ background: C.bgCard2, border: `1px solid ${C.border}`, borderRadius: 10, padding: 9 }}>
+                    <div className="glass-card" style={{ borderRadius: 14, padding: 10 }}>
                       <div style={{ fontSize: 9.5, color: C.gray2, fontWeight: 800 }}>STOP LOSS (SL-L)</div>
-                      <div style={{ fontSize: 13, fontWeight: 900, color: C.rose }}>{activeInspector.sl || "--"}</div>
+                      <div className="tabular-nums" style={{ fontSize: 13, fontWeight: 900, color: C.rose }}>{activeInspector.sl || "--"}</div>
                     </div>
                   </div>
                   <DepthLadder
@@ -801,21 +937,22 @@ export default function App() {
                     <button
                       onClick={() => handlePlaceOrderFromStock(activeInspector)}
                       style={{
-                        background: `linear-gradient(135deg, ${C.cyan}, ${C.violet})`,
-                        color: "#fff", border: "none", borderRadius: 11, padding: "10px 12px",
+                        background: C.heroGradient,
+                        color: "#fff", border: "1px solid rgba(255,255,255,0.3)", borderRadius: 999, padding: "11px 14px",
                         fontSize: 12.5, fontWeight: 900, cursor: "pointer",
+                        boxShadow: `inset 0 1px 0 rgba(255,255,255,0.45), 0 8px 22px ${C.amberGlow}`,
                       }}
                     >
-                      ⚡ Place Live / Paper Order
+                      Place Protected Order
                     </button>
                     <button
                       onClick={() => setChartingSymbol(activeInspector.clean_symbol || activeInspector.symbol)}
+                      className="glass-card"
                       style={{
-                        background: C.bgCard2, color: C.white, border: `1px solid ${C.border}`,
-                        borderRadius: 11, padding: "9px 12px", fontSize: 12, fontWeight: 800, cursor: "pointer",
+                        color: C.white, borderRadius: 999, padding: "9px 12px", fontSize: 12, fontWeight: 800, cursor: "pointer",
                       }}
                     >
-                      📊 Open Lightweight Chart
+                      Open Lightweight Chart
                     </button>
                     <button
                       onClick={() => {
@@ -823,11 +960,11 @@ export default function App() {
                         setTab("backtest");
                       }}
                       style={{
-                        background: "rgba(139,92,246,0.12)", color: "#C4B5FD", border: "1px solid rgba(139,92,246,0.35)",
-                        borderRadius: 11, padding: "9px 12px", fontSize: 12, fontWeight: 800, cursor: "pointer",
+                        background: "rgba(250,204,21,0.12)", color: C.gold, border: `1px solid ${C.borderGold}`,
+                        borderRadius: 999, padding: "9px 12px", fontSize: 12, fontWeight: 800, cursor: "pointer",
                       }}
                     >
-                      🧪 Replay in Backtester
+                      Replay in Backtester
                     </button>
                   </div>
                   <div style={{ fontSize: 9.5, color: C.gray2, textAlign: "center", paddingTop: 2 }}>
@@ -843,62 +980,63 @@ export default function App() {
           centerTabContent
         )}
 
-        {/* Bottom Navigation (Mobile / Narrow Viewports) */}
+        {/* Detached Floating Bottom Pill Navigation (Mobile / Narrow Viewports) */}
         {!isDesktop && (
-          <div style={{
-            height: navH, background: "rgba(6,8,18,0.97)", backdropFilter: "blur(20px)",
-            borderTop: `1px solid ${C.border}`,
-            display: "flex", alignItems: "stretch",
-            position: "sticky", bottom: 0, zIndex: 40,
-          }}>
-            <NavItem
-              id="home"
-              label="Home"
-              icon={(active, color) => (
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                  <path d="M4 19V14M9 19V9M14 19V12M19 19V5" stroke={color} strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"/>
-                  <line x1="2" y1="21" x2="22" y2="21" stroke={color} strokeWidth="2" strokeLinecap="round"/>
-                </svg>
-              )}
-            />
-            <NavItem
-              id="alerts"
-              label="Alerts"
-              icon={(active, color) => (
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                  <path d="M12 22C13.1 22 14 21.1 14 20H10C10 21.1 10.9 22 12 22ZM18 16V11C18 7.93 16.37 5.36 13.5 4.68V4C13.5 3.17 12.83 2.5 12 2.5C11.17 2.5 10.5 3.17 10.5 4V4.68C7.64 5.36 6 7.92 6 11V16L4 18V19H20V18L18 16Z" fill={active ? "rgba(6,182,212,0.2)" : "none"} stroke={color} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
-                  {active && <circle cx="17" cy="5" r="3.5" fill="#06B6D4" />}
-                </svg>
-              )}
-            />
-            <NavItem
-              id="watchlist"
-              label="Watchlist"
-              icon={(active, color) => (
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                  <path d="M8 6H21M8 12H21M8 18H21M3 6H3.01M3 12H3.01M3 18H3.01" stroke={color} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/>
-                </svg>
-              )}
-            />
-            <NavItem
-              id="orders"
-              label="Orders"
-              icon={(_active, color) => (
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                  <path d="M9 5H7C5.89543 5 5 5.89543 5 7V19C5 20.1046 5.89543 21 7 21H17C18.1046 21 19 20.1046 19 19V7C19 5.89543 18.1046 5 17 5H15M9 5C9 6.10457 9.89543 7 11 7H13C14.1046 7 15 6.10457 15 5M9 5C9 3.89543 9.89543 3 11 3H13C14.1046 3 15 3.89543 15 5M9 12H15M9 16H13" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
-                </svg>
-              )}
-            />
-            <NavItem
-              id="settings"
-              label="Settings"
-              icon={(active, color) => (
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                  <path d="M12.22 2H11.78C11.13 2 10.6 2.45 10.5 3.09L10.28 4.54C9.69 4.79 9.14 5.12 8.64 5.51L7.22 4.96C6.6 4.72 5.9 4.97 5.58 5.53L5.36 5.91C5.04 6.47 5.17 7.19 5.67 7.6L6.78 8.52C6.66 9.12 6.6 9.74 6.6 10.37C6.6 11 6.66 11.62 6.78 12.22L5.67 13.14C5.17 13.55 5.04 14.27 5.36 14.83L5.58 15.21C5.9 15.77 6.6 16.02 7.22 15.78L8.64 15.23C9.14 15.62 9.69 15.95 10.28 16.2L10.5 17.65C10.6 18.29 11.13 18.74 11.78 18.74H12.22C12.87 18.74 13.4 18.29 13.5 17.65L13.72 16.2C14.31 15.95 14.86 15.62 15.36 15.23L16.78 15.78C17.4 16.02 18.1 15.77 18.42 15.21L18.64 14.83C18.96 14.27 18.83 13.55 18.33 13.14L17.22 12.22C17.34 11.62 17.4 11 17.4 10.37C17.4 9.74 17.34 9.12 17.22 8.52L18.33 7.6C18.83 7.19 18.96 6.47 18.64 5.91L18.42 5.53C18.1 4.97 17.4 4.72 16.78 4.96L15.36 5.51C14.86 5.12 14.31 4.79 13.72 4.54L13.5 3.09C13.4 2.45 12.87 2 12.22 2Z" stroke={color} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
-                  <circle cx="12" cy="10.37" r="3" stroke={color} strokeWidth="1.8"/>
-                </svg>
-              )}
-            />
+          <div style={{ position: "sticky", bottom: 10, zIndex: 40, padding: "0 12px 10px" }}>
+            <div className="glass-pill" style={{
+              height: navH,
+              borderRadius: 999,
+              display: "flex", alignItems: "stretch",
+              padding: "0 8px",
+            }}>
+              <NavItem
+                id="home"
+                label="Home"
+                icon={(_active, color) => (
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+                    <path d="M4 19V14M9 19V9M14 19V12M19 19V5" stroke={color} strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"/>
+                    <line x1="2" y1="21" x2="22" y2="21" stroke={color} strokeWidth="2" strokeLinecap="round"/>
+                  </svg>
+                )}
+              />
+              <NavItem
+                id="alerts"
+                label="Alerts"
+                icon={(_active, color) => (
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+                    <path d="M12 22C13.1 22 14 21.1 14 20H10C10 21.1 10.9 22 12 22ZM18 16V11C18 7.93 16.37 5.36 13.5 4.68V4C13.5 3.17 12.83 2.5 12 2.5C11.17 2.5 10.5 3.17 10.5 4V4.68C7.64 5.36 6 7.92 6 11V16L4 18V19H20V18L18 16Z" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+                  </svg>
+                )}
+              />
+              <NavItem
+                id="watchlist"
+                label="Watchlist"
+                icon={(_active, color) => (
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+                    <path d="M8 6H21M8 12H21M8 18H21M3 6H3.01M3 12H3.01M3 18H3.01" stroke={color} strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"/>
+                  </svg>
+                )}
+              />
+              <NavItem
+                id="orders"
+                label="Orders"
+                icon={(_active, color) => (
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+                    <path d="M9 5H7C5.89543 5 5 5.89543 5 7V19C5 20.1046 5.89543 21 7 21H17C18.1046 21 19 20.1046 19 19V7C19 5.89543 18.1046 5 17 5H15M9 5C9 6.10457 9.89543 7 11 7H13C14.1046 7 15 6.10457 15 5M9 5C9 3.89543 9.89543 3 11 3H13C14.1046 3 15 3.89543 15 5M9 12H15M9 16H13" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+                  </svg>
+                )}
+              />
+              <NavItem
+                id="settings"
+                label="Settings"
+                icon={(_active, color) => (
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+                    <path d="M12.22 2H11.78C11.13 2 10.6 2.45 10.5 3.09L10.28 4.54C9.69 4.79 9.14 5.12 8.64 5.51L7.22 4.96C6.6 4.72 5.9 4.97 5.58 5.53L5.36 5.91C5.04 6.47 5.17 7.19 5.67 7.6L6.78 8.52C6.66 9.12 6.6 9.74 6.6 10.37C6.6 11 6.66 11.62 6.78 12.22L5.67 13.14C5.17 13.55 5.04 14.27 5.36 14.83L5.58 15.21C5.9 15.77 6.6 16.02 7.22 15.78L8.64 15.23C9.14 15.62 9.69 15.95 10.28 16.2L10.5 17.65C10.6 18.29 11.13 18.74 11.78 18.74H12.22C12.87 18.74 13.4 18.29 13.5 17.65L13.72 16.2C14.31 15.95 14.86 15.62 15.36 15.23L16.78 15.78C17.4 16.02 18.1 15.77 18.42 15.21L18.64 14.83C18.96 14.27 18.83 13.55 18.33 13.14L17.22 12.22C17.34 11.62 17.4 11 17.4 10.37C17.4 9.74 17.34 9.12 17.22 8.52L18.33 7.6C18.83 7.19 18.96 6.47 18.64 5.91L18.42 5.53C18.1 4.97 17.4 4.72 16.78 4.96L15.36 5.51C14.86 5.12 14.31 4.79 13.72 4.54L13.5 3.09C13.4 2.45 12.87 2 12.22 2Z" stroke={color} strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"/>
+                    <circle cx="12" cy="10.37" r="3" stroke={color} strokeWidth="1.9"/>
+                  </svg>
+                )}
+              />
+            </div>
           </div>
         )}
 
@@ -1007,13 +1145,13 @@ export default function App() {
           />
         )}
 
-        {/* PHASE 2: IN-APP LIGHTWEIGHT CANDLESTICK CHART MODAL */}
+            {/* PHASE 2: IN-APP LIGHTWEIGHT CANDLESTICK CHART MODAL */}
         {chartingSymbol && (
           <div style={{
             position: "fixed",
             inset: 0,
-            background: "rgba(3, 7, 18, 0.88)",
-            backdropFilter: "blur(14px)",
+            background: "rgba(10, 9, 8, 0.85)",
+            backdropFilter: "blur(22px)",
             zIndex: 9999,
             display: "flex",
             alignItems: "center",
@@ -1038,6 +1176,7 @@ export default function App() {
             </div>
           </div>
         )}
+      </div>
       </div>
     </div>
   );

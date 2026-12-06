@@ -41,10 +41,10 @@ function ChartContent() {
 
   return (
     <div
+      className="ambient-glass-scene"
       style={{
         minHeight: "100vh",
-        background: "#030712",
-        color: "#f8fafc",
+        color: "#FAF7F2",
         fontFamily: "Inter, system-ui, sans-serif",
         padding: "16px 14px 40px 14px",
       }}
@@ -52,14 +52,15 @@ function ChartContent() {
       <div style={{ maxWidth: 1200, margin: "0 auto", display: "flex", flexDirection: "column", gap: 16 }}>
         {/* Top Header */}
         <div
+          className="glass-pill"
           style={{
             display: "flex",
             alignItems: "center",
             justifyContent: "space-between",
             flexWrap: "wrap",
             gap: 12,
-            borderBottom: "1px solid rgba(255,255,255,0.08)",
-            paddingBottom: 14,
+            borderRadius: 999,
+            padding: "10px 18px",
           }}
         >
           <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
@@ -89,11 +90,11 @@ function ChartContent() {
                 <span
                   style={{
                     fontSize: 11,
-                    padding: "2px 7px",
-                    borderRadius: 6,
-                    background: "rgba(6, 182, 212, 0.15)",
-                    border: "1px solid #06b6d4",
-                    color: "#06b6d4",
+                    padding: "2px 8px",
+                    borderRadius: 999,
+                    background: "rgba(249, 115, 22, 0.16)",
+                    border: "1px solid rgba(249, 115, 22, 0.42)",
+                    color: "#FACC15",
                     fontWeight: 800,
                   }}
                 >
@@ -130,11 +131,9 @@ function ChartContent() {
 
         {/* Interactive Lightweight Candlestick Chart */}
         <div
+          className="glass-shell"
           style={{
-            background: "#080b16",
-            borderRadius: 16,
-            border: "1px solid rgba(6, 182, 212, 0.2)",
-            boxShadow: "0 8px 32px rgba(0, 0, 0, 0.4)",
+            borderRadius: 24,
             overflow: "hidden",
             padding: 8,
           }}
@@ -157,7 +156,7 @@ export default function ChartPage() {
         <div
           style={{
             minHeight: "100vh",
-            background: "#030712",
+            background: "#0E0D0C",
             display: "flex",
             alignItems: "center",
             justifyContent: "center",

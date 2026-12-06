@@ -76,9 +76,9 @@ export default function DepthLadder({
   const rows = Math.max(bids.length, asks.length);
 
   return (
-    <div style={{ background: "#080B16", border: `1px solid ${C.border}`, borderRadius: 12, padding: 10 }}>
+    <div className="glass-card" style={{ borderRadius: 16, padding: 12 }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
-        <span style={{ fontSize: 9.5, fontWeight: 900, color: C.cyan, letterSpacing: "0.05em" }}>
+        <span style={{ fontSize: 9.5, fontWeight: 900, color: C.gold, letterSpacing: "0.05em" }}>
           L2 MARKET DEPTH {depthSource ? `(${depthSource})` : ""}
         </span>
         {spreadPct !== null && (

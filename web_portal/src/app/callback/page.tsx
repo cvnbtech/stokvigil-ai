@@ -44,14 +44,14 @@ function CallbackForwarder() {
 
   return (
     <div
+      className="ambient-glass-scene"
       style={{
         minHeight: "100vh",
-        background: "#070913",
-        color: "#06B6D4",
+        color: "#FACC15",
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
-        fontFamily: "'Plus Jakarta Sans', sans-serif",
+        fontFamily: "'Inter', sans-serif",
         fontWeight: 800,
       }}
     >
@@ -65,10 +65,10 @@ export default function CallbackPage() {
     <Suspense
       fallback={
         <div
+          className="ambient-glass-scene"
           style={{
             minHeight: "100vh",
-            background: "#070913",
-            color: "#06B6D4",
+            color: "#FACC15",
             display: "flex",
             alignItems: "center",
             justifyContent: "center",

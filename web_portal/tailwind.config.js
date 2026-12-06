@@ -8,12 +8,14 @@ module.exports = {
   theme: {
     extend: {
       colors: {
-        darkBg: '#0A0F1D',
-        cardBg: '#111827',
-        cardBorder: '#1F2937',
-        emeraldAccent: '#10B981',
-        amberAccent: '#F59E0B',
-        roseAccent: '#EF4444',
+        darkBg: '#0E0D0C',
+        cardBg: 'rgba(24, 21, 19, 0.62)',
+        cardBorder: 'rgba(255, 240, 220, 0.14)',
+        amberAccent: '#F97316',
+        goldAccent: '#FACC15',
+        emeraldAccent: '#34D399',
+        roseAccent: '#FB7185',
+        ivoryText: '#FAF7F2',
       },
     },
   },

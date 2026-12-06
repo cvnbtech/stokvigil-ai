@@ -141,7 +141,7 @@ class _CandleChartScreenState extends State<CandleChartScreen> {
     final hudVol = _crosshairData?['volume'] ?? (candles.isNotEmpty ? candles.last['volume'] : null);
 
     return Scaffold(
-      backgroundColor: const Color(0xFF080B16),
+      backgroundColor: const Color(0xFF161311),
       body: SafeArea(
         child: Column(
           children: [
@@ -149,7 +149,7 @@ class _CandleChartScreenState extends State<CandleChartScreen> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               decoration: const BoxDecoration(
-                color: Color(0xFF080B16),
+                color: Color(0xFF161311),
                 border: Border(bottom: BorderSide(color: Color(0x15FFFFFF), width: 1)),
               ),
               child: Row(
@@ -173,7 +173,7 @@ class _CandleChartScreenState extends State<CandleChartScreen> {
                           padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
                           decoration: BoxDecoration(
                             gradient: const LinearGradient(
-                              colors: [Color(0xFF06B6D4), Color(0xFF6366F1)],
+                              colors: [Color(0xFFF97316), Color(0xFFFACC15)],
                               begin: Alignment.topLeft,
                               end: Alignment.bottomRight,
                             ),
@@ -307,7 +307,7 @@ class _CandleChartScreenState extends State<CandleChartScreen> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
               decoration: const BoxDecoration(
-                color: Color(0xFF080B16),
+                color: Color(0xFF161311),
                 border: Border(bottom: BorderSide(color: Color(0x10FFFFFF), width: 1)),
               ),
               child: SingleChildScrollView(
@@ -354,7 +354,7 @@ class _CandleChartScreenState extends State<CandleChartScreen> {
                     _buildIndicatorChip("Camarilla", _showCamarilla, const Color(0xFFEC4899), () {
                       setState(() => _showCamarilla = !_showCamarilla);
                     }),
-                    _buildIndicatorChip("VWAP", _showVwap, const Color(0xFF06B6D4), () {
+                    _buildIndicatorChip("VWAP", _showVwap, const Color(0xFFF97316), () {
                       setState(() => _showVwap = !_showVwap);
                     }),
                     _buildIndicatorChip("Chandelier SL", _showChandelier, const Color(0xFFF59E0B), () {

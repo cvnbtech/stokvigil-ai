@@ -162,7 +162,7 @@ class _AuthScreenState extends State<AuthScreen> {
                       gradient: AppTheme.logoGradient,
                       borderRadius: BorderRadius.circular(12),
                       boxShadow: const [
-                        BoxShadow(color: Color(0x4D06B6D4), blurRadius: 10, offset: Offset(0, 4)),
+                        BoxShadow(color: Color(0x4DF97316), blurRadius: 10, offset: Offset(0, 4)),
                       ],
                     ),
                     child: ElevatedButton(
@@ -191,7 +191,7 @@ class _AuthScreenState extends State<AuthScreen> {
                   const SizedBox(height: 6),
                   Container(
                     decoration: BoxDecoration(
-                      color: const Color(0xFF080B16),
+                      color: const Color(0xFF161311),
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(color: AppTheme.cardBorder),
                     ),
@@ -216,7 +216,7 @@ class _AuthScreenState extends State<AuthScreen> {
                       gradient: AppTheme.logoGradient,
                       borderRadius: BorderRadius.circular(14),
                       boxShadow: const [
-                        BoxShadow(color: Color(0x4D06B6D4), blurRadius: 14, offset: Offset(0, 4)),
+                        BoxShadow(color: Color(0x4DF97316), blurRadius: 14, offset: Offset(0, 4)),
                       ],
                     ),
                     child: ElevatedButton(
@@ -334,7 +334,7 @@ class _AuthScreenState extends State<AuthScreen> {
                       gradient: AppTheme.logoGradient,
                       borderRadius: BorderRadius.circular(12),
                       boxShadow: const [
-                        BoxShadow(color: Color(0x4D06B6D4), blurRadius: 10, offset: Offset(0, 4)),
+                        BoxShadow(color: Color(0x4DF97316), blurRadius: 10, offset: Offset(0, 4)),
                       ],
                     ),
                     child: ElevatedButton(
@@ -360,7 +360,7 @@ class _AuthScreenState extends State<AuthScreen> {
                   const SizedBox(height: 6),
                   Container(
                     decoration: BoxDecoration(
-                      color: const Color(0xFF080B16),
+                      color: const Color(0xFF161311),
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(color: AppTheme.cardBorder),
                     ),
@@ -397,7 +397,7 @@ class _AuthScreenState extends State<AuthScreen> {
                       gradient: AppTheme.logoGradient,
                       borderRadius: BorderRadius.circular(14),
                       boxShadow: const [
-                        BoxShadow(color: Color(0x4D06B6D4), blurRadius: 14, offset: Offset(0, 4)),
+                        BoxShadow(color: Color(0x4DF97316), blurRadius: 14, offset: Offset(0, 4)),
                       ],
                     ),
                     child: ElevatedButton(
@@ -491,25 +491,15 @@ class _AuthScreenState extends State<AuthScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppTheme.darkBackground,
-      body: SafeArea(
-        child: Stack(
-          children: [
-            // Ambient Radial Glow Backdrop
-            Positioned.fill(
-              child: Container(
-                decoration: const BoxDecoration(
-                  gradient: RadialGradient(
-                    center: Alignment(0, 0.8),
-                    radius: 0.9,
-                    colors: [
-                      Color(0x358B5CF6), // rgba(139,92,246,0.21)
-                      Color(0x2006B6D4), // rgba(6,182,212,0.12)
-                      AppTheme.darkBackground,
-                    ],
-                  ),
-                ),
-              ),
-            ),
+      body: Stack(
+        children: [
+          // Warm Smoked Architectural Liquid Glass Backdrop
+          const Positioned.fill(
+            child: AmbientGlassBackground(),
+          ),
+          SafeArea(
+            child: Stack(
+              children: [
 
             Center(
               child: SingleChildScrollView(
@@ -567,7 +557,7 @@ class _AuthScreenState extends State<AuthScreen> {
                           // Segmented Auth Tab Toggle
                           Container(
                             decoration: BoxDecoration(
-                              color: const Color(0xFF080B16),
+                              color: const Color(0xFF161311),
                               borderRadius: BorderRadius.circular(12),
                               border: Border.all(color: AppTheme.cardBorder),
                             ),
@@ -745,7 +735,7 @@ class _AuthScreenState extends State<AuthScreen> {
                             const SizedBox(height: 6),
                             Container(
                               decoration: BoxDecoration(
-                                color: const Color(0xFF080B16),
+                                color: const Color(0xFF161311),
                                 borderRadius: BorderRadius.circular(12),
                                 border: Border.all(color: AppTheme.cardBorder),
                               ),
@@ -775,7 +765,7 @@ class _AuthScreenState extends State<AuthScreen> {
                           const SizedBox(height: 6),
                           Container(
                             decoration: BoxDecoration(
-                              color: const Color(0xFF080B16),
+                              color: const Color(0xFF161311),
                               borderRadius: BorderRadius.circular(12),
                               border: Border.all(color: AppTheme.cardBorder),
                             ),
@@ -822,7 +812,7 @@ class _AuthScreenState extends State<AuthScreen> {
                           const SizedBox(height: 6),
                           Container(
                             decoration: BoxDecoration(
-                              color: const Color(0xFF080B16),
+                              color: const Color(0xFF161311),
                               borderRadius: BorderRadius.circular(12),
                               border: Border.all(color: AppTheme.cardBorder),
                             ),
@@ -873,7 +863,7 @@ class _AuthScreenState extends State<AuthScreen> {
                               duration: const Duration(milliseconds: 200),
                               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                               decoration: BoxDecoration(
-                                color: _tncAccepted ? const Color(0x1410B981) : const Color(0x0F06B6D4),
+                                color: _tncAccepted ? const Color(0x1410B981) : const Color(0x14F97316),
                                 borderRadius: BorderRadius.circular(14),
                                 border: Border.all(
                                   color: _tncAccepted ? const Color(0x5910B981) : AppTheme.borderCyan,
@@ -896,7 +886,7 @@ class _AuthScreenState extends State<AuthScreen> {
                                     ),
                                     alignment: Alignment.center,
                                     child: _tncAccepted
-                                        ? const Icon(Icons.check, size: 14, color: Color(0xFF080B16))
+                                        ? const Icon(Icons.check, size: 14, color: Color(0xFF161311))
                                         : null,
                                   ),
                                   const SizedBox(width: 10),
@@ -965,7 +955,7 @@ class _AuthScreenState extends State<AuthScreen> {
                               borderRadius: BorderRadius.circular(14),
                               boxShadow: const [
                                 BoxShadow(
-                                  color: Color(0x4D06B6D4),
+                                  color: Color(0x4DF97316),
                                   blurRadius: 16,
                                   offset: Offset(0, 4),
                                 ),
@@ -1046,6 +1036,8 @@ class _AuthScreenState extends State<AuthScreen> {
             ),
           ],
         ),
+      ),
+        ],
       ),
     );
   }

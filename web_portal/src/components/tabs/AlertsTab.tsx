@@ -135,9 +135,9 @@ export default function AlertsTab({
               key={chip.id}
               onClick={() => setAlertFilter(chip.id)}
               style={{
-                background: isActive ? "rgba(6,182,212,0.14)" : C.bgCard,
+                background: isActive ? "rgba(249,115,22,0.14)" : C.bgCard,
                 color: isActive ? C.cyan : C.gray1,
-                border: `1.5px solid ${isActive ? "rgba(6,182,212,0.4)" : C.border}`,
+                border: `1.5px solid ${isActive ? "rgba(249,115,22,0.4)" : C.border}`,
                 borderRadius: 12,
                 padding: "8px 14px",
                 fontSize: 11.5,
@@ -147,7 +147,7 @@ export default function AlertsTab({
                 display: "flex",
                 alignItems: "center",
                 gap: 6,
-                boxShadow: isActive ? "0 4px 12px rgba(6,182,212,0.15)" : "none",
+                boxShadow: isActive ? "0 4px 12px rgba(249,115,22,0.15)" : "none",
                 transition: "all 0.2s cubic-bezier(0.16,1,0.3,1)",
                 flexShrink: 0,
               }}
@@ -194,7 +194,7 @@ export default function AlertsTab({
         }}>
           <div style={{
             width: 52, height: 52, borderRadius: 16,
-            background: "rgba(6,182,212,0.1)", border: `1px solid ${C.borderCyan}`,
+            background: "rgba(249,115,22,0.1)", border: `1px solid ${C.borderCyan}`,
             display: "flex", alignItems: "center", justifyContent: "center", fontSize: 24
           }}>
             ⚡
@@ -230,9 +230,9 @@ export default function AlertsTab({
           return (
             <div key={a.id} style={{
               background: isCapExit
-                ? "linear-gradient(180deg, rgba(239,68,68,0.08), rgba(13,17,30,0.95))"
+                ? "linear-gradient(180deg, rgba(239,68,68,0.08), rgba(24,21,19,0.78))"
                 : isMisShort
-                  ? "linear-gradient(180deg, rgba(245,158,11,0.08), rgba(13,17,30,0.95))"
+                  ? "linear-gradient(180deg, rgba(245,158,11,0.08), rgba(24,21,19,0.78))"
                   : C.bgCard,
               border: `1px solid ${isCapExit ? "rgba(239,68,68,0.45)" : isMisShort ? "rgba(245,158,11,0.4)" : C.border}`,
               borderLeft: `4px solid ${borderLeftColor}`,
@@ -265,8 +265,8 @@ export default function AlertsTab({
                 <span style={{
                   fontSize: 9.5, fontWeight: 800,
                   color: (a.exchange === "BSE" || a.symbol?.endsWith(".BO")) ? C.amber : C.cyan,
-                  background: (a.exchange === "BSE" || a.symbol?.endsWith(".BO")) ? "rgba(245,158,11,0.12)" : "rgba(6,182,212,0.12)",
-                  border: `1px solid ${(a.exchange === "BSE" || a.symbol?.endsWith(".BO")) ? "rgba(245,158,11,0.3)" : "rgba(6,182,212,0.3)"}`,
+                  background: (a.exchange === "BSE" || a.symbol?.endsWith(".BO")) ? "rgba(245,158,11,0.12)" : "rgba(249,115,22,0.12)",
+                  border: `1px solid ${(a.exchange === "BSE" || a.symbol?.endsWith(".BO")) ? "rgba(245,158,11,0.3)" : "rgba(249,115,22,0.3)"}`,
                   borderRadius: 4, padding: "1px 5px", marginRight: 8, verticalAlign: "middle"
                 }}>
                   {a.exchange || (a.symbol?.endsWith(".BO") ? "BSE" : "NSE")}
@@ -345,7 +345,7 @@ export default function AlertsTab({
             {/* Target & Stop-Loss Action Box */}
             <div style={{
               display: "flex", alignItems: "center", justifyContent: "space-between",
-              background: "rgba(6,182,212,0.06)", border: `1px solid rgba(6,182,212,0.2)`,
+              background: "rgba(249,115,22,0.06)", border: `1px solid rgba(249,115,22,0.2)`,
               borderRadius: 12, padding: "8px 12px", marginBottom: 10,
             }}>
               <div style={{ fontSize: 11, fontWeight: 700, color: C.gray1 }}>
@@ -358,7 +358,7 @@ export default function AlertsTab({
 
             {/* Institutional Metrics Grid & Wyckoff VSA Insight */}
             <div style={{
-              background: "#080B16", borderRadius: 12, padding: "10px 12px",
+              background: "rgba(255,255,255,0.045)", borderRadius: 12, padding: "10px 12px",
               border: `1px solid ${C.border}`, display: "flex", flexDirection: "column", gap: 8
             }}>
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr 1fr", gap: 6 }}>
@@ -380,7 +380,7 @@ export default function AlertsTab({
 
               {a.vsaNote && (
                 <div style={{
-                  background: "rgba(6,182,212,0.06)", border: `1px solid rgba(6,182,212,0.2)`,
+                  background: "rgba(249,115,22,0.06)", border: `1px solid rgba(249,115,22,0.2)`,
                   borderRadius: 6, padding: "4px 8px", fontSize: 10.5, color: C.cyan,
                   fontWeight: 700, display: "flex", alignItems: "center", justifyContent: "space-between"
                 }}>
@@ -396,8 +396,8 @@ export default function AlertsTab({
                 <button
                   onClick={() => setExpandedRadarId(expandedRadarId === a.id ? null : a.id)}
                   style={{
-                    background: expandedRadarId === a.id ? "rgba(6,182,212,0.15)" : "rgba(255,255,255,0.03)",
-                    border: `1px solid ${expandedRadarId === a.id ? "rgba(6,182,212,0.4)" : C.border}`,
+                    background: expandedRadarId === a.id ? "rgba(249,115,22,0.15)" : "rgba(255,255,255,0.03)",
+                    border: `1px solid ${expandedRadarId === a.id ? "rgba(249,115,22,0.4)" : C.border}`,
                     borderRadius: 10,
                     padding: "6px 12px",
                     color: expandedRadarId === a.id ? C.cyan : C.gray1,
@@ -420,7 +420,7 @@ export default function AlertsTab({
 
                 {expandedRadarId === a.id && (
                   <div style={{
-                    background: "#080B16",
+                    background: "rgba(255,255,255,0.045)",
                     border: `1px solid ${C.border}`,
                     borderRadius: 14,
                     padding: 12,
@@ -438,8 +438,8 @@ export default function AlertsTab({
               <button
                 onClick={() => setChartingSymbol(a.symbol)}
                 style={{
-                  background: "rgba(6,182,212,0.1)",
-                  border: `1px solid rgba(6,182,212,0.3)`,
+                  background: "rgba(249,115,22,0.1)",
+                  border: `1px solid rgba(249,115,22,0.3)`,
                   borderRadius: 10,
                   padding: "8px 10px",
                   color: C.cyan,
