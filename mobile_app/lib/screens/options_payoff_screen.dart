@@ -152,8 +152,8 @@ class _OptionsPayoffScreenState extends State<OptionsPayoffScreen> {
     String activeBroker = 'icici';
     if (!usePaper) {
       try {
-        final credStatus = await ApiService().checkCredentials(user.id);
-        final b = (credStatus['broker_id'] ?? credStatus['broker'] ?? '').toString().toLowerCase();
+        final credStatus = await ApiService().fetchUserCredentials(user.id);
+        final b = (credStatus?['broker_id'] ?? credStatus?['broker'] ?? '').toString().toLowerCase();
         if (b.isNotEmpty) activeBroker = b;
       } catch (_) {}
     }
