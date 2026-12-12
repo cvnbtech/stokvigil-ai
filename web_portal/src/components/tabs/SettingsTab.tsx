@@ -139,7 +139,7 @@ export default function SettingsTab({
           </div>
           <div style={{ textAlign: "center", borderLeft: `1px solid ${C.border}`, borderRight: `1px solid ${C.border}` }}>
             <div style={{ fontSize: 9, color: C.gray2, textTransform: "uppercase", fontWeight: 700 }}>Order Execution</div>
-            <div style={{ fontSize: 12, fontWeight: 900, color: C.cyan, marginTop: 2 }}>ICICI Breeze</div>
+            <div style={{ fontSize: 12, fontWeight: 900, color: C.cyan, marginTop: 2 }}>Multi-Broker</div>
           </div>
           <div style={{ textAlign: "center" }}>
             <div style={{ fontSize: 9, color: C.gray2, textTransform: "uppercase", fontWeight: 700 }}>Risk Shield</div>

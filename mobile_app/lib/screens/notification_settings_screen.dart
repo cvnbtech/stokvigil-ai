@@ -740,7 +740,7 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: const [
                                 Text(
-                                  "ICICI Breeze Session Key",
+                                  "Broker Session Key",
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 13.5),
                                 ),

@@ -353,7 +353,7 @@ class _WatchlistScreenState extends State<WatchlistScreen> {
                 ),
                 const SizedBox(height: 2),
                 const Text(
-                  "Real-time market feed • Auto-synced with ICICI Demat",
+                  "Real-time market feed • Auto-synced with Connected Demat",
                   style: TextStyle(color: AppTheme.textSecondary, fontSize: 11, fontWeight: FontWeight.w500),
                 ),
               ],

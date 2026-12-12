@@ -15,7 +15,6 @@ from app.schemas.cron import TelegramWebhookPayload
 from app.agent_runner import (
     evaluate_user_portfolio_and_watchlists,
     sync_market_cache_for_all_active_symbols,
-    reset_ai_scan_counter,
     update_demat_portfolio_cache,
     get_and_clear_macro_alerts,
 )
@@ -56,8 +55,7 @@ async def _execute_market_scan_body(db: Client) -> Dict[str, Any]:
         _DAILY_SCAN_CYCLES_DATE = today_str
         _DAILY_SCAN_CYCLES_COUNT = 0
     _DAILY_SCAN_CYCLES_COUNT += 1
-    
-    reset_ai_scan_counter()
+
     all_generated_alerts = []
 
     try:
@@ -558,6 +556,11 @@ async def telegram_webhook(
     Telegram Bot Webhook endpoint handling `/start <USER_ID>` deep link pairing.
     Protected by X-Telegram-Bot-Api-Secret-Token header validation.
     """
+    logger.info(
+        "📩 /api/telegram/webhook hit (has_secret_header=%s, has_message=%s)",
+        bool(x_telegram_bot_api_secret_token),
+        bool(payload.message),
+    )
     expected = (getattr(settings, "TELEGRAM_WEBHOOK_SECRET", "") or "").strip().strip('"').strip("'")
     if expected:
         incoming = (x_telegram_bot_api_secret_token or "").strip().strip('"').strip("'")
@@ -571,9 +574,10 @@ async def telegram_webhook(
     msg = payload.message or {}
     if not msg:
         return {"status": "ignored"}
-        
-    chat_id = str(msg.get("chat", {}).get("id", "")).strip()
-    text = msg.get("text", "").strip()
+
+    chat_obj = msg.get("chat") if isinstance(msg.get("chat"), dict) else {}
+    chat_id = str(chat_obj.get("id") or "").strip()
+    text = str(msg.get("text") or "").strip()
     logger.info(f"📩 Incoming Telegram Webhook from Chat ID: {mask_id(chat_id)}")
 
     if not chat_id:
@@ -633,10 +637,11 @@ async def telegram_webhook(
                 f"Your Telegram Chat ID (<code>{chat_id}</code>) has been connected to your StokVigil AI account.\n\n"
                 "You will now receive real-time institutional alerts, 200 EMA breakout signals, and Demat notifications directly here."
             )
-            await send_telegram_notification(chat_id, welcome_msg)
+            sent_ok = await send_telegram_notification(chat_id, welcome_msg)
+            logger.info("📤 Telegram welcome reply sent=%s to Chat ID %s", sent_ok, mask_id(chat_id))
             return {"status": "linked", "user_param": mask_id(user_param), "chat_id": mask_id(chat_id)}
         except Exception as e:
-            logger.error(f"Error linking telegram user in Supabase: {e}")
+            logger.error(f"Error linking telegram user in Supabase: {e}", exc_info=True)
             await send_telegram_notification(chat_id, "⚠️ Connection error. Please save your Chat ID in the app settings.")
             return {"status": "error", "detail": "Connection error"}
     else:
@@ -648,5 +653,6 @@ async def telegram_webhook(
             f"2. Paste <code>{chat_id}</code> into the <b>Telegram Chat ID</b> field and tap Save.\n"
             "3. Or tap 'Connect @StokVigilAi_bot' directly from the app."
         )
-        await send_telegram_notification(chat_id, help_msg)
+        sent_ok = await send_telegram_notification(chat_id, help_msg)
+        logger.info("📤 Telegram help reply sent=%s to Chat ID %s", sent_ok, mask_id(chat_id))
         return {"status": "help_sent", "chat_id": mask_id(chat_id)}

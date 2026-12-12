@@ -4,7 +4,7 @@
 **Domain:** Non-Advisory Institutional Quantitative Equity Surveillance & Demat Risk Engine  
 **Regulatory Compliance:** SEBI Research Analyst (RA) 2014 & Investment Adviser (IA) 2013 Non-Advisory Mandates  
 **Target Markets:** National Stock Exchange of India (NSE) & Bombay Stock Exchange (BSE)  
-**Supported Brokers:** ICICI Direct Breeze Connect (`icici`), Dhan HQ Open API v2 (`dhan`), Angel One SmartAPI (`angelone`) *(full parity across backend adapters, daily EQ/NFO Scrip Master resolution, Next.js Web Portal & Flutter Mobile)*  
+**Supported Brokers:** ICICI Direct Breeze Connect (`icici`), Dhan HQ Open API v2 (`dhan`), Angel One SmartAPI (`angelone`), Zerodha Kite Connect v3 (`zerodha`) *(full parity across backend adapters, daily EQ/NFO Scrip Master resolution, Next.js Web Portal & Flutter Mobile)*  
 **Specification Version:** 2026.12 (Verified Against Codebase)  
 
 ---
@@ -15,8 +15,8 @@ StokVigil AI is a multi-tenant quantitative equity surveillance, institutional O
 
 ### Core Architectural & Business Philosophy
 1. **Non-Advisory Quantitative Intelligence:** StokVigil AI never issues speculative "stock tips", guaranteed price targets, or subjective buy/sell recommendations. Every signal is derived deterministically from Camarilla pivot geometry, VWAP statistical dispersion, Wyckoff Volume Spread Analysis (VSA), NSE delivery bhavcopies, and derivatives Open Interest (OI) dynamics. All targets and protective stops are designated as **Mathematical Volatility Benchmarks (`1.5x / 2.5x ATR`)**.
-2. **Immutable Mathematical Sovereignty:** Large Language Models (`gemini-3.5-flash-lite` -> `gemini-2.0-flash` -> `gemini-1.5-flash` via `google-genai`) are strictly prohibited from calculating, modifying, or inventing numerical price levels, stop-losses, position sizes, or confluence scores. Python computes 100% of numerical state first; Gemini acts purely as a qualitative contextual synthesizer for active Tier-1 catalysts (`_MAX_AI_CALLS_PER_SCAN = 15`).
-3. **Pure Master App Publisher Model & Multi-Broker Parity:** Retail users never register developer portals or manage API secrets. Master developer keys (such as `ICICI_MASTER_APP_KEY` and `ICICI_MASTER_SECRET_KEY`) reside exclusively in backend environment variables; users authenticate across `icici`, `dhan`, and `angelone` from both Web & Mobile via daily broker OAuth / session tokens encrypted in Fernet AES-256.
+2. **Immutable Mathematical Sovereignty:** Large Language Models (`gemini-3.5-flash-lite` -> `gemini-2.0-flash` -> `gemini-1.5-flash` via `google-genai`) are strictly prohibited from calculating, modifying, or inventing numerical price levels, stop-losses, position sizes, or confluence scores. Python computes 100% of numerical state first; Gemini acts purely as a qualitative contextual synthesizer for active Tier-1 catalysts (`check_has_active_catalyst()`).
+3. **Pure Master App Publisher Model & Multi-Broker Parity:** Retail users never register developer portals or manage API secrets. Master developer keys (such as `ICICI_MASTER_APP_KEY` and `ICICI_MASTER_SECRET_KEY`) reside exclusively in backend environment variables; users authenticate across `icici`, `dhan`, `angelone`, and `zerodha` from both Web & Mobile via daily broker OAuth / session tokens encrypted in Fernet AES-256.
 4. **Zero-Cost RAM-Speed Infrastructure & Cross-Pod PG Bus:** By pairing in-process Python RAM (`market_cache.py`, `OmsTriggerIndex` `<0.05ms` matching, `_QUOTE_CACHE` 2,000 FIFO) with a PostgreSQL `UNLOGGED` table (`public.market_memory_cache`), `asyncpg LISTEN/NOTIFY` (`PostgresTickBus` on `stokvigil_ticks`), `GZipMiddleware(minimum_size=1024)`, single-RTT `GET /api/v1/bootstrap`, and HTTP/2 `httpx.Client` pooling (`http_pool.py`), StokVigil delivers sub-5ms streaming and instant startup with `$0.00` Redis spend.
 5. **Asymmetric Capital Defense, OCO Brackets & Paper Sandbox:** Portfolio positions follow the 5-state lifecycle (`CAPITAL_PRESERVATION_EXIT`, `DEFENSIVE_TRIM_ALERT`, `TRAILING_SL_ALERT`, `ACCUMULATE_WATCH`, `HOLD_STEADY`) alongside an institutional **OMS** (`trade_orders`), **OCO Target+SL Brackets**, **Multi-Leg Baskets**, **Max Daily Loss Breaker**, and a **₹2,00,000 Virtual Paper Trading Sandbox** (`paper_positions`).
 6. **Real-Time Native Streaming (<5ms Dispatch):** Live ticks flow from `TickerStreamManager` (Breeze WS, Dhan HQ v2 binary WS, Angel SmartWS v2) through `OmsTriggerIndex` (offloading trailing ratchets/triggers to `_OMS_ASYNC_EXECUTOR` without blocking WS reader threads) and `TickBroadcaster` (`loop.call_soon_threadsafe(...)`) + `PostgresTickBus` to `WS /ws/quotes` (primary) and `GET /api/stocks/stream` (SSE fallback), with `150ms` frame coalescing on Next.js and Flutter.
@@ -74,21 +74,21 @@ flowchart TD
 
     subgraph TIER4 ["Tier 4: Quantitative Confluence, Options & Sovereign AI"]
         MATH_CORE["Vectorized Quantitative Engine (50-Stock Chunks)<br/>Camarilla H1-H5/L1-L5 | VWAP ±1σ/±2σ | TTM Squeeze<br/>Location Candlesticks | RVOL | 4-Quadrant OI | BSM Options"]:::quant
-        VETO_GATE["11 Hard Institutional Vetoes & Safe AST Rule Engine<br/>200 EMA | Breadth ADR | Lunch 3.0x | Sector Drag | Earnings<br/>Crude | Short Buildup | MACD | MFI | Illiquidity | Rules"]:::quant
+        VETO_GATE["12 Hard Institutional Vetoes (15 Rules) & Safe AST Rule Engine<br/>200 EMA | Breadth ADR | Lunch 3.0x | Sector Drag | Earnings<br/>Crude | Short Buildup | MACD | MFI | Illiquidity | Rules"]:::quant
         DEMAT_GUARDIAN["5-State Demat Guardian & 1D 95% Overnight VaR<br/>CAPITAL_PRESERVATION | DEFENSIVE_TRIM | TRAILING_SL<br/>ACCUMULATE_WATCH | HOLD_STEADY"]:::quant
-        GEMINI_AI["Gemini 3.5 Flash Lite (google-genai SDK)<br/>Mathematical Sovereignty (Zero Price Math)<br/>&lt;untrusted_external_news&gt; Isolation | 15 Calls/Scan Cap"]:::quant
+        GEMINI_AI["Gemini 3.5 Flash Lite (google-genai SDK)<br/>Mathematical Sovereignty (Zero Price Math)<br/>&lt;untrusted_external_news&gt; Isolation | Catalyst-Gated"]:::quant
     end
 
     subgraph TIER5 ["Tier 5: Ultra-Low Latency State & Persistence"]
         RAM_CACHE["Tier-1 Process RAM & O(1) OMS Index<br/>(MarketCacheManager | OmsTriggerIndex <0.05ms | 2,000 FIFO)"]:::state
         UNLOGGED_DB["Tier-2 UNLOGGED Table & Cross-Pod PG Bus<br/>(market_memory_cache + PostgresTickBus LISTEN/NOTIFY)"]:::state
         PGBOUNCER["PgBouncer Pool (Port 6543, Transaction Mode)<br/>statement_cache_size=0 | Advisory Lock 987654321"]:::state
-        SUPABASE_PG["Supabase PostgreSQL 15+ Core Store (15 Migrations)<br/>InitPlan (SELECT auth.uid()) RLS<br/>profiles | user_credentials | watchlists | stok_alerts | trade_orders | paper_positions | user_strategy_rules"]:::state
+        SUPABASE_PG["Supabase PostgreSQL 15+ Core Store (Consolidated Schema)<br/>InitPlan (SELECT auth.uid()) RLS<br/>profiles | user_credentials | watchlists | stok_alerts | trade_orders | paper_positions | user_strategy_rules | user_devices | cron_locks"]:::state
     end
 
     subgraph TIER6 ["Tier 6: Multi-Broker OMS Execution & Dispatch"]
         SEBI_ENGINE["SEBI OMS, OCO Brackets, Baskets & ₹2L Paper Sandbox<br/>SL-M Banned (SL-L Enforced) | Max Daily Loss Breaker<br/>Tick Snap (₹0.05/₹0.01) | Circuit & 0.40% Spread Collar"]:::exec
-        BROKER_APIS["BrokerRegistry & HTTP/2 Pool + MarketDataRouter<br/>ICICI Breeze | Dhan HQ v2 (+Scrip CSV) | Angel SmartAPI (+Scrip)<br/>TrueData Failover & Signed Webhook Postbacks"]:::exec
+        BROKER_APIS["BrokerRegistry & HTTP/2 Pool + MarketDataRouter<br/>ICICI Breeze | Dhan HQ v2 (+Scrip CSV) | Angel SmartAPI (+Scrip) | Zerodha Kite (+Instruments)<br/>TrueData Failover & Signed Webhook Postbacks"]:::exec
         DISPATCH_ENGINE["Async Notification & Broadcaster Layer<br/>TickBroadcaster (call_soon_threadsafe) + WS /ws/quotes (150ms Batch)<br/>Telegram HTTP/2 (25 msg/s) | FCM Push"]:::exec
         EXCHANGES["Indian Capital Market Infrastructure<br/>NSE, BSE & NFO Matching Engines | NSDL & CDSL"]:::exec
     end
@@ -107,7 +107,7 @@ flowchart TD
 
     MATH_CORE --> VETO_GATE
     VETO_GATE --> DEMAT_GUARDIAN
-    DEMAT_GUARDIAN -- "Active Catalysts (<=15/scan)" --> GEMINI_AI
+    DEMAT_GUARDIAN -- "Active Catalysts" --> GEMINI_AI
     DEMAT_GUARDIAN --> DISPATCH_ENGINE
     GEMINI_AI -- "Qualitative Narrative" --> DISPATCH_ENGINE
 
@@ -127,16 +127,16 @@ flowchart TD
 | **Tier 1: Presentation** | **Next.js 16.3 App Router** (`React 19`, `Tailwind CSS 3.4`, `lightweight-charts 5.2`, `DepthLadder`)<br/>**Flutter Mobile** (`Dart >=3.2`, `NativeCandlestickChart CustomPainter`, `local_auth`, persistent `http.Client`) | HTTPS (443), WSS (443), SSE (`text/event-stream`) | Desktop 3-Pane terminal (`B`/`S`/`C`/`Esc` hotkeys), native 60 FPS mobile charts, `OptionsPayoffView`/`Screen`, `OrdersLedger`, `BacktestView`/`Screen` (+ AST Rule Builder & Saved Rules drawer), `150ms` WS coalescing, Dual View Mode, and 6-section SEBI T&C gate. |
 | **Tier 2: Ingress & Security** | **FastAPI Middleware** (`GZipMiddleware` 1KB+), `SafeJSONResponse`, **Fernet AES-256 Vault**, Supabase JWT Auth, `SlidingWindowRateLimiter` | HTTPS (443) | Strict IDOR guard (`verify_user_access`), single-RTT `GET /api/v1/bootstrap`, `120 req/60s` sliding-window throttling (10,000 buckets, 60s JWT cache), HSTS/`X-Frame-Options: DENY`/`nosniff`, HMAC postbacks, and fail-closed `ENCRYPTION_KEY`. |
 | **Tier 3: App Server & Daemons** | **FastAPI ASGI / Uvicorn**, HTTP/2 `http_pool.py`, `MarketDataRouter`, `MarketTickWorker` (`worker.py`), `TickerStreamManager` | HTTP/1.1 & HTTP/2, WS, SSE | `OmsTriggerIndex` (`_OMS_ASYNC_EXECUTOR`), `TickBroadcaster` (`loop.call_soon_threadsafe`), 5-min scan (`Semaphore(10)`/`Semaphore(20)`), `2.0s` RAM-to-DB flush, `60s` order reconciler, and `12h` Dhan/Angel Scrip Master sync. |
-| **Tier 4: Quant Math & AI** | **Vectorized NumPy & Pandas** (50-stock chunks), `options_analytics.py` (BSM), `rule_engine.py` (AST), **Google Gemini** (`gemini-3.5-flash-lite`) | In-Memory, HTTPS | Camarilla `H1–H5`/`L1–L5`, Location-Anchored Candlesticks, 4-Quadrant F&O OI, Live Option Chain + BSM Greeks, 11 Institutional Vetoes, Safe AST custom rules, 1D 95% Overnight VaR, and strict Mathematical Sovereignty (`_MAX_AI_CALLS_PER_SCAN = 15`). |
-| **Tier 5: State & Persistence** | **RAM Caches & `OmsTriggerIndex`** + **Supabase `UNLOGGED` Table** (`market_memory_cache`) + **`PostgresTickBus`** (`asyncpg LISTEN/NOTIFY`), **PgBouncer + PostgreSQL 15+** | PostgreSQL Wire (Port 6543), REST | `<0.05ms` RAM trigger index, WAL-bypassed `UNLOGGED` cross-pod state + `stokvigil_ticks` `LISTEN/NOTIFY` bus, `statement_cache_size=0`, advisory lock `987654321`, 15 SQL migrations, and `(SELECT auth.uid())` InitPlan RLS. |
-| **Tier 6: Execution & Dispatch** | **OMS Engine** (`orders.py`, `oms_trailing_engine.py`, `paper_trading.py`), **BrokerRegistry** (`icici`, `dhan`, `angelone`), **Telegram HTTP/2 & FCM** | HTTP/2, REST, WS | Mandatory SEBI `SL-L` enforcement (`SL-M` banned), OCO brackets, multi-leg baskets, `₹2L` Paper Sandbox, Max Daily Loss breaker, tick snapping (`₹0.05`/`₹0.01`), circuit & `0.40%` spread checks, CNC/MIS routing, idempotency, `25 msg/s` Telegram & 45m cooldown. |
+| **Tier 4: Quant Math & AI** | **Vectorized NumPy & Pandas** (50-stock chunks), `options_analytics.py` (BSM), `rule_engine.py` (AST), **Google Gemini** (`gemini-3.5-flash-lite`) | In-Memory, HTTPS | Camarilla `H1–H5`/`L1–L5`, Location-Anchored Candlesticks, 4-Quadrant F&O OI, Live Option Chain + BSM Greeks, 12 Institutional Vetoes (15 Rules), Safe AST custom rules, 1D 95% Overnight VaR, and strict Mathematical Sovereignty (catalyst-gated). |
+| **Tier 5: State & Persistence** | **RAM Caches & `OmsTriggerIndex`** + **Supabase `UNLOGGED` Table** (`market_memory_cache`) + **`PostgresTickBus`** (`asyncpg LISTEN/NOTIFY`), **PgBouncer + PostgreSQL 15+** | PostgreSQL Wire (Port 6543), REST | `<0.05ms` RAM trigger index, WAL-bypassed `UNLOGGED` cross-pod state + `stokvigil_ticks` `LISTEN/NOTIFY` bus, `statement_cache_size=0`, advisory lock `987654321`, consolidated SQL schema (`0001_stokvigil_complete_schema.sql`), and `(SELECT auth.uid())` InitPlan RLS. |
+| **Tier 6: Execution & Dispatch** | **OMS Engine** (`orders.py`, `oms_trailing_engine.py`, `paper_trading.py`), **BrokerRegistry** (`icici`, `dhan`, `angelone`, `zerodha`), **Telegram HTTP/2 & FCM** | HTTP/2, REST, WS | Mandatory SEBI `SL-L` enforcement (`SL-M` banned), OCO brackets, multi-leg baskets, `₹2L` Paper Sandbox, Max Daily Loss breaker, tick snapping (`₹0.05`/`₹0.01`), circuit & `0.40%` spread checks, CNC/MIS routing, idempotency, `25 msg/s` Telegram & 45m cooldown. |
 
 ### 2.5 Operational Dataflow Loops
 
 1. **Real-Time Tick Streaming, PG Bus & O(1) OMS Ratcheting:**  
    `Breeze / Dhan v2 / Angel SmartWS v2` ➔ `TickerStreamManager.on_tick_received()` ➔ `OmsTriggerIndex` (`<0.05ms` RAM check ➔ async `_OMS_ASYNC_EXECUTOR` trailing ratchet / paper fill) + `market_cache.update_live_tick()` + `TickBroadcaster.broadcast_tick()` (`loop.call_soon_threadsafe`) + `PostgresTickBus` (`asyncpg NOTIFY stokvigil_ticks`) ➔ `WS /ws/quotes` & `GET /api/stocks/stream` ➔ `150ms` coalesced Web & Flutter UI updates.
 2. **5-Minute Multi-Tenant Surveillance & Rule Webhook Pipeline:**  
-   `GitHub Actions` / `POST /api/v1/webhooks/tradingview/{rule_id}` ➔ Step 1: Deduplicated watchlist + NIFTY 50 union precompute in RAM/UNLOGGED cache ➔ Step 2: Per-user Demat, watchlist & active `user_strategy_rules` evaluation + 11 Hard Vetoes + Overnight VaR ➔ Gemini qualitative narrative (catalysts only, max 15/scan) ➔ `stok_alerts` + FCM + Telegram (45m anti-fatigue) or Paper/Live rule order routing.
+   `GitHub Actions` / `POST /api/v1/webhooks/tradingview/{rule_id}` ➔ Step 1: Deduplicated watchlist + NIFTY 50 union precompute in RAM/UNLOGGED cache ➔ Step 2: Per-user Demat, watchlist & active `user_strategy_rules` evaluation + 12 Hard Vetoes (15 Rules) + Overnight VaR ➔ Gemini qualitative narrative (active catalysts only) ➔ `stok_alerts` + FCM + Telegram (45m anti-fatigue) or Paper/Live rule order routing.
 3. **Institutional OMS Execution (Single SL-L, OCO Brackets, Baskets & Paper Sandbox):**  
    `Client TradeOrderModal` (Desktop hotkeys / Mobile biometric `local_auth`) ➔ `POST /api/v1/orders/place` or `/basket` (`Bearer JWT` + `X-Idempotency-Key`) ➔ `SL-M` ban, `max_daily_loss_inr` circuit breaker, Circuit Freeze & `0.40%` Spread Collar ➔ Dynamic Tick Snap (`₹0.05` / `₹0.01`) ➔ Virtual Paper Sandbox (`paper_positions` + `paper_cash_balance`) OR Live `BrokerAdapter` (auto-resolved Dhan/Angel EQ & NFO Scrip Master) ➔ `trade_orders` (+ OCO partner linkage), `OmsTriggerIndex` upsert, signed broker postback (`/api/brokers/{broker_id}/postback`), and `60s` reconciler.
 
@@ -147,7 +147,7 @@ flowchart TD
 ### 3.1 Cryptographic Storage (`backend/app/vault.py`)
 * **Cipher:** AES-256-CBC + HMAC-SHA256 via `cryptography.fernet.Fernet`, configured by `ENCRYPTION_KEY`.
 * **Key Derivation:** If `ENCRYPTION_KEY` is not already a 44-character base64 Fernet key ending in `=`, `CryptoVault` derives a 32-byte key via `PBKDF2HMAC(algorithm=hashes.SHA256(), length=32, salt=b'stokvigil_vault_salt_2026', iterations=100_000)`.
-* **Production Fail-Closed Rule:** In `ENVIRONMENT == "production"`, a missing or dummy key raises `ValueError` at startup, and plaintext fallback is disabled.
+* **Production Fail-Closed Rule:** In `ENVIRONMENT` in `("production", "prod")`, a missing, weak, or non-Fernet `ENCRYPTION_KEY` raises `RuntimeError` at startup, and plaintext/PBKDF2 fallback is disabled.
 * **Zero-Plaintext Logging (`backend/app/auth.py`):** `SensitiveDataFilter` + `mask_id()` + `mask_telegram_token()` scrub tokens, keys, and UUIDs from application logs.
 
 ### 3.2 Row Level Security (RLS) & Credential Hardening
@@ -159,7 +159,7 @@ flowchart TD
   GRANT ALL ON TABLE public.user_credentials TO service_role;
   ```
   Client apps query connection status solely through backend `GET /api/user/credentials` (which reads `user_credentials` via the `service_role` client without ever returning decrypted secrets).
-* **PgBouncer Connection Pool (`backend/app/db_pool.py`):** Uses `asyncpg` on port `6543` (`min_size=2`, `max_size=10`, `command_timeout=10.0`, `statement_cache_size=0`, `max_inactive_connection_lifetime=180.0`) with automatic Supabase REST fallback if `DATABASE_URL` is unconfigured.
+* **PgBouncer Connection Pool (`backend/app/db_pool.py`):** Uses `asyncpg` on port `6543` (`min_size=1`, `max_size=10`, `command_timeout=10.0`, `statement_cache_size=0`, `max_inactive_connection_lifetime=180.0`) with automatic Supabase REST fallback if `DATABASE_URL` is unconfigured.
 
 ### 3.3 Authoritative Table & Enum Specifications (Net Migration State)
 
@@ -287,8 +287,8 @@ flowchart TD
 | `is_paper` / `is_active` / `last_triggered_at` | `BOOLEAN` / `TIMESTAMPTZ` | `is_paper DEFAULT TRUE`, `is_active DEFAULT TRUE` | Paper vs live mode, active toggle & cooldown tracking |
 
 #### `public.user_devices` & `public.cron_locks` (`20261210`)
-* **`public.user_devices`**: Multi-device FCM registration (`user_id`, `fcm_token`, `platform`, `UNIQUE (user_id, fcm_token)`).
-* **`public.cron_locks` (`service_role` only)**: Lease-based distributed lock table (`lock_key`, `locked_until`, `holder`) safe over PgBouncer Transaction Pooling (`:6543`).
+* **`public.user_devices`**: Multi-device FCM registration (`id`, `user_id`, `device_token`, `platform`, `created_at`, `updated_at`).
+* **`public.cron_locks` (`service_role` only)**: Lease-based distributed lock table (`lock_id`, `owner_id`, `expires_at`) safe over PgBouncer Transaction Pooling (`:6543`).
 
 ---
 
@@ -327,7 +327,7 @@ flowchart TD
 
 ## 5. Quantitative Technical Engine (Verified Formulas)
 
-All indicator math in `backend/app/technical_engine.py` (1,672 lines) runs vectorized over NumPy/Pandas in **50-stock chunks** (`max_workers=4` download, `max_workers=8` compute), with `_HISTORY_FRAME_CACHE` (max 500 entries, 8h daily / 4m intraday TTL).
+All indicator math in `backend/app/technical_engine.py` (1,677 lines) runs vectorized over NumPy/Pandas in **50-stock chunks** (`max_workers=4` download, `max_workers=8` compute), with `_HISTORY_FRAME_CACHE` (max 500 entries, 8h daily / 4m intraday TTL).
 
 ### 5.1 Camarilla Pivot Equations (Prior Completed Bar)
 Calculated from prior completed daily bar (and `W-FRI` weekly bar for MTF clustering):
@@ -424,7 +424,7 @@ Outputs session-anchored `vwap`, `±1σ`, and `±2σ` bands (`vwap_lower_2s` cla
 
 ### 7.3 Client Feature Parity Notes
 * **Web Portal (`web_portal`):** `Next.js 16.3` / `React 19` Desktop 3-Pane terminal (`B`/`S`/`C`/`Esc` hotkeys, lazy-loaded tabs, `/api/runtime-config`, single-RTT `/api/v1/bootstrap`, `150ms` WS coalescing) featuring `LightweightCandleChart`, `DepthLadder`, `OptionsPayoffView`, `OrdersLedgerView`, `ConfluenceRadar`, `BacktestView` (Single + Walk-Forward + Safe AST Custom Rule Builder & Saved Rules drawer), `AuditLedgerView`, `ShareAlphaCardModal` (1080×1080 PNG), `IciciKeyModal` (ICICI/Dhan/Angel/Zerodha), `TradeOrderModal` (Live + Paper + OCO), and `localStorage` Dual View Mode (`[⚡ Prop Desk | 🔰 Beginner]`).
-* **Flutter Mobile (`mobile_app`):** Native `CustomPainter` charts (`NativeCandlestickChart`, zero WebView overhead), persistent `ApiService._httpClient`, `150ms` WS coalescing, biometric `local_auth` order confirmation, `StockDetailBottomSheet` (`DepthLadder` 5-level DOM), `OrdersLedgerSheet`, `OptionsPayoffScreen` (Live Option Chain + BSM Greeks + Basket Execution), `BacktestScreen` (Single + Walk-Forward + AST Rule Builder + Saved Rules drawer), `IciciCredentialsScreen` (ICICI/Dhan/Angel/Zerodha), `AuditLedgerScreen`, `FcmService`, and `Beginner`/`Prop Desk` toggle.
+* **Flutter Mobile (`mobile_app`):** Native `CustomPainter` charts (`NativeCandlestickChart`, zero WebView overhead), persistent `ApiService._httpClient`, `150ms` WS coalescing, biometric `local_auth` order confirmation, `StockDetailBottomSheet` (`DepthLadder` 5-level DOM), `OrdersLedgerSheet`, `OptionsPayoffScreen` (Live Option Chain + BSM Greeks + Basket Execution), `BacktestScreen` (Single + Walk-Forward + Single-Clause AST Rule Builder + Saved Rules drawer), `IciciCredentialsScreen` (ICICI/Dhan/Angel/Zerodha), `AuditLedgerScreen`, `FcmService`, and `Beginner`/`Prop Desk` toggle.
 
 ---
 
@@ -432,7 +432,7 @@ Outputs session-anchored `vwap`, `±1σ`, and `±2σ` bands (`vwap_lower_2s` cla
 
 ### 8.1 Gemini AI Sovereignty (`backend/app/engine/gemini_ai.py`)
 * Calls `google-genai` (`gemini-3.5-flash-lite` -> `gemini-2.0-flash` -> `gemini-1.5-flash`).
-* Invoked **only** when `check_has_active_catalyst()` passes and `_AI_SCAN_CALLS_COUNT < 15`.
+* Invoked **only** when `check_has_active_catalyst()` passes.
 * External news titles are sanitized and isolated inside `<untrusted_external_news>` XML blocks.
 
 ### 8.2 Option Chain BSM Analytics & Safe AST Rule Engine (`options_analytics.py`, `rule_engine.py`)
@@ -467,6 +467,7 @@ Outputs session-anchored `vwap`, `±1σ`, and `±2σ` bands (`vwap_lower_2s` cla
 
 | Method | Endpoint | Auth / Guard | Description |
 | :--- | :--- | :--- | :--- |
+| `GET` | `/healthz` | None | Zero-dependency container readiness probe (`{"status": "ok"}`). |
 | `GET` | `/` | None | Root service heartbeat & non-advisory operational status. |
 | `GET` | `/chart` | None | `307` redirect to `{WEB_PORTAL_URL}/chart?symbol=...&exchange=...`. |
 | `GET` | `/api/health/db` | None | Verifies PgBouncer (port 6543) pool or Supabase REST fallback status. |
@@ -475,7 +476,7 @@ Outputs session-anchored `vwap`, `±1σ`, and `±2σ` bands (`vwap_lower_2s` cla
 | `GET` | `/api/stocks/validate` | Rate Limited | Validates symbol against ISIN Security Master + Yahoo chart/fast_info. |
 | `GET` | `/api/stocks/quotes` | Rate Limited | Batch quotes with Camarilla levels, VWAP, `liquidity_info`, `overnight_risk` (2,000 FIFO cache). |
 | `GET` | `/api/stocks/{symbol}/depth` | Rate Limited | 5-level DOM bid/ask market depth ladder (live broker with simulated spread fallback). |
-| `GET` | `/api/stocks/stream` | None | FastAPI SSE live tick & snapshot stream (`event: snapshot`, `event: tick`, 15s keep-alive). |
+| `GET` | `/api/stocks/stream` | Rate Limited | FastAPI SSE live tick & snapshot stream (`event: snapshot`, `event: tick`, 15s keep-alive). |
 | `WS` | `/ws/quotes` | None | Primary low-latency WebSocket ticker stream (`{"action": "subscribe", "symbols": [...]}`). |
 | `GET` | `/api/stocks/{symbol}/analysis` | Rate Limited | Full 4-pillar technical, derivatives, flow, forensics, liquidity & overnight risk breakdown. |
 | `GET` | `/api/stocks/candles` | Rate Limited | OHLCV candles (`1m/5m/15m/1h/1d`) with VWAP bands, TTM Squeeze, Chandelier SL & Camarilla. |
@@ -490,7 +491,7 @@ Outputs session-anchored `vwap`, `±1σ`, and `±2σ` bands (`vwap_lower_2s` cla
 | `POST` | `/api/v1/paper/reset` | Bearer JWT + IDOR | Resets virtual paper cash balance (`₹2,00,000`) and clears open paper positions. |
 | `GET` | `/api/user/profile` | Bearer JWT + IDOR | Fetches user profile preferences and notification settings. |
 | `POST` | `/api/auth/register-device` | Bearer JWT + IDOR | Upserts FCM token, Telegram chat ID, sensitivity, execution mode, Demat sync & T&C. |
-| `GET` | `/api/brokers` | None | Lists active (`icici`, `dhan`, `angelone`) & upcoming broker adapters. |
+| `GET` | `/api/brokers` | None | Lists active (`icici`, `dhan`, `angelone`, `zerodha`) & upcoming (`upstox`) broker adapters. |
 | `GET` | `/api/broker/{broker_id}/login-url` | None | Generates broker OAuth/login URL (also aliased at `/api/brokers/{broker_id}/login-url`). |
 | `GET` | `/api/user/credentials` | Bearer JWT + IDOR | Checks today's IST broker session validity without returning secrets. |
 | `POST` | `/api/user/credentials` | Bearer JWT + IDOR | Encrypts & saves daily broker session token via Fernet vault. |

@@ -51,9 +51,6 @@ from app.engine.deterministic import (
     check_has_active_catalyst,
 )
 from app.engine.gemini_ai import (
-    reset_ai_scan_counter,
-    get_ai_scan_calls_count,
-    increment_ai_scan_calls_count,
     _clean_json_text,
     _parse_and_validate_ai_response,
     evaluate_stock_with_ai,
@@ -63,7 +60,6 @@ logger = logging.getLogger("stokvigil.agent_runner")
 
 # Target 1 Reached Dispatch Cache: key -> timestamp (Prevents spamming Target 1 hit alerts)
 _TARGET_1_DISPATCHED_TODAY: Dict[str, float] = {}
-_MAX_AI_CALLS_PER_SCAN: int = getattr(settings, "MAX_AI_CALLS_PER_SCAN", 15)
 
 # Systemic Risk / Macro Crash State Latch with VIX and Nifty Hysteresis
 _MACRO_CRASH_DISPATCHED_DATE: Optional[str] = None
@@ -927,8 +923,7 @@ async def evaluate_user_portfolio_and_watchlists(
                     logger.info(f"Skipping dispatch for {symbol}: {reason}")
                     return None
 
-                if settings.GEMINI_API_KEY and get_ai_scan_calls_count() < _MAX_AI_CALLS_PER_SCAN:
-                    increment_ai_scan_calls_count()
+                if settings.GEMINI_API_KEY:
                     try:
                         ai_news = cached_pack.get("news_items", []) if cached_pack else []
                         if not ai_news:

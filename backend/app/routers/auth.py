@@ -587,24 +587,11 @@ def get_user_portfolio(
     decrypted_app_key = vault.decrypt(raw_app_key) if raw_app_key else ""
 
     broker_id = cred.get("broker_id") or "icici"
-    fallback_key = (
-        getattr(settings, "ZERODHA_MASTER_API_KEY", "")
-        if str(broker_id).lower() == "zerodha"
-        else getattr(settings, "ICICI_MASTER_APP_KEY", "")
-    )
-    app_key = decrypted_app_key or (fallback_key or "").strip().strip('"').strip("'")
-    secret_key = (getattr(settings, "ICICI_MASTER_SECRET_KEY", "") or "").strip().strip('"').strip("'")
+    from app.brokers.registry import build_broker_creds_payload
+    creds_payload = build_broker_creds_payload(broker_id, session_token, decrypted_app_key)
 
     adapter = get_broker(broker_id)
-    raw_holdings = adapter.fetch_holdings({
-        "app_key": app_key,
-        "api_key": app_key,
-        "secret_key": secret_key,
-        "session_token": session_token,
-        "access_token": session_token,
-        "client_id": decrypted_app_key,
-        "client_code": decrypted_app_key,
-    })
+    raw_holdings = adapter.fetch_holdings(creds_payload)
     if raw_holdings:
         update_demat_portfolio_cache(user_id, raw_holdings)
         holding_syms = [h.get("symbol", "") for h in raw_holdings if h.get("symbol")]

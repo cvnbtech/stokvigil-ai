@@ -8,24 +8,6 @@ from app.engine.deterministic import compute_deterministic_confluence
 
 logger = logging.getLogger("stokvigil.engine.gemini_ai")
 
-# Per-scan AI Call Counter: Limits Gemini calls to max 15 per 5-minute cycle across all users
-_AI_SCAN_CALLS_COUNT: int = 0
-_MAX_AI_CALLS_PER_SCAN: int = getattr(settings, "MAX_AI_CALLS_PER_SCAN", 15)
-
-
-def reset_ai_scan_counter() -> None:
-    global _AI_SCAN_CALLS_COUNT
-    _AI_SCAN_CALLS_COUNT = 0
-
-
-def get_ai_scan_calls_count() -> int:
-    return _AI_SCAN_CALLS_COUNT
-
-
-def increment_ai_scan_calls_count() -> None:
-    global _AI_SCAN_CALLS_COUNT
-    _AI_SCAN_CALLS_COUNT += 1
-
 
 def _clean_json_text(text: str) -> str:
     cleaned = (text or "").strip()

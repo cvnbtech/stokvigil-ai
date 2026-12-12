@@ -38,9 +38,6 @@ class Settings(BaseSettings):
     # Admin Security Token
     ADMIN_SECRET_KEY: Optional[str] = None
 
-    # Market Scanner Gemini AI Call Limit per 5-Minute Cycle
-    MAX_AI_CALLS_PER_SCAN: int = 15
-
     # Market Data Provider Routing ("broker", "truedata", "yahoo")
     MARKET_DATA_PROVIDER: str = "broker"
     TRUEDATA_API_KEY: Optional[str] = None

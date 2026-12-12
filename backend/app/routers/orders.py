@@ -212,15 +212,15 @@ def place_trade_order(
             ot_upper = req.order_type.upper()
             if ot_upper in ["STOPLOSS_LIMIT", "STOPLOSS", "SL", "SL-L"]:
                 order_type = "stoploss"
-                snapped_price = snap_to_exchange_tick(req.price, dynamic=True)
-                snapped_stoploss = snap_to_exchange_tick(req.trigger_price, dynamic=True)
+                snapped_price = snap_to_exchange_tick(req.price, is_fno=is_fno, dynamic=True)
+                snapped_stoploss = snap_to_exchange_tick(req.trigger_price, is_fno=is_fno, dynamic=True)
             elif ot_upper == "MARKET":
                 order_type = "market"
                 snapped_price = 0.0
                 snapped_stoploss = 0.0
             else:
                 order_type = "limit"
-                snapped_price = snap_to_exchange_tick(req.price, dynamic=True)
+                snapped_price = snap_to_exchange_tick(req.price, is_fno=is_fno, dynamic=True)
                 snapped_stoploss = 0.0
 
             # Market Session Awareness
@@ -567,8 +567,9 @@ def modify_trade_order(
     if order.get("status") in ("FILLED", "CANCELLED", "REJECTED"):
         raise HTTPException(status_code=400, detail=f"Cannot modify order in status {order.get('status')}.")
 
-    new_price = snap_to_exchange_tick(req.price, dynamic=True) if req.price is not None else float(order.get("price") or 0.0)
-    new_trig = snap_to_exchange_tick(req.trigger_price, dynamic=True) if req.trigger_price is not None else order.get("trigger_price")
+    is_fno_mod = str(order.get("exchange") or "").upper() in ("NFO", "BFO")
+    new_price = snap_to_exchange_tick(req.price, is_fno=is_fno_mod, dynamic=True) if req.price is not None else float(order.get("price") or 0.0)
+    new_trig = snap_to_exchange_tick(req.trigger_price, is_fno=is_fno_mod, dynamic=True) if req.trigger_price is not None else order.get("trigger_price")
     new_qty = req.quantity or int(order.get("quantity") or 1)
 
     if order.get("is_paper"):

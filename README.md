@@ -166,21 +166,21 @@ flowchart TD
 
     subgraph TIER4 ["Tier 4: Quantitative Confluence, Options & Sovereign AI"]
         MATH_CORE["Vectorized Quantitative Engine (50-Stock Chunks)<br/>Camarilla H1-H5/L1-L5 | VWAP ±1σ/±2σ | TTM Squeeze<br/>Location Candlesticks | RVOL | 4-Quadrant OI | BSM Options"]:::quant
-        VETO_GATE["11 Hard Vetoes & Safe AST Rule Engine<br/>200 EMA | Breadth ADR | Lunch 3.0x | Sector Drag | Earnings<br/>Crude | Short Buildup | MACD | MFI | Illiquidity | Rules"]:::quant
+        VETO_GATE["12 Hard Vetoes (15 Rules) & Safe AST Rule Engine<br/>200 EMA | Breadth ADR | Lunch 3.0x | Sector Drag | Earnings<br/>Crude | Short Buildup | MACD | MFI | Illiquidity | Rules"]:::quant
         DEMAT_GUARDIAN["5-State Demat Guardian & 1D 95% Overnight VaR<br/>CAPITAL_PRESERVATION | DEFENSIVE_TRIM | TRAILING_SL<br/>ACCUMULATE_WATCH | HOLD_STEADY"]:::quant
-        GEMINI_AI["Gemini 3.5 Flash Lite (google-genai SDK)<br/>Strict Mathematical Sovereignty (Zero Price Math)<br/>&lt;untrusted_external_news&gt; Isolation | 15 Calls/Scan Cap"]:::quant
+        GEMINI_AI["Gemini 3.5 Flash Lite (google-genai SDK)<br/>Strict Mathematical Sovereignty (Zero Price Math)<br/>&lt;untrusted_external_news&gt; Isolation | Catalyst-Gated"]:::quant
     end
 
     subgraph TIER5 ["Tier 5: Ultra-Low Latency State & Persistence"]
         RAM_CACHE["Tier-1 Process RAM & O(1) OMS Index<br/>(MarketCacheManager | OmsTriggerIndex <0.05ms | 2,000 FIFO)"]:::state
         UNLOGGED_DB["Tier-2 UNLOGGED Table & Cross-Pod Bus<br/>(market_memory_cache + PostgresTickBus LISTEN/NOTIFY)"]:::state
         PGBOUNCER["PgBouncer Pool (Port 6543, Transaction Mode)<br/>statement_cache_size=0 | Advisory Lock 987654321"]:::state
-        SUPABASE_PG["Supabase PostgreSQL 15+ Core Store (15 Migrations)<br/>InitPlan (SELECT auth.uid()) RLS<br/>profiles | user_credentials | watchlists | stok_alerts | trade_orders | paper_positions | user_strategy_rules"]:::state
+        SUPABASE_PG["Supabase PostgreSQL 15+ Core Store (Consolidated Schema)<br/>InitPlan (SELECT auth.uid()) RLS<br/>profiles | user_credentials | watchlists | stok_alerts | trade_orders | paper_positions | user_strategy_rules | user_devices | cron_locks"]:::state
     end
 
     subgraph TIER6 ["Tier 6: Multi-Broker OMS Execution & Dispatch"]
         SEBI_ENGINE["SEBI OMS, OCO Brackets, Baskets & ₹2L Paper Sandbox<br/>SL-M Banned (SL-L Enforced) | Max Daily Loss Breaker<br/>Tick Snap (₹0.05/₹0.01) | Circuit & 0.40% Spread Collar"]:::exec
-        BROKER_APIS["BrokerRegistry & HTTP/2 http_pool + MarketDataRouter<br/>ICICI Breeze | Dhan HQ v2 | Angel One SmartAPI<br/>Daily EQ & NFO Scrip Master Auto-Resolve + Webhooks"]:::exec
+        BROKER_APIS["BrokerRegistry & HTTP/2 http_pool + MarketDataRouter<br/>ICICI Breeze | Dhan HQ v2 | Angel One SmartAPI | Zerodha Kite<br/>Daily EQ & NFO Scrip Master Auto-Resolve + Webhooks"]:::exec
         DISPATCH_ENGINE["Async Notification & Broadcaster Layer<br/>TickBroadcaster (call_soon_threadsafe) + WS /ws/quotes (150ms Batch)<br/>Telegram HTTP/2 (25 msg/s) | FCM Push"]:::exec
         EXCHANGES["Indian Capital Market Infrastructure<br/>NSE, BSE & NFO Matching Engines | NSDL & CDSL"]:::exec
     end
@@ -199,7 +199,7 @@ flowchart TD
 
     MATH_CORE --> VETO_GATE
     VETO_GATE --> DEMAT_GUARDIAN
-    DEMAT_GUARDIAN -- "Active Catalysts (<=15/scan)" --> GEMINI_AI
+    DEMAT_GUARDIAN -- "Active Catalysts" --> GEMINI_AI
     DEMAT_GUARDIAN --> DISPATCH_ENGINE
     GEMINI_AI -- "Qualitative Narrative" --> DISPATCH_ENGINE
 
@@ -222,9 +222,9 @@ sequenceDiagram
     participant Cron as GitHub Actions / TradingView Webhook
     participant Agent as FastAPI Engine & OMS
     participant Cache as Dual-Tier Cache + OmsTriggerIndex + PgBus
-    participant Tech as Technical & BSM Engine (1,672 LOC)
+    participant Tech as Technical & BSM Engine (1,677 LOC)
     participant Flow as Flow, Options & Scrip Master
-    participant Confluence as Confluence + 11 Vetoes + AST Rules
+    participant Confluence as Confluence + 12 Vetoes + AST Rules
     participant Gemini as Gemini 3.5 Flash Lite
     participant DB as Supabase PostgreSQL
     participant Notif as Telegram / FCM / WS Broadcaster
@@ -247,15 +247,15 @@ sequenceDiagram
     end
 
     rect rgb(30, 45, 30)
-        note over Agent,Confluence: Step 2: 11 Vetoes, VaR & Custom Rule Evaluation
-        Agent->>Confluence: Check 11 Hard Vetoes, AST Rules & 1D 95% Overnight VaR
+        note over Agent,Confluence: Step 2: 12 Vetoes (15 Rules), VaR & Custom Rule Evaluation
+        Agent->>Confluence: Check 12 Hard Vetoes, AST Rules & 1D 95% Overnight VaR
         Confluence-->>Agent: 5-State Demat Lifecycle & Paper/Live Rule Signals
     end
 
-    alt Active Tier-1 Catalyst Detected (Quota < 15 Calls/Scan)
+    alt Active Tier-1 Catalyst Detected
         Agent->>Gemini: Synthesize Qualitative Narrative (<untrusted_external_news>)
         Gemini-->>Agent: Qualitative Rationale (Numbers Locked by Python)
-    else Quiet Symbol or Quota Reached
+    else Quiet Symbol
         Agent->>Agent: Generate Deterministic Fact-Based Template
     end
 
@@ -356,18 +356,17 @@ stokvigil-ai/
 │   │   ├── market_cache.py                 # Dual-Tier RAM / UNLOGGED Table Manager
 │   │   ├── notifications.py                # Telegram HTTP/2 (25 msg/s) & FCM Notifier
 │   │   ├── patterns.py                     # Location-anchored candlesticks & wick rejection
-│   │   ├── technical_engine.py             # 1,672-line vectorized technical indicator engine
+│   │   ├── technical_engine.py             # 1,677-line vectorized technical indicator engine
 │   │   ├── vault.py                        # Fernet AES-256 cryptographic vault
 │   │   └── worker.py                       # 09:14-15:31 IST tick flush, 15:15 MIS square-off, 60s reconciler & 12h scrip sync
 │   ├── scripts/                            # Backfill & ISIN deduplication CLI script
 │   ├── tests/                              # Pytest Suite (49 test files)
-│   ├── supabase_rls_setup.sql              # Consolidated SQL bootstrap reference
 │   ├── requirements.txt                    # Python runtime dependencies
 │   ├── Dockerfile                          # Cloud Run container definition
 │   ├── cloudrun.sh                         # Google Cloud Run deployment script (asia-south1)
 │   └── render.yaml                         # Render deployment manifest (singapore)
 ├── supabase/
-│   └── migrations/                         # 17 sequential SQL migrations (Aug - Dec 2026)
+│   └── migrations/                         # Consolidated idempotent schema (0001_stokvigil_complete_schema.sql)
 ├── .github/workflows/                      # 5-min cron, morning/pre/post briefs & APK build
 ├── web_portal/                             # Next.js 16.3 Web Portal
 │   ├── src/
@@ -416,7 +415,7 @@ cd stokvigil-ai
 
 ### Step 2: Initialize the Database (Supabase)
 1. Open your **Supabase Dashboard → SQL Editor**.
-2. Apply all 16 sequential migrations in [`supabase/migrations/`](file:///g:/stokvigil-ai/supabase/migrations/) in chronological order (`20260809_init_stokvigil.sql` through `20261209_portfolio_heat_and_slippage.sql`). *(Note: [`backend/supabase_rls_setup.sql`](file:///g:/stokvigil-ai/backend/supabase_rls_setup.sql) is an earlier bootstrap helper and should be followed by the later migrations for `fii_dii_flows`, `market_memory_cache`, ISIN watchlists, credential hardening, `trade_orders`, `paper_positions`, `user_strategy_rules`, and `max_portfolio_heat_pct` / `slippage_bps`.)*
+2. Run the consolidated, idempotent schema [`supabase/migrations/0001_stokvigil_complete_schema.sql`](file:///g:/stokvigil-ai/supabase/migrations/0001_stokvigil_complete_schema.sql) to provision all 11 tables, enums, indexes, InitPlan RLS policies, triggers (`handle_new_user`, `protect_profile_privileged_columns`), and the daily `pg_cron` pruning job.
 
 ### Step 3: Configure and Install the Backend
 ```bash
@@ -463,9 +462,11 @@ FIREBASE_CREDENTIALS_JSON=
 
 # Security Secrets
 CRON_SECRET_KEY=stokvigil-cron-super-secret-key-2026
+CRON_SECRET=
 ADMIN_SECRET_KEY=stokvigil-admin-super-secret-key-2026
 BROKER_POSTBACK_SECRET=your-broker-postback-hmac-secret
 ALLOWED_ORIGINS=http://localhost:3000
+TRUSTED_PROXIES=
 
 # Market Data Routing (broker | truedata | yahoo; TrueDataProvider is currently a stub returning None -> falls back to Broker/Yahoo)
 MARKET_DATA_PROVIDER=broker

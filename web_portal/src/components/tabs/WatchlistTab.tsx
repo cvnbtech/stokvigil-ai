@@ -84,7 +84,7 @@ export default function WatchlistTab({
             </span>
           </div>
           <div style={{ fontSize: 10.5, color: C.gray2, marginTop: 2 }}>
-            Real-time market feed • Auto-synced with ICICI Demat
+            Real-time market feed • Auto-synced with Connected Demat
           </div>
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
