@@ -291,7 +291,7 @@ export default function OptionsPayoffView({
             <select
               value={selectedExpiry}
               onChange={(e) => { setSelectedExpiry(e.target.value); loadOptionChain(e.target.value); }}
-              style={{ background: C.bgCard2, color: C.white, border: `1px solid ${C.border}`, borderRadius: 8, padding: "7px 8px", fontSize: 11, fontWeight: 700 }}
+              style={{ background: "#141210", color: C.white, border: `1px solid ${C.border}`, borderRadius: 8, padding: "7px 8px", fontSize: 11, fontWeight: 700 }}
             >
               {chainData.expiries.map((ex: string) => (
                 <option key={ex} value={ex}>{ex}</option>
@@ -371,16 +371,16 @@ export default function OptionsPayoffView({
 
         {legs.map((leg, idx) => (
           <div key={idx} style={{ display: "grid", gridTemplateColumns: "0.9fr 0.8fr 1.1fr 0.8fr auto", gap: 6, background: "#141210", padding: 8, borderRadius: 10, border: `1px solid ${C.border}`, alignItems: "center" }}>
-            <select value={leg.action} onChange={(e) => setLegs(legs.map((l, i) => i === idx ? { ...l, action: e.target.value as "BUY" | "SELL" } : l))} style={{ background: C.bgCard2, color: C.white, border: "none", borderRadius: 6, fontSize: 11, fontWeight: 800, padding: "5px" }}>
+            <select value={leg.action} onChange={(e) => setLegs(legs.map((l, i) => i === idx ? { ...l, action: e.target.value as "BUY" | "SELL" } : l))} style={{ width: "100%", minWidth: 0, background: "#1E1915", color: C.white, border: `1px solid ${C.border}`, borderRadius: 6, fontSize: 11, fontWeight: 800, padding: "5px" }}>
               <option value="BUY">BUY</option>
               <option value="SELL">SELL</option>
             </select>
-            <select value={leg.option_type} onChange={(e) => setLegs(legs.map((l, i) => i === idx ? { ...l, option_type: e.target.value as "CE" | "PE" } : l))} style={{ background: C.bgCard2, color: C.white, border: "none", borderRadius: 6, fontSize: 11, fontWeight: 800, padding: "5px" }}>
+            <select value={leg.option_type} onChange={(e) => setLegs(legs.map((l, i) => i === idx ? { ...l, option_type: e.target.value as "CE" | "PE" } : l))} style={{ width: "100%", minWidth: 0, background: "#1E1915", color: C.white, border: `1px solid ${C.border}`, borderRadius: 6, fontSize: 11, fontWeight: 800, padding: "5px" }}>
               <option value="CE">CE</option>
               <option value="PE">PE</option>
             </select>
-            <input type="number" value={leg.strike} onChange={(e) => setLegs(legs.map((l, i) => i === idx ? { ...l, strike: Number(e.target.value) || 0 } : l))} style={{ background: C.bgCard2, color: C.white, border: "none", borderRadius: 6, fontSize: 11, fontWeight: 800, padding: "5px 7px" }} />
-            <input type="number" min={1} value={leg.lots} onChange={(e) => setLegs(legs.map((l, i) => i === idx ? { ...l, lots: Number(e.target.value) || 1 } : l))} style={{ background: C.bgCard2, color: C.white, border: "none", borderRadius: 6, fontSize: 11, fontWeight: 800, padding: "5px 7px" }} />
+            <input type="number" value={leg.strike} onChange={(e) => setLegs(legs.map((l, i) => i === idx ? { ...l, strike: Number(e.target.value) || 0 } : l))} style={{ width: "100%", minWidth: 0, background: "#1E1915", color: C.white, border: `1px solid ${C.border}`, borderRadius: 6, fontSize: 11, fontWeight: 800, padding: "5px 7px" }} />
+            <input type="number" min={1} value={leg.lots} onChange={(e) => setLegs(legs.map((l, i) => i === idx ? { ...l, lots: Number(e.target.value) || 1 } : l))} style={{ width: "100%", minWidth: 0, background: "#1E1915", color: C.white, border: `1px solid ${C.border}`, borderRadius: 6, fontSize: 11, fontWeight: 800, padding: "5px 7px" }} />
             {legs.length > 1 && (
               <button type="button" onClick={() => setLegs(legs.filter((_, i) => i !== idx))} style={{ background: "transparent", border: "none", color: C.rose, fontWeight: 900, cursor: "pointer", fontSize: 12 }}>✕</button>
             )}

@@ -654,7 +654,7 @@ export default function BacktestView({
                 <select
                   value={cl.left}
                   onChange={(e) => setRuleClauses(ruleClauses.map((r, i) => i === idx ? { ...r, left: e.target.value } : r))}
-                  style={{ background: "#141210", border: `1px solid ${C.border}`, color: C.white, borderRadius: 7, padding: "6px", fontSize: 11, fontWeight: 700 }}
+                  style={{ width: "100%", minWidth: 0, background: "#141210", border: `1px solid ${C.border}`, color: C.white, borderRadius: 7, padding: "6px", fontSize: 11, fontWeight: 700 }}
                 >
                   {["CLOSE", "RSI_14", "SMA_20", "SMA_50", "EMA_20", "VWAP", "CAM_H4", "CAM_H3", "CAM_L3", "CAM_L4"].map((ind) => (
                     <option key={ind} value={ind}>{ind}</option>
@@ -663,7 +663,7 @@ export default function BacktestView({
                 <select
                   value={cl.op}
                   onChange={(e) => setRuleClauses(ruleClauses.map((r, i) => i === idx ? { ...r, op: e.target.value } : r))}
-                  style={{ background: "#141210", border: `1px solid ${C.border}`, color: C.cyan, borderRadius: 7, padding: "6px", fontSize: 11, fontWeight: 800 }}
+                  style={{ width: "100%", minWidth: 0, background: "#141210", border: `1px solid ${C.border}`, color: C.cyan, borderRadius: 7, padding: "6px", fontSize: 11, fontWeight: 800 }}
                 >
                   {[">", "<", ">=", "<=", "CROSSES_ABOVE", "CROSSES_BELOW"].map((op) => (
                     <option key={op} value={op}>{op}</option>
@@ -673,7 +673,7 @@ export default function BacktestView({
                   value={cl.right}
                   onChange={(e) => setRuleClauses(ruleClauses.map((r, i) => i === idx ? { ...r, right: e.target.value.toUpperCase() } : r))}
                   placeholder="Value or Indicator (e.g. 40, VWAP)"
-                  style={{ background: "#141210", border: `1px solid ${C.border}`, color: C.white, borderRadius: 7, padding: "6px 8px", fontSize: 11, fontWeight: 700 }}
+                  style={{ width: "100%", minWidth: 0, background: "#141210", border: `1px solid ${C.border}`, color: C.white, borderRadius: 7, padding: "6px 8px", fontSize: 11, fontWeight: 700 }}
                 />
                 {ruleClauses.length > 1 && (
                   <button type="button" onClick={() => setRuleClauses(ruleClauses.filter((_, i) => i !== idx))} style={{ background: "transparent", border: "none", color: C.rose, fontWeight: 900, cursor: "pointer" }}>✕</button>

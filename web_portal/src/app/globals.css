@@ -5,6 +5,7 @@
 @tailwind utilities;
 
 :root {
+  color-scheme: dark;
   --sv-bg: #0D0B0A;
   --sv-shell: rgba(30, 26, 22, 0.34);
   --sv-card: rgba(255, 248, 238, 0.08);
@@ -119,6 +120,33 @@ html, body {
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+select {
+  color-scheme: dark;
+}
+
+select option,
+select optgroup {
+  background-color: #161311 !important;
+  color: #FAF7F2 !important;
+}
+
+.auth-split-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 430px);
+  gap: 28px;
+  align-items: center;
+}
+
+@media (max-width: 1023px) {
+  .auth-split-grid {
+    grid-template-columns: 1fr;
+    gap: 18px;
+  }
+  .auth-showcase {
+    display: none !important;
+  }
 }
 
 button:focus-visible,

@@ -919,14 +919,14 @@ export default function App() {
         {/* Responsive Workspace: Sample-1 Bento Desk on Home OR 3-Pane Terminal on Analytical Tabs */}
         {isDesktop ? (
           tab === "home" ? (
-            <div style={{ flex: 1, display: "flex", flexDirection: "column", overflow: "hidden" }}>
+            <div className="custom-scroll" style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column", overflowY: "auto" }}>
               {centerTabContent}
             </div>
           ) : (
-            <div style={{ flex: 1, display: "grid", gridTemplateColumns: "260px minmax(0, 1fr) 330px", gap: 14, padding: "16px 18px", overflow: "hidden" }}>
+            <div style={{ flex: 1, minHeight: 0, display: "grid", gridTemplateColumns: "260px minmax(0, 1fr) 330px", gridTemplateRows: "minmax(0, 1fr)", gap: 14, padding: "16px 18px", overflow: "hidden" }}>
             {/* Left Rail: Live Market & Holdings Quick Switcher */}
-            <div className="no-scrollbar glass-card" style={{ borderRadius: 24, padding: 12, overflowY: "auto", display: "flex", flexDirection: "column", gap: 9 }}>
-              <div style={{ fontSize: 10.5, fontWeight: 900, color: C.gray2, letterSpacing: "0.06em", padding: "2px 4px" }}>
+            <div className="custom-scroll glass-card" style={{ minHeight: 0, borderRadius: 24, padding: 12, overflowY: "auto", display: "flex", flexDirection: "column", gap: 9 }}>
+              <div style={{ fontSize: 10.5, fontWeight: 900, color: C.gray2, letterSpacing: "0.06em", padding: "2px 4px", flexShrink: 0 }}>
                 LIVE WATCHLIST & HOLDINGS
               </div>
               {portfolio.holdings.map((h) => (
@@ -952,7 +952,7 @@ export default function App() {
                   </div>
                 </div>
               ))}
-              {watchlist.watchlist.slice(0, 12).map((w: any) => (
+              {watchlist.watchlist.map((w: any) => (
                 <div
                   key={`rail-w-${w.symbol}`}
                   onClick={() => {
@@ -1003,12 +1003,12 @@ export default function App() {
             </div>
 
             {/* Center Stage */}
-            <div style={{ display: "flex", flexDirection: "column", overflow: "hidden" }}>
+            <div style={{ minHeight: 0, display: "flex", flexDirection: "column", overflow: "hidden" }}>
               {centerTabContent}
             </div>
 
             {/* Right Rail: Live Stock Inspector + 4 Circular Action Orbs */}
-            <div className="no-scrollbar glass-card" style={{ borderRadius: 24, padding: 14, overflowY: "auto", display: "flex", flexDirection: "column", gap: 12 }}>
+            <div className="custom-scroll glass-card" style={{ minHeight: 0, borderRadius: 24, padding: 14, overflowY: "auto", display: "flex", flexDirection: "column", gap: 12 }}>
               <div style={{ fontSize: 10.5, fontWeight: 900, color: C.gray2, letterSpacing: "0.06em" }}>
                 STOCK INSPECTOR & EXECUTION
               </div>
