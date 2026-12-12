@@ -88,7 +88,7 @@ class _OrdersLedgerSheetState extends State<OrdersLedgerSheet> {
         child: BackdropFilter(
           filter: ImageFilter.blur(sigmaX: 28, sigmaY: 28),
           child: Container(
-            padding: const EdgeInsets.fromLTRB(18, 14, 18, 24),
+            padding: EdgeInsets.fromLTRB(18, 14, 18, 16 + MediaQuery.paddingOf(context).bottom),
             decoration: const BoxDecoration(
               gradient: LinearGradient(
                 begin: Alignment.topLeft,

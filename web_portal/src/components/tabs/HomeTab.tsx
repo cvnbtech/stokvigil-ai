@@ -523,7 +523,7 @@ export default function HomeTab({
               </span>
             </div>
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
-              <div className="glass-card" style={{ borderRadius: 16, padding: "12px 10px", textAlign: "center" }}>
+              <div className="glass-card" style={{ borderRadius: 16, padding: "12px 10px", textAlign: "center", minWidth: 0 }}>
                 <div className="tabular-nums" style={{ fontSize: 18, fontWeight: 900, color: C.white }}>
                   {techPct != null ? `${techPct}%` : "--"}
                 </div>
@@ -534,8 +534,8 @@ export default function HomeTab({
                   {mtfText !== "--" ? mtfText : "Multi-Timeframe"}
                 </div>
               </div>
-              <div className="glass-card" style={{ borderRadius: 16, padding: "12px 10px", textAlign: "center" }}>
-                <div style={{ fontSize: 13, fontWeight: 900, color: C.gold, minHeight: 25, display: "flex", alignItems: "center", justifyContent: "center" }}>
+              <div className="glass-card" style={{ borderRadius: 16, padding: "12px 10px", textAlign: "center", minWidth: 0 }}>
+                <div style={{ fontSize: 13, fontWeight: 900, color: C.gold, minHeight: 25, display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                   {vsaText}
                 </div>
                 <div style={{ height: 4, borderRadius: 99, background: "rgba(255,255,255,0.12)", margin: "8px auto 6px", overflow: "hidden" }}>
@@ -587,7 +587,7 @@ export default function HomeTab({
             background: C.heroGradient,
             border: "2px solid rgba(255,250,240,0.65)",
             display: "flex", alignItems: "center", justifyContent: "center",
-            fontSize: 16, fontWeight: 900, color: "#FFFFFF",
+            fontSize: 16, fontWeight: 900, color: C.inkDark,
             boxShadow: `0 8px 24px ${C.amberGlow}`,
           }}>
             {initials || "SV"}
@@ -701,18 +701,18 @@ export default function HomeTab({
                     gap: 8,
                   }}
                 >
-                  <div style={{ minWidth: 0 }}>
-                    <div style={{ fontSize: 12.5, fontWeight: 800, color: C.white }}>{sym}</div>
+                  <div style={{ minWidth: 0, flex: 1 }}>
+                    <div style={{ fontSize: 12.5, fontWeight: 800, color: C.white, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{sym}</div>
                     <div className="tabular-nums" style={{ fontSize: 10.5, color: C.gray2 }}>
                       {item.price > 0 ? `₹${item.price.toFixed(2)}` : "--"}
                     </div>
                   </div>
                   {item.confluence_score != null ? (
-                    <span className="tabular-nums" style={{ background: C.cyan, color: "#FFFFFF", borderRadius: 999, padding: "3px 10px", fontSize: 10.5, fontWeight: 900 }}>
+                    <span className="tabular-nums" style={{ background: C.cyan, color: C.inkDark, borderRadius: 999, padding: "3px 10px", fontSize: 10.5, fontWeight: 900, flexShrink: 0 }}>
                       {item.confluence_score}/100
                     </span>
                   ) : (
-                    <span className="tabular-nums" style={{ fontSize: 11.5, fontWeight: 800, color: pct >= 0 ? C.emerald : C.rose }}>
+                    <span className="tabular-nums" style={{ fontSize: 11.5, fontWeight: 800, color: pct >= 0 ? C.emerald : C.rose, flexShrink: 0 }}>
                       {pct >= 0 ? "+" : ""}{pct.toFixed(2)}%
                     </span>
                   )}

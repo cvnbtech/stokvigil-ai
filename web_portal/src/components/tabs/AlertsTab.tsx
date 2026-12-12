@@ -171,6 +171,8 @@ export default function AlertsTab({
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",
+          flexWrap: "wrap",
+          gap: 8,
           transition: "all 0.2s ease",
           marginBottom: 6,
         }}
@@ -344,14 +346,14 @@ export default function AlertsTab({
 
             {/* Target & Stop-Loss Action Box */}
             <div style={{
-              display: "flex", alignItems: "center", justifyContent: "space-between",
+              display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 8,
               background: "rgba(249,115,22,0.06)", border: `1px solid rgba(249,115,22,0.2)`,
               borderRadius: 12, padding: "8px 12px", marginBottom: 10,
             }}>
-              <div style={{ fontSize: 11, fontWeight: 700, color: C.gray1 }}>
+              <div className="tabular-nums" style={{ fontSize: 11, fontWeight: 700, color: C.gray1 }}>
                 🎯 Target: <span style={{ color: C.emerald, fontWeight: 900 }}>{a.targetPrice}</span>
               </div>
-              <div style={{ fontSize: 11, fontWeight: 700, color: C.gray1 }}>
+              <div className="tabular-nums" style={{ fontSize: 11, fontWeight: 700, color: C.gray1 }}>
                 🛡️ Stop Loss: <span style={{ color: C.rose, fontWeight: 900 }}>{a.stopLoss}</span>
               </div>
             </div>
@@ -361,13 +363,13 @@ export default function AlertsTab({
               background: "rgba(255,255,255,0.045)", borderRadius: 12, padding: "10px 12px",
               border: `1px solid ${C.border}`, display: "flex", flexDirection: "column", gap: 8
             }}>
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr 1fr", gap: 6 }}>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(75px, 1fr))", gap: 8 }}>
                 {Object.entries(a.metrics || {}).map(([k, v]) => (
-                  <div key={k} style={{ textAlign: "center" }}>
-                    <div style={{ fontSize: 9, color: C.gray2, textTransform: "uppercase", fontWeight: 700, marginBottom: 2 }}>
+                  <div key={k} style={{ textAlign: "center", minWidth: 0 }}>
+                    <div style={{ fontSize: 10, color: C.gray2, textTransform: "uppercase", fontWeight: 700, marginBottom: 2 }}>
                       {k === "flow" ? "F&O / OI" : (k === "rsi" ? "RSI (15M)" : k)}
                     </div>
-                    <div style={{
+                    <div className="tabular-nums" style={{
                       fontSize: 11, fontWeight: 800,
                       color: k === "delivery" ? C.cyan : (k === "flow" ? C.emerald : C.white),
                       overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap"
@@ -382,7 +384,7 @@ export default function AlertsTab({
                 <div style={{
                   background: "rgba(249,115,22,0.06)", border: `1px solid rgba(249,115,22,0.2)`,
                   borderRadius: 6, padding: "4px 8px", fontSize: 10.5, color: C.cyan,
-                  fontWeight: 700, display: "flex", alignItems: "center", justifyContent: "space-between"
+                  fontWeight: 700, display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 6
                 }}>
                   <span>⚡ Smart-Money Volume: {a.vsaNote}</span>
                   {a.vix && <span style={{ color: C.gray2, fontSize: 10 }}>VIX: {a.vix}</span>}

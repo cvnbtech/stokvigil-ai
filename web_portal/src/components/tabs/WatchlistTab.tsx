@@ -186,7 +186,7 @@ export default function WatchlistTab({
             style={{
               background: `linear-gradient(135deg, ${C.cyan}, ${C.violet})`,
               border: "none", borderRadius: 14, padding: "0 18px",
-              color: "#fff", fontSize: 12.5, cursor: "pointer", fontWeight: 800,
+              color: C.inkDark, fontSize: 12.5, cursor: "pointer", fontWeight: 900,
               display: "flex", alignItems: "center", gap: 6,
               boxShadow: "0 4px 14px rgba(249,115,22,0.3)",
               whiteSpace: "nowrap"
@@ -416,10 +416,10 @@ export default function WatchlistTab({
               transition: "all 0.2s ease"
             }}>
               {/* Top Symbol Row */}
-              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-                <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 10, flex: 1, minWidth: 0 }}>
                   <div style={{
-                    width: 38, height: 38, borderRadius: 11,
+                    width: 38, height: 38, borderRadius: 11, flexShrink: 0,
                     background: item.price > 0 ? (isPos ? "rgba(16,185,129,0.12)" : "rgba(239,68,68,0.12)") : "rgba(255,255,255,0.04)",
                     border: `1.5px solid ${item.price > 0 ? (isPos ? "rgba(16,185,129,0.35)" : "rgba(239,68,68,0.35)") : C.border}`,
                     display: "flex", alignItems: "center", justifyContent: "center",
@@ -427,13 +427,13 @@ export default function WatchlistTab({
                   }}>
                     {item.symbol.replace(/\.(BO|NS)$/i, '').slice(0, 2)}
                   </div>
-                  <div>
-                    <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                  <div style={{ minWidth: 0, flex: 1 }}>
+                    <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 6 }}>
                       <span style={{ fontSize: 14, fontWeight: 900, color: C.white }}>
                         {item.symbol.replace(/\.(BO|NS)$/i, '')}
                       </span>
                       <span style={{
-                        fontSize: 9, fontWeight: 800,
+                        fontSize: 10, fontWeight: 800,
                         color: (item.exchange === "BSE" || item.symbol.endsWith(".BO")) ? C.amber : C.cyan,
                         background: (item.exchange === "BSE" || item.symbol.endsWith(".BO")) ? "rgba(245,158,11,0.12)" : "rgba(249,115,22,0.12)",
                         border: `1px solid ${(item.exchange === "BSE" || item.symbol.endsWith(".BO")) ? "rgba(245,158,11,0.3)" : "rgba(249,115,22,0.3)"}`,
@@ -442,7 +442,7 @@ export default function WatchlistTab({
                         {item.exchange || (item.symbol.endsWith(".BO") ? "BSE" : "NSE")}
                       </span>
                       <span style={{
-                        fontSize: 9.5, fontWeight: 700,
+                        fontSize: 10, fontWeight: 700,
                         color: item.auto ? C.cyan : C.gray2,
                         background: item.auto ? "rgba(249,115,22,0.1)" : "rgba(255,255,255,0.05)",
                         borderRadius: 4, padding: "1px 5px", border: `1px solid ${item.auto ? "rgba(249,115,22,0.25)" : C.border}`
@@ -451,7 +451,7 @@ export default function WatchlistTab({
                       </span>
                       {item.is_high_beta && (
                         <span style={{
-                          fontSize: 9, fontWeight: 800,
+                          fontSize: 10, fontWeight: 800,
                           color: C.amber,
                           background: "rgba(245,158,11,0.14)",
                           border: "1px solid rgba(245,158,11,0.35)",
@@ -461,7 +461,7 @@ export default function WatchlistTab({
                         </span>
                       )}
                     </div>
-                    <div style={{ fontSize: 11, color: C.gray2, marginTop: 2, maxWidth: 220, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                    <div style={{ fontSize: 11, color: C.gray2, marginTop: 2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                       {item.name && !item.name.endsWith('.BO') ? item.name : item.symbol.replace(/\.(BO|NS)$/i, '')}
                     </div>
                   </div>
@@ -482,7 +482,7 @@ export default function WatchlistTab({
                       boxShadow: isFlashUp ? "0 0 12px rgba(16,185,129,0.35)" : (isFlashDown ? "0 0 12px rgba(239,68,68,0.35)" : "none"),
                       transition: "all 0.35s ease",
                     }}>
-                      <div style={{
+                      <div className="tabular-nums" style={{
                         fontSize: 14, fontWeight: 900,
                         color: isFlashUp ? C.emerald : (isFlashDown ? C.rose : C.white),
                         transition: "color 0.35s ease",

@@ -197,7 +197,7 @@ export default function LightweightCandleChart({
   // Handle Resize & Fullscreen Dimension Adjustment
   useEffect(() => {
     if (chartContainerRef.current && chartRef.current) {
-      const targetHeight = isMaximized ? Math.max(520, window.innerHeight - 240) : 380;
+      const targetHeight = isMaximized ? Math.max(320, Math.min(680, window.innerHeight - 240)) : 380;
       chartRef.current.applyOptions({
         width: chartContainerRef.current.clientWidth,
         height: targetHeight,
@@ -256,7 +256,7 @@ export default function LightweightCandleChart({
             chartRef.current = null;
           }
 
-          const targetHeight = isMaximized ? Math.max(520, window.innerHeight - 240) : 380;
+          const targetHeight = isMaximized ? Math.max(320, Math.min(680, window.innerHeight - 240)) : 380;
           const chart = createChart(chartContainerRef.current, {
             localization: {
               locale: "en-IN",
@@ -678,7 +678,7 @@ export default function LightweightCandleChart({
         ))}
 
         {camarilla && camarilla.h4 > 0 && showCamarilla && (
-          <span className="tabular-nums" style={{ fontSize: 9.5, color: "#837B72", marginLeft: "auto", display: "flex", gap: "6px", alignItems: "center" }}>
+          <span className="tabular-nums" style={{ fontSize: 10, color: "#B5ACA0", marginLeft: "auto", display: "flex", flexWrap: "wrap", gap: "6px", alignItems: "center" }}>
             {camarilla.h5 != null && camarilla.h5 > 0 && (
               <span style={{ color: "#FACC15" }}>H5: ₹{camarilla.h5}</span>
             )}

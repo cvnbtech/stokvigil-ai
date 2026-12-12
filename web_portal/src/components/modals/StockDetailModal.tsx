@@ -77,23 +77,23 @@ export default function StockDetailModal({
       display: "flex", alignItems: "center", justifyContent: "center",
       padding: 16, zIndex: 50,
     }}>
-      <div className="anim-fadeup glass-shell" style={{
-        width: "100%", maxWidth: 460, maxHeight: "90vh", overflowY: "auto",
+      <div className="anim-fadeup glass-shell custom-scroll" style={{
+        width: "100%", maxWidth: 460, maxHeight: "90dvh", overflowY: "auto",
         border: `1.5px solid ${C.rimSpec}`,
         borderRadius: 24, padding: 20,
       }}>
         {/* Header Bar */}
-        <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", marginBottom: 14 }}>
-          <div>
-            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-              <div style={{ fontSize: 17, fontWeight: 900, color: C.white }}>
+        <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 10, marginBottom: 14 }}>
+          <div style={{ minWidth: 0, flex: 1 }}>
+            <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
+              <div style={{ fontSize: 17, fontWeight: 900, color: C.white, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                 {selectedStock.name && selectedStock.name !== selectedStock.symbol && !selectedStock.name.endsWith(".BO")
                   ? selectedStock.name
                   : cleanSym}
               </div>
               <SignalBadge signal={selectedStock.signal} type={selectedStock.signalType} />
             </div>
-            <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 4 }}>
+            <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 6, marginTop: 4 }}>
               <span style={{ fontSize: 12, fontWeight: 800, color: C.cyan }}>
                 {cleanSym}
               </span>
@@ -202,14 +202,14 @@ export default function StockDetailModal({
             background: "rgba(255,255,255,0.045)", border: `1px solid ${C.border}`,
             borderRadius: 14, padding: "12px 14px", marginBottom: 14
           }}>
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 6, marginBottom: 8 }}>
               <div style={{ fontSize: 10.5, fontWeight: 800, color: C.white, textTransform: "uppercase", letterSpacing: "0.04em" }}>
                 📐 Key Support &amp; Resistance Levels (Today)
               </div>
               {camarillaOpen && camarillaOpen !== "DATA_INSUFFICIENT" && (
                 <span style={{
-                  fontSize: 9, fontWeight: 800,
-                  color: camarillaOpen.includes("ABOVE_H4") ? "#a855f7" : camarillaOpen.includes("BELOW_L4") ? C.rose : C.cyan,
+                  fontSize: 10, fontWeight: 800,
+                  color: camarillaOpen.includes("ABOVE_H4") ? "#C084FC" : camarillaOpen.includes("BELOW_L4") ? C.rose : C.cyan,
                   background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.08)",
                   borderRadius: 6, padding: "1px 6px"
                 }}>
@@ -218,9 +218,9 @@ export default function StockDetailModal({
               )}
             </div>
 
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 6, textAlign: "center" }}>
+            <div className="tabular-nums" style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 6, textAlign: "center" }}>
               <div style={{ background: "rgba(168,85,247,0.08)", border: "1px solid rgba(168,85,247,0.25)", borderRadius: 8, padding: "5px 4px" }}>
-                <div style={{ fontSize: 9, color: "#a855f7", fontWeight: 800 }}>H5 Expansion</div>
+                <div style={{ fontSize: 10, color: "#C084FC", fontWeight: 800 }}>H5 Expansion</div>
                 <div style={{ fontSize: 11, fontWeight: 900, color: C.white, marginTop: 1 }}>
                   {camarilla.h5 != null ? `₹${camarilla.h5}` : "--"}
                 </div>
@@ -254,8 +254,8 @@ export default function StockDetailModal({
                 </div>
               </div>
 
-              <div style={{ background: "rgba(220,38,38,0.08)", border: "1px solid rgba(220,38,38,0.25)", borderRadius: 8, padding: "5px 4px" }}>
-                <div style={{ fontSize: 9, color: "#dc2626", fontWeight: 800 }}>L5 Capitulation</div>
+              <div style={{ background: "rgba(251,113,133,0.10)", border: "1px solid rgba(251,113,133,0.28)", borderRadius: 8, padding: "5px 4px" }}>
+                <div style={{ fontSize: 10, color: C.rose, fontWeight: 800 }}>L5 Capitulation</div>
                 <div style={{ fontSize: 11, fontWeight: 900, color: C.white, marginTop: 1 }}>
                   {camarilla.l5 != null ? `₹${camarilla.l5}` : "--"}
                 </div>

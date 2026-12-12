@@ -95,8 +95,8 @@ export default function DepthLadder({
           {statusMsg}
         </div>
       ) : (
-        <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr 1fr", fontSize: 9, color: C.gray2, fontWeight: 800 }}>
+        <div className="tabular-nums" style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", fontSize: 10, color: C.gray2, fontWeight: 800 }}>
             <span>BID QTY</span>
             <span style={{ textAlign: "right", paddingRight: 6 }}>BID ₹</span>
             <span style={{ paddingLeft: 6 }}>ASK ₹</span>
@@ -112,7 +112,7 @@ export default function DepthLadder({
                 key={`dom-${i}`}
                 style={{
                   display: "grid",
-                  gridTemplateColumns: "1fr 1fr 1fr 1fr",
+                  gridTemplateColumns: "repeat(4, minmax(0, 1fr))",
                   fontSize: 10.5,
                   fontWeight: 700,
                   alignItems: "center",

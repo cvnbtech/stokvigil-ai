@@ -258,9 +258,11 @@ class _CandleChartModalState extends State<CandleChartModal> {
                   style: TextStyle(color: AppTheme.textMuted, fontSize: 11, fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(width: 8),
-                Wrap(
-                  spacing: 6,
-                  children: _intervals.map((tf) {
+                Expanded(
+                  child: Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: _intervals.map((tf) {
                     final isSelected = _selectedInterval == tf;
                     return InkWell(
                       onTap: () {
@@ -290,6 +292,7 @@ class _CandleChartModalState extends State<CandleChartModal> {
                       ),
                     );
                   }).toList(),
+                  ),
                 ),
               ],
             ),

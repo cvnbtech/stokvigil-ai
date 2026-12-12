@@ -442,8 +442,8 @@ export default function App() {
   const phoneStyle: React.CSSProperties = {
     width: "100%",
     maxWidth: isDesktop ? 1420 : 440,
-    height: isDesktop ? "calc(100vh - 96px)" : "100vh",
-    maxHeight: isDesktop ? "calc(100vh - 96px)" : "100vh",
+    height: isDesktop ? "calc(100dvh - 96px)" : "100dvh",
+    maxHeight: isDesktop ? "calc(100dvh - 96px)" : "100dvh",
     borderRadius: isDesktop ? 30 : 0,
     display: "flex",
     flexDirection: "column",
@@ -472,7 +472,7 @@ export default function App() {
         }}>
           {icon(isActive, color)}
         </div>
-        <span style={{ fontSize: 9.5, fontWeight: isActive ? 800 : 600, color: isActive ? C.white : C.gray2, letterSpacing: "0.02em" }}>{label}</span>
+        <span style={{ fontSize: 10, fontWeight: isActive ? 800 : 600, color: isActive ? C.white : C.gray2, letterSpacing: "0.02em" }}>{label}</span>
       </button>
     );
   };
@@ -988,13 +988,13 @@ export default function App() {
                     alignItems: "center",
                   }}
                 >
-                  <div>
-                    <div style={{ fontSize: 11.5, fontWeight: 800, color: C.white }}>{(w.symbol || "").replace(/\.(NS|BO)$/i, "")}</div>
-                    <div style={{ fontSize: 9.5, color: C.gray2 }}>{w.signal || "MONITOR"}</div>
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontSize: 11.5, fontWeight: 800, color: C.white, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{(w.symbol || "").replace(/\.(NS|BO)$/i, "")}</div>
+                    <div style={{ fontSize: 10, color: C.gray2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{w.signal || "MONITOR"}</div>
                   </div>
-                  <div className="tabular-nums" style={{ textAlign: "right" }}>
+                  <div className="tabular-nums" style={{ textAlign: "right", flexShrink: 0 }}>
                     <div style={{ fontSize: 11.5, fontWeight: 800, color: C.white }}>₹{Number(w.price || 0).toLocaleString("en-IN")}</div>
-                    <div style={{ fontSize: 9.5, color: (w.change || 0) >= 0 ? C.emerald : C.rose }}>
+                    <div style={{ fontSize: 10, color: (w.change || 0) >= 0 ? C.emerald : C.rose }}>
                       {(w.change || 0) >= 0 ? "+" : ""}{Number(w.change || 0).toFixed(2)}%
                     </div>
                   </div>
@@ -1014,12 +1014,12 @@ export default function App() {
               </div>
               {activeInspector ? (
                 <>
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                    <div>
-                      <div style={{ fontSize: 17, fontWeight: 900, color: C.white }}>{activeInspector.clean_symbol || activeInspector.symbol}</div>
-                      <div style={{ fontSize: 10.5, color: C.gray1 }}>{activeInspector.name}</div>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+                    <div style={{ minWidth: 0, flex: 1 }}>
+                      <div style={{ fontSize: 17, fontWeight: 900, color: C.white, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{activeInspector.clean_symbol || activeInspector.symbol}</div>
+                      <div style={{ fontSize: 10.5, color: C.gray1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{activeInspector.name}</div>
                     </div>
-                    <div className="tabular-nums" style={{ textAlign: "right" }}>
+                    <div className="tabular-nums" style={{ textAlign: "right", flexShrink: 0 }}>
                       <div style={{ fontSize: 17, fontWeight: 900, color: C.white }}>₹{Number(activeInspector.price || 0).toLocaleString("en-IN")}</div>
                       <div style={{ fontSize: 10.5, fontWeight: 800, color: (activeInspector.changePct ?? activeInspector.pnlPct ?? 0) >= 0 ? C.emerald : C.rose }}>
                         {(activeInspector.changePct ?? activeInspector.pnlPct ?? 0) >= 0 ? "+" : ""}{(activeInspector.changePct ?? activeInspector.pnlPct ?? 0).toFixed(2)}%
@@ -1115,9 +1115,9 @@ export default function App() {
                       onClick={() => handlePlaceOrderFromStock(activeInspector)}
                       style={{
                         background: C.heroGradient,
-                        color: "#fff", border: "1px solid rgba(255,255,255,0.3)", borderRadius: 999, padding: "11px 14px",
+                        color: C.inkDark, border: "1px solid rgba(255,255,255,0.38)", borderRadius: 999, padding: "11px 14px",
                         fontSize: 12.5, fontWeight: 900, cursor: "pointer",
-                        boxShadow: `inset 0 1px 0 rgba(255,255,255,0.45), 0 8px 22px ${C.amberGlow}`,
+                        boxShadow: `inset 0 1px 0 rgba(255,255,255,0.55), 0 8px 22px ${C.amberGlow}`,
                       }}
                     >
                       Place Protected Order

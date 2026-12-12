@@ -78,25 +78,25 @@ export default function TradeOrderModal({
       display: "flex", alignItems: "center", justifyContent: "center",
       padding: 20, zIndex: 60,
     }}>
-      <div className="anim-fadeup glass-shell" style={{
-        width: "100%", maxWidth: 390,
+      <div className="anim-fadeup glass-shell custom-scroll" style={{
+        width: "100%", maxWidth: 400, maxHeight: "90dvh", overflowY: "auto",
         border: `1.5px solid ${tradeData.type === "BUY" ? "rgba(52,211,153,0.45)" : "rgba(251,113,133,0.45)"}`,
         borderRadius: 24, padding: 22,
       }}>
         {/* Header */}
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 16 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, marginBottom: 16 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0, flex: 1 }}>
             <div style={{
               background: tradeData.type === "BUY" ? "rgba(16,185,129,0.2)" : "rgba(239,68,68,0.2)",
               color: tradeData.type === "BUY" ? C.emerald : C.rose,
               border: `1px solid ${tradeData.type === "BUY" ? C.emerald : C.rose}`,
-              borderRadius: 10, padding: "4px 10px", fontSize: 12, fontWeight: 900,
+              borderRadius: 10, padding: "4px 10px", fontSize: 12, fontWeight: 900, flexShrink: 0,
             }}>
               {tradeData.type} ORDER
             </div>
-            <div style={{ fontSize: 16, fontWeight: 900, color: C.white }}>{tradeData.symbol}</div>
+            <div style={{ fontSize: 16, fontWeight: 900, color: C.white, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{tradeData.symbol}</div>
           </div>
-          <button onClick={onClose} style={{ background: "none", border: "none", color: C.gray1, fontSize: 18, cursor: "pointer" }}>✕</button>
+          <button onClick={onClose} style={{ background: "none", border: "none", color: C.gray1, fontSize: 18, cursor: "pointer", flexShrink: 0 }}>✕</button>
         </div>
 
         {orderSent ? (

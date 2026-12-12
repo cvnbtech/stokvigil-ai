@@ -77,10 +77,10 @@ class _TermsConditionsModalState extends State<TermsConditionsModal> {
   @override
   Widget build(BuildContext context) {
     return Dialog(
-      backgroundColor: AppTheme.cardBackground,
+      backgroundColor: AppTheme.dialogBackground,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(24),
-        side: const BorderSide(color: AppTheme.borderCyan, width: 1.5),
+        side: const BorderSide(color: AppTheme.rimSpecular, width: 1.2),
       ),
       child: Container(
         height: MediaQuery.of(context).size.height * 0.75,
@@ -91,7 +91,7 @@ class _TermsConditionsModalState extends State<TermsConditionsModal> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
               decoration: const BoxDecoration(
-                color: Color(0xFF0A0E1A),
+                color: Color(0xFF14110F),
                 borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
                 border: Border(bottom: BorderSide(color: AppTheme.cardBorder)),
               ),

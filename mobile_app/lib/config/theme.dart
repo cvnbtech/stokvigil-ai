@@ -34,6 +34,8 @@ class AppTheme {
   static const Color amber = warningAmber;
 
   static const Color textPrimary = Color(0xFFFAF7F2);
+  static const Color inkDark = Color(0xFF0E0D0C);
+  static const Color dialogBackground = Color(0xF2181513);
   static const Color textSecondary = Color(0xFFC4BCB2);
   static const Color textMuted = Color(0xFF9F968C);
   static const Color surfaceDark = Color(0xFF27221E);

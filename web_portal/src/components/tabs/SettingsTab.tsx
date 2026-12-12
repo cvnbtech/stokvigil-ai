@@ -158,22 +158,22 @@ export default function SettingsTab({
           background: C.bgCard, border: `1px solid ${C.border}`,
           borderRadius: 16, padding: 14, display: "flex", flexDirection: "column", gap: 12
         }}>
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 10 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0, flex: 1 }}>
               <div style={{
-                width: 36, height: 36, borderRadius: 10,
+                width: 36, height: 36, borderRadius: 10, flexShrink: 0,
                 background: "rgba(249,115,22,0.1)", border: `1px solid ${C.borderCyan}`,
                 display: "flex", alignItems: "center", justifyContent: "center", fontSize: 16
               }}>🔑</div>
-              <div>
+              <div style={{ minWidth: 0 }}>
                 <div style={{ fontSize: 13, fontWeight: 800, color: C.white }}>Demat Broker Connection</div>
-                <div style={{ fontSize: 10.5, color: C.gray2, marginTop: 2 }}>1-Tap multi-broker sync (ICICI Direct, Zerodha, Angel One)</div>
+                <div style={{ fontSize: 10.5, color: C.gray2, marginTop: 2 }}>1-Tap multi-broker sync (ICICI Direct, Dhan, Angel One, Zerodha)</div>
               </div>
             </div>
 
             <button onClick={openKeyModal} style={{
               background: `rgba(249,115,22,0.12)`, border: `1px solid ${C.borderCyan}`,
-              borderRadius: 10, padding: "7px 12px", color: C.cyan, fontSize: 11, fontWeight: 800, cursor: "pointer",
+              borderRadius: 10, padding: "7px 12px", color: C.cyan, fontSize: 11, fontWeight: 800, cursor: "pointer", flexShrink: 0,
             }}>
               Connect Broker →
             </button>
@@ -296,10 +296,10 @@ export default function SettingsTab({
           background: C.bgCard, border: `1px solid ${C.border}`,
           borderRadius: 16, padding: 14, display: "flex", flexDirection: "column", gap: 12
         }}>
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 10 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0, flex: 1 }}>
               <div style={{
-                width: 36, height: 36, borderRadius: 10,
+                width: 36, height: 36, borderRadius: 10, flexShrink: 0,
                 background: "linear-gradient(135deg, #2AABEE 0%, #229ED9 100%)",
                 display: "flex", alignItems: "center", justifyContent: "center",
                 boxShadow: "0 4px 12px rgba(34,158,217,0.35)"
@@ -308,7 +308,7 @@ export default function SettingsTab({
                   <path d="M21.6 3.4L2.6 10.7C1.3 11.2 1.3 12.5 2.4 12.8L7.3 14.3L18.6 7.2C19.1 6.9 19.6 7.1 19.2 7.5L10.1 15.7V19.8C10.5 19.8 10.7 19.6 11 19.3L13.1 17.3L17.5 20.5C18.3 21 18.9 20.6 19.1 19.6L22 4.9C22.3 3.7 21.5 3 21.6 3.4Z" fill="#FFFFFF"/>
                 </svg>
               </div>
-              <div>
+              <div style={{ minWidth: 0 }}>
                 <div style={{ fontSize: 13, fontWeight: 800, color: C.white }}>Telegram Bot Channel</div>
                 <div style={{ fontSize: 10.5, color: C.gray2, marginTop: 2 }}>Instant catalyst & order receipt alerts</div>
               </div>
@@ -321,7 +321,7 @@ export default function SettingsTab({
               }}
               style={{
                 background: "rgba(249,115,22,0.12)", border: `1px solid ${C.borderCyan}`,
-                borderRadius: 10, padding: "7px 12px", color: C.cyan, fontSize: 11, fontWeight: 800, cursor: "pointer"
+                borderRadius: 10, padding: "7px 12px", color: C.cyan, fontSize: 11, fontWeight: 800, cursor: "pointer", flexShrink: 0
               }}
             >
               Connect @StokVigilAi_bot
@@ -344,7 +344,7 @@ export default function SettingsTab({
                   setTelegramSaved(false);
                 }}
                 style={{
-                  flex: 1, background: C.bgCard, border: `1px solid ${C.border}`,
+                  flex: 1, minWidth: 0, background: C.bgCard, border: `1px solid ${C.border}`,
                   borderRadius: 8, padding: "6px 10px", fontSize: 11.5, color: C.white, outline: "none"
                 }}
               />

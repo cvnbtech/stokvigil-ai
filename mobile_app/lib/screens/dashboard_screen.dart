@@ -519,28 +519,34 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
                     // Main Portfolio Value (Masked / Unmasked)
                     if (_isPortfolioVisible)
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.baseline,
-                        textBaseline: TextBaseline.alphabetic,
-                        children: [
-                          Text(
-                            "₹${_formatCurrency(displayValue)}",
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 34,
-                              fontWeight: FontWeight.w900,
-                              letterSpacing: -0.6,
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.baseline,
+                          textBaseline: TextBaseline.alphabetic,
+                          children: [
+                            Text(
+                              "₹${_formatCurrency(displayValue)}",
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 34,
+                                fontWeight: FontWeight.w900,
+                                letterSpacing: -0.6,
+                                fontFeatures: [FontFeature.tabularFigures()],
+                              ),
                             ),
-                          ),
-                          Text(
-                            ".${_getDecimals(displayValue)}",
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 22,
-                              fontWeight: FontWeight.w900,
+                            Text(
+                              ".${_getDecimals(displayValue)}",
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 22,
+                                fontWeight: FontWeight.w900,
+                                fontFeatures: [FontFeature.tabularFigures()],
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       )
                     else
                       const Text(
@@ -636,61 +642,90 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         // Column 1: Invested or Cash
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              _isPaperMode ? "Paper Cash" : "Invested",
-                              style: const TextStyle(color: Color(0xD9FFFFFF), fontSize: 10.5, fontWeight: FontWeight.w600),
-                            ),
-                            const SizedBox(height: 3),
-                            Text(
-                              _isPortfolioVisible
-                                  ? "₹${_formatCurrency(_isPaperMode ? paperCash : (displayValue - displayPnl).clamp(0.0, double.infinity))}"
-                                  : "₹ ••••••",
-                              style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w900),
-                            ),
-                          ],
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                _isPaperMode ? "Paper Cash" : "Invested",
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(color: Color(0xD9FFFFFF), fontSize: 10.5, fontWeight: FontWeight.w600),
+                              ),
+                              const SizedBox(height: 3),
+                              Text(
+                                _isPortfolioVisible
+                                    ? "₹${_formatCurrency(_isPaperMode ? paperCash : (displayValue - displayPnl).clamp(0.0, double.infinity))}"
+                                    : "₹ ••••••",
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w900,
+                                  fontFeatures: [FontFeature.tabularFigures()],
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                         // Column 2: Holdings
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text(
-                              "Holdings",
-                              style: TextStyle(color: Color(0xD9FFFFFF), fontSize: 10.5, fontWeight: FontWeight.w600),
-                            ),
-                            const SizedBox(height: 3),
-                            Text(
-                              _isPortfolioVisible
-                                  ? "${displayHoldings.length} Stocks"
-                                  : "•• Stocks",
-                              style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w900),
-                            ),
-                          ],
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                "Holdings",
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(color: Color(0xD9FFFFFF), fontSize: 10.5, fontWeight: FontWeight.w600),
+                              ),
+                              const SizedBox(height: 3),
+                              Text(
+                                _isPortfolioVisible
+                                    ? "${displayHoldings.length} Stocks"
+                                    : "•• Stocks",
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w900,
+                                  fontFeatures: [FontFeature.tabularFigures()],
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                         // Column 3: Day P&L
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text(
-                              "Day P&L",
-                              style: TextStyle(color: Color(0xD9FFFFFF), fontSize: 10.5, fontWeight: FontWeight.w600),
-                            ),
-                            const SizedBox(height: 3),
-                            Text(
-                              !_isPortfolioVisible
-                                  ? "••••••"
-                                  : _totalDayPnl != null
-                                      ? "${_totalDayPnl! >= 0 ? '+₹' : '-₹'}${_formatCurrency(_totalDayPnl!.abs())}"
-                                      : "--",
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 14,
-                                fontWeight: FontWeight.w900,
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                "Day P&L",
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(color: Color(0xD9FFFFFF), fontSize: 10.5, fontWeight: FontWeight.w600),
                               ),
-                            ),
-                          ],
+                              const SizedBox(height: 3),
+                              Text(
+                                !_isPortfolioVisible
+                                    ? "••••••"
+                                    : _totalDayPnl != null
+                                        ? "${_totalDayPnl! >= 0 ? '+₹' : '-₹'}${_formatCurrency(_totalDayPnl!.abs())}"
+                                        : "--",
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w900,
+                                  fontFeatures: [FontFeature.tabularFigures()],
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ],
                     ),
@@ -1003,18 +1038,23 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                decoration: BoxDecoration(
-                                  color: AppTheme.cyan.withOpacity(0.08),
-                                  borderRadius: BorderRadius.circular(6),
-                                  border: Border.all(color: AppTheme.cyan.withOpacity(0.25)),
-                                ),
-                                child: Text(
-                                  "P/E: ${item.peRatio != null ? item.peRatio!.toStringAsFixed(1) : '--'} • Debt/Eq: ${item.debtToEquity != null ? item.debtToEquity!.toStringAsFixed(2) : '--'}",
-                                  style: const TextStyle(color: AppTheme.cyan, fontSize: 10, fontWeight: FontWeight.bold),
+                              Flexible(
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                  decoration: BoxDecoration(
+                                    color: AppTheme.cyan.withOpacity(0.08),
+                                    borderRadius: BorderRadius.circular(6),
+                                    border: Border.all(color: AppTheme.cyan.withOpacity(0.25)),
+                                  ),
+                                  child: Text(
+                                    "P/E: ${item.peRatio != null ? item.peRatio!.toStringAsFixed(1) : '--'} • Debt/Eq: ${item.debtToEquity != null ? item.debtToEquity!.toStringAsFixed(2) : '--'}",
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(color: AppTheme.cyan, fontSize: 10, fontWeight: FontWeight.bold),
+                                  ),
                                 ),
                               ),
+                              const SizedBox(width: 8),
                               Row(
                                 children: const [
                                   Text("1-Tap Order ", style: TextStyle(color: AppTheme.textSecondary, fontSize: 11, fontWeight: FontWeight.w600)),

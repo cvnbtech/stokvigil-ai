@@ -325,7 +325,7 @@ export function Btn({
   const variants: Record<string, React.CSSProperties> = {
     primary: disabled
       ? { background: "rgba(255,255,255,0.08)", color: C.gray1, border: `1px solid ${C.border}`, boxShadow: "none" }
-      : { background: C.heroGradient, color: "#FFFFFF", border: "1px solid rgba(255,255,255,0.3)", boxShadow: `inset 0 1px 0 rgba(255,255,255,0.45), 0 10px 26px ${C.amberGlow}` },
+      : { background: C.heroGradient, color: C.inkDark, border: "1px solid rgba(255,255,255,0.38)", boxShadow: `inset 0 1px 0 rgba(255,255,255,0.55), 0 10px 26px ${C.amberGlow}` },
     secondary: { background: "rgba(249,115,22,0.14)", color: C.gold, border: `1px solid ${C.borderCyan}`, backdropFilter: "blur(16px)" },
     ghost:     { background: C.glassCard, color: C.gray1, border: `1px solid ${C.border}`, boxShadow: `inset 0 1px 0 ${C.rimSpec}` },
     danger:    { background: "rgba(251,113,133,0.14)", color: C.rose, border: "1px solid rgba(251,113,133,0.35)" },
@@ -339,8 +339,8 @@ export function Input({ label, type = "text", value, onChange, placeholder = "",
   rightAction?: React.ReactNode;
 }) {
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: 6, minWidth: 0 }}>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
         <span style={{ fontSize: 11, fontWeight: 700, color: C.gray1, textTransform: "uppercase", letterSpacing: "0.08em" }}>{label}</span>
         {rightAction}
       </div>
@@ -350,6 +350,7 @@ export function Input({ label, type = "text", value, onChange, placeholder = "",
         onChange={e => onChange(e.target.value)}
         placeholder={placeholder}
         style={{
+          width: "100%", minWidth: 0,
           background: "rgba(255, 248, 238, 0.06)", border: `1px solid ${C.border}`, borderRadius: 14,
           padding: "12px 14px", fontSize: 13, color: C.white, outline: "none",
           transition: "border-color 0.2s", fontFamily: "Inter, sans-serif",
@@ -606,9 +607,9 @@ export function TncModal({ onAccept, onClose }: { onAccept: () => void; onClose:
             onScroll={handleScroll}
             className="custom-scroll"
             style={{
-              height: "360px",
-              maxHeight: "55vh",
-              overflowY: "scroll",
+              flex: "1 1 auto",
+              minHeight: 0,
+              overflowY: "auto",
               WebkitOverflowScrolling: "touch",
               padding: "16px 20px",
               display: "flex",
@@ -659,7 +660,7 @@ export function TncModal({ onAccept, onClose }: { onAccept: () => void; onClose:
               left: "50%",
               transform: "translateX(-50%)",
               background: C.heroGradient,
-              color: "#FFFFFF",
+              color: C.inkDark,
               padding: "6px 14px",
               borderRadius: 20,
               fontSize: 10,

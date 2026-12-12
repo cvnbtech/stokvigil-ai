@@ -98,10 +98,10 @@ const C = {
   borderRose: "rgba(239,68,68,0.3)",
   amber: "#F59E0B",
   violet: "#FACC15",
-  white: "#FFFFFF",
-  gray1: "#94A3B8",
-  gray2: "#64748B",
-  border: "rgba(255,255,255,0.08)",
+  white: "#FAF7F2",
+  gray1: "#DBD4CA",
+  gray2: "#B5ACA0",
+  border: "rgba(255,244,228,0.14)",
 };
 
 export default function BacktestView({
@@ -833,10 +833,11 @@ export default function BacktestView({
                   border: "none",
                   borderRadius: 10,
                   padding: "0 16px",
-                  color: "#fff",
+                  color: loading || !portfolioSymbols.trim() ? "#FAF7F2" : "#0E0D0C",
                   fontSize: 12,
                   fontWeight: 900,
                   cursor: loading || !portfolioSymbols.trim() ? "not-allowed" : "pointer",
+                  flexShrink: 0,
                 }}
               >
                 {loading ? "Simulating..." : "🧭 Run Walk-Forward"}

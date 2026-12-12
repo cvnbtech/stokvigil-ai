@@ -221,7 +221,7 @@ class _MainNavigationWrapperState extends State<MainNavigationWrapper> with Widg
             child: BackdropFilter(
               filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
               child: Container(
-                height: 64,
+                constraints: const BoxConstraints(minHeight: 64),
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
                 decoration: BoxDecoration(
                   gradient: const LinearGradient(
@@ -289,6 +289,8 @@ class _MainNavigationWrapperState extends State<MainNavigationWrapper> with Widg
             const SizedBox(height: 2),
             Text(
               label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 color: isSelected ? AppTheme.textPrimary : AppTheme.textMuted,
                 fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,

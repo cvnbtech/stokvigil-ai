@@ -90,7 +90,7 @@ export default function DeleteAccountModal({
                 border: deleteConfirmText.trim() === "DELETE"
                   ? "1.2px solid #F87171"
                   : "1.2px solid #4A1D24",
-                color: deleteConfirmText.trim() === "DELETE" ? "#FFFFFF" : "#8B3A44",
+                color: deleteConfirmText.trim() === "DELETE" ? "#FFFFFF" : "rgba(251,113,133,0.68)",
                 fontSize: 13.5, fontWeight: 900,
                 cursor: deleteConfirmText.trim() === "DELETE" ? "pointer" : "not-allowed",
                 boxShadow: deleteConfirmText.trim() === "DELETE" ? "0 4px 16px rgba(239,68,68,0.4)" : "none",

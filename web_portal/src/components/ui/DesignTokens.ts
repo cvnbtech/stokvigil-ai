@@ -40,9 +40,14 @@ export const C = {
   rose:         "#FB7185",
   amber:        "#F59E0B",
   white:        "#FAF7F2",
+  inkDark:      "#0E0D0C",
   gray1:        "#DBD4CA",
   gray2:        "#B5ACA0",
   gray3:        "#27221E",
+};
+
+export const TABULAR_NUMS_STYLE: React.CSSProperties = {
+  fontVariantNumeric: "tabular-nums",
 };
 
 export const GLASS_CARD_STYLE: React.CSSProperties = {

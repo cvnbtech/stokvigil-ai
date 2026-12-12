@@ -61,10 +61,10 @@ export default function ShareAlphaCardModal({ alert, onClose }: ShareAlphaCardMo
       const ctx = canvas.getContext("2d");
       if (!ctx) return;
 
-      // Dark background gradient
+      // Dark background gradient (opaque so PNG shares cleanly on light/dark chat apps)
       const bgGrad = ctx.createLinearGradient(0, 0, 1080, 1080);
-      bgGrad.addColorStop(0, "rgba(255,255,255,0.045)");
-      bgGrad.addColorStop(1, "#0B1120");
+      bgGrad.addColorStop(0, "#1A1613");
+      bgGrad.addColorStop(1, "#0D0B0A");
       ctx.fillStyle = bgGrad;
       ctx.fillRect(0, 0, 1080, 1080);
 

@@ -93,10 +93,10 @@ class _AuthScreenState extends State<AuthScreen> {
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setModalState) => Dialog(
-          backgroundColor: AppTheme.cardBackground,
+          backgroundColor: AppTheme.dialogBackground,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(22),
-            side: const BorderSide(color: AppTheme.borderCyan, width: 1.5),
+            side: const BorderSide(color: AppTheme.rimSpecular, width: 1.2),
           ),
           child: Container(
             padding: const EdgeInsets.all(22),
@@ -285,10 +285,10 @@ class _AuthScreenState extends State<AuthScreen> {
       barrierDismissible: false,
       builder: (context) => StatefulBuilder(
         builder: (context, setModalState) => Dialog(
-          backgroundColor: AppTheme.cardBackground,
+          backgroundColor: AppTheme.dialogBackground,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(22),
-            side: const BorderSide(color: AppTheme.borderCyan, width: 1.5),
+            side: const BorderSide(color: AppTheme.rimSpecular, width: 1.2),
           ),
           child: Container(
             padding: const EdgeInsets.all(22),

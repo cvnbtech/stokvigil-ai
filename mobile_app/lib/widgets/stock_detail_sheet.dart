@@ -70,7 +70,7 @@ class _StockDetailBottomSheetState extends State<StockDetailBottomSheet> {
         child: BackdropFilter(
           filter: ImageFilter.blur(sigmaX: 28, sigmaY: 28),
           child: Container(
-            padding: const EdgeInsets.fromLTRB(20, 14, 20, 26),
+            padding: EdgeInsets.fromLTRB(20, 14, 20, 18 + MediaQuery.paddingOf(context).bottom),
             decoration: BoxDecoration(
               gradient: const LinearGradient(
                 begin: Alignment.topLeft,

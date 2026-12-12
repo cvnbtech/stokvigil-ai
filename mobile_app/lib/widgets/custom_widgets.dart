@@ -163,6 +163,8 @@ class _BlinkingLiveDotState extends State<BlinkingLiveDot> with SingleTickerProv
                   ),
                   child: Text(
                     widget.label!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       color: Color(0xFF6EE7B7),
                       fontSize: 9.5,
@@ -198,59 +200,61 @@ class StokVigilBrandHeader extends StatelessWidget {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        GestureDetector(
-          onTap: () {},
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TradingAILogo(size: logoSize),
-              const SizedBox(width: 10),
-              Flexible(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerLeft,
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Text(
-                            "StokVigil ",
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 17,
-                              fontWeight: FontWeight.w900,
-                              letterSpacing: -0.3,
-                            ),
-                          ),
-                          ShaderMask(
-                            shaderCallback: (bounds) => AppTheme.logoGradient.createShader(bounds),
-                            child: const Text(
-                              "AI",
+        Expanded(
+          child: GestureDetector(
+            onTap: () {},
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TradingAILogo(size: logoSize),
+                const SizedBox(width: 10),
+                Flexible(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Text(
+                              "StokVigil ",
                               style: TextStyle(
                                 color: Colors.white,
                                 fontSize: 17,
                                 fontWeight: FontWeight.w900,
+                                letterSpacing: -0.3,
                               ),
                             ),
-                          ),
-                        ],
+                            ShaderMask(
+                              shaderCallback: (bounds) => AppTheme.logoGradient.createShader(bounds),
+                              child: const Text(
+                                "AI",
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 17,
+                                  fontWeight: FontWeight.w900,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                    const FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerLeft,
-                      child: BlinkingLiveDot(
-                        size: 6,
-                        label: "NSE/BSE LIVE 09:15–15:30",
+                      const FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: BlinkingLiveDot(
+                          size: 6,
+                          label: "NSE/BSE LIVE 09:15–15:30",
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
         if (trailing != null) ...[
@@ -1722,13 +1726,23 @@ class _TradeOrderModalState extends State<TradeOrderModal> {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Text(
-                              _orderType == 'SL-L' ? "SL-L LIMIT PROTECTION PRICE (₹)" : "CUSTOM LIMIT PRICE (₹)",
-                              style: const TextStyle(color: AppTheme.cyan, fontSize: 10, fontWeight: FontWeight.w900),
+                            Flexible(
+                              child: Text(
+                                _orderType == 'SL-L' ? "SL-L LIMIT PROTECTION PRICE (₹)" : "CUSTOM LIMIT PRICE (₹)",
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(color: AppTheme.cyan, fontSize: 10, fontWeight: FontWeight.w900),
+                              ),
                             ),
+                            const SizedBox(width: 8),
                             Text(
                               "LTP: ₹${widget.currentPrice.toStringAsFixed(2)}",
-                              style: const TextStyle(color: AppTheme.textMuted, fontSize: 10, fontWeight: FontWeight.w700),
+                              style: const TextStyle(
+                                color: AppTheme.textMuted,
+                                fontSize: 10,
+                                fontWeight: FontWeight.w700,
+                                fontFeatures: [FontFeature.tabularFigures()],
+                              ),
                             ),
                           ],
                         ),

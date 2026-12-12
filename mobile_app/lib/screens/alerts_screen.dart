@@ -633,7 +633,9 @@ Automated surveillance via StokVigil AI 🛡️''';
                                           },
                                           icon: const Text("📊", style: TextStyle(fontSize: 13)),
                                           label: const Text(
-                                            "Price Chart & Key Levels",
+                                            "Price Chart",
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
                                             style: TextStyle(color: AppTheme.cyan, fontWeight: FontWeight.w900, fontSize: 11),
                                           ),
                                         ),
@@ -651,6 +653,8 @@ Automated surveillance via StokVigil AI 🛡️''';
                                           icon: const Icon(Icons.share, size: 14, color: Color(0xFF10B981)),
                                           label: const Text(
                                             "Share Alpha Card",
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
                                             style: TextStyle(color: Color(0xFF10B981), fontWeight: FontWeight.w900, fontSize: 11),
                                           ),
                                         ),

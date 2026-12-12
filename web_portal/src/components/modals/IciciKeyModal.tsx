@@ -81,8 +81,8 @@ export default function IciciKeyModal({
       display: "flex", alignItems: "center", justifyContent: "center",
       padding: 20, zIndex: 50,
     }}>
-      <div className="anim-fadeup glass-shell" style={{
-        width: "100%", maxWidth: 460,
+      <div className="anim-fadeup glass-shell custom-scroll" style={{
+        width: "100%", maxWidth: 460, maxHeight: "90dvh", overflowY: "auto",
         border: `1.5px solid ${C.rimSpec}`, borderRadius: 24, padding: "24px 22px",
       }}>
         {/* Header */}
@@ -262,6 +262,7 @@ export default function IciciKeyModal({
           style={{
             width: "100%", padding: "12px 16px", borderRadius: 14,
             background: "linear-gradient(135deg, #FACC15 0%, #F97316 50%, #DC2626 100%)",
+            color: C.inkDark,
             boxShadow: !canSubmit ? "0 4px 14px rgba(249,115,22,0.15)" : "0 8px 24px rgba(249,115,22,0.35)",
             opacity: !canSubmit ? 0.45 : 1,
             cursor: !canSubmit ? "not-allowed" : "pointer",
